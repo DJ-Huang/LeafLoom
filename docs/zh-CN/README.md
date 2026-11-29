@@ -16,7 +16,7 @@
 
 文件和检索索引保存在自己的电脑上。日常阅读、记录与检索在本地完成；需要 AI 时，再把知识带进对话。
 
-**[下载 Windows 安装包](https://github.com/DJ-Huang/LeafLoom/releases/latest) · [下载 Mac 安装包](https://github.com/DJ-Huang/LeafLoom/releases/latest)**
+**[选择 Windows 或 Mac 安装包](https://dj-huang.github.io/LeafLoom/zh-CN/#download)** · [GitHub 发布说明](https://github.com/DJ-Huang/LeafLoom/releases/latest)
 
 安装前请先确认[支持的系统与签名状态](#开始使用)。
 
@@ -136,12 +136,12 @@ App Key 由操作系统加密保存。连接随应用启动，关闭窗口留在
 
 ## 开始使用
 
-**推荐直接安装 [最新 Release](https://github.com/DJ-Huang/LeafLoom/releases/latest) 中的桌面应用。** 无需克隆仓库，也无需预装 Python、Node 或 Ollama。
+**推荐从官网下载[适用于你电脑的最新可用安装包](https://dj-huang.github.io/LeafLoom/zh-CN/#download)。** 无需克隆仓库，也无需预装 Python、Node 或 Ollama。
 
 | 系统 | 下载 | 安装方式 |
 | --- | --- | --- |
-| Windows 10/11 x64 | [Windows 安装包](https://github.com/DJ-Huang/LeafLoom/releases/latest) · `.exe` | 运行安装程序，完成后从开始菜单或桌面快捷方式打开 LeafLoom。 |
-| macOS 14+ · Apple 芯片 | [Mac 安装包](https://github.com/DJ-Huang/LeafLoom/releases/latest) · `.dmg` | 打开磁盘映像，将 LeafLoom 拖入「应用程序」，再启动应用。 |
+| Windows 10/11 x64 | `.exe` | 运行安装程序，完成后从开始菜单或桌面快捷方式打开 LeafLoom。 |
+| macOS 14+ · Apple 芯片 | `.dmg` | 打开磁盘映像，将 LeafLoom 拖入「应用程序」，再启动应用。 |
 
 **安装前须知：** Windows 安装包未签名；Mac 安装包采用临时签名，未经 Apple 公证。SmartScreen 或 Gatekeeper 可能警告或阻止安装。不提供 Linux、Intel Mac 或 Windows ARM 安装包。请查看[当前版本的签名状态](https://github.com/DJ-Huang/LeafLoom/releases/latest)与[桌面验证边界](../DESKTOP.md#signing-and-release)。
 
