@@ -16,7 +16,7 @@
 
 ファイルと検索インデックスは自分のパソコンに保存。読む、書く、探す作業はローカルで行い、必要なときに AI をつなげられます。
 
-**[Windows 版をダウンロード](https://github.com/DJ-Huang/LeafLoom/releases/latest) · [Mac 版をダウンロード](https://github.com/DJ-Huang/LeafLoom/releases/latest)**
+**[Windows / Mac のインストーラーを選ぶ](https://dj-huang.github.io/LeafLoom/ja/#download)** · [GitHub リリースノート](https://github.com/DJ-Huang/LeafLoom/releases/latest)
 
 インストール前に[対応環境と署名の状態](#使い始める)をご確認ください。
 
@@ -136,12 +136,12 @@ App Key は OS によって暗号化して保存されます。接続はアプ�
 
 ## 使い始める
 
-**[最新の Release](https://github.com/DJ-Huang/LeafLoom/releases/latest) のデスクトップアプリがおすすめです。** リポジトリのクローンや、Python・Node・Ollama の事前インストールは不要です。
+**公式サイトで[お使いの OS 向けの最新の利用可能なインストーラー](https://dj-huang.github.io/LeafLoom/ja/#download)を選んでください。** リポジトリのクローンや、Python・Node・Ollama の事前インストールは不要です。
 
 | 対応環境 | ダウンロード | インストール |
 | --- | --- | --- |
-| Windows 10/11 x64 | [Windows 版](https://github.com/DJ-Huang/LeafLoom/releases/latest) · `.exe` | インストーラーを実行し、スタートメニューやデスクトップから LeafLoom を開きます。 |
-| macOS 14 以降 · Apple Silicon | [Mac 版](https://github.com/DJ-Huang/LeafLoom/releases/latest) · `.dmg` | ディスクイメージを開き、LeafLoom を「アプリケーション」にドラッグして起動します。 |
+| Windows 10/11 x64 | `.exe` | インストーラーを実行し、スタートメニューやデスクトップから LeafLoom を開きます。 |
+| macOS 14 以降 · Apple Silicon | `.dmg` | ディスクイメージを開き、LeafLoom を「アプリケーション」にドラッグして起動します。 |
 
 **インストール前の確認：** Windows パッケージは未署名です。Mac パッケージはアドホック署名のみで、Apple の公証を受けていません。SmartScreen や Gatekeeper が警告やインストールのブロックを表示する場合があります。Linux、Intel Mac、Windows ARM 向けのインストーラーはありません。[現在のリリースの署名状態](https://github.com/DJ-Huang/LeafLoom/releases/latest)と[デスクトップ検証の範囲](../DESKTOP.md#signing-and-release)をご確認ください。
 
