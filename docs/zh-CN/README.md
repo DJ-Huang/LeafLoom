@@ -193,7 +193,7 @@ cd LeafLoom
 
 ## 更新与参与
 
-**桌面应用：** 退出 LeafLoom，从 [Releases](https://github.com/DJ-Huang/LeafLoom/releases/latest) 下载对应系统的新版安装包，安装后重新打开。
+**桌面应用：** 在[官网下载区](https://dj-huang.github.io/LeafLoom/zh-CN/#download)查看你所用系统的安装包版本。如果比已安装的版本更新，退出 LeafLoom，安装新版后再打开。
 
 **源码开发：** 更新仓库后重新运行 Dev。前端修改自动更新；修改 Python/Electron 后，从开发实例的托盘／菜单栏退出再启动。安装版通过自己的快捷方式和菜单管理。
 
