@@ -193,7 +193,7 @@ cd LeafLoom
 
 ## 更新と参加
 
-**デスクトップアプリ：** LeafLoom を終了し、[Releases](https://github.com/DJ-Huang/LeafLoom/releases/latest) から対応する最新版をインストールして、再び開きます。
+**デスクトップアプリ：** [ダウンロードページ](https://dj-huang.github.io/LeafLoom/ja/#download)で、お使いの OS 向けのバージョンを確認してください。インストール済みのバージョンより新しい場合は、LeafLoom を終了し、新しいパッケージをインストールしてから起動します。
 
 **ソース開発：** リポジトリの更新後は Dev を再起動します。フロントエンドは自動更新されます。Python/Electron の変更後は Dev のトレイ／メニューバーから終了して再起動してください。インストール済みアプリは自身のショートカットとメニューで管理します。
 
