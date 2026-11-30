@@ -193,7 +193,7 @@ The desktop installer supports the platforms above. This is not cloud sync, univ
 
 ## Update and contribute
 
-**Desktop app:** Quit LeafLoom, install the updated package for your platform from [Releases](https://github.com/DJ-Huang/LeafLoom/releases/latest), then reopen it.
+**Desktop app:** Check the version shown for your platform on the [download page](https://dj-huang.github.io/LeafLoom/#download). If it is newer than yours, quit LeafLoom, install that package, then reopen the app.
 
 **Source development:** Update the repository and relaunch Dev. Frontend edits update automatically; Python/Electron edits require quitting Dev from its tray/menu-bar menu and relaunching. Installed apps are managed through their own shortcuts and menus.
 
