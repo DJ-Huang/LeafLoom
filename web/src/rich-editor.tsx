@@ -91,14 +91,14 @@ export function RichEditor(props:Props){
   const current=editorRef.current;if(!current)return;
   setDialog({id:trackRichRange(current,{from:position,to:position+node.nodeSize}),kind:node.type.name==='inlineMath'?'inlineMath':node.attrs.kind,label:'',value:node.type.name==='inlineMath'?node.attrs.formula:node.attrs.content});setManual(undefined);
  };
- const upload=async(files:File[],range:RichRange,id?:string)=>{
+ const upload=async(files:File[],range:RichRange,insertion:{anchorId?:string,embedMp4?:boolean}={})=>{
   const current=editorRef.current;if(!current||!files.length)return;
-  const key=id||trackRichRange(current,range),controller=new AbortController();pending.current.set(key,{controller});
+  const key=insertion.anchorId??trackRichRange(current,range),controller=new AbortController();pending.current.set(key,{controller});
   const alive=()=>!current.isDestroyed&&callbacks.current.active&&!!trackedRichRange(current,key);
   try{
    const assets=await uploadEditorAssets(files,{root:props.root,path:props.path,signal:controller.signal,alive,status:message=>setStatus({message})});
    const target=trackedRichRange(current,key);if(!target||!alive())throw new DOMException('cancelled','AbortError');
-   pending.current.delete(key);insertRichAssets(current,target,assets);setStatus({message:t('附件已插入')});
+   pending.current.delete(key);insertRichAssets(current,target,assets,insertion.embedMp4);setStatus({message:t('附件已插入')});
   }catch(error){if(!current.isDestroyed)setStatus({message:(error as Error).name==='AbortError'?t('附件插入已取消'):(error as Error).message,error:true});}
   finally{pending.current.delete(key);releaseRichRange(current,key);}
  };
@@ -107,7 +107,7 @@ export function RichEditor(props:Props){
   const id=trackRichRange(current,range),input=document.createElement('input'),controller=new AbortController();
   input.type='file';input.multiple=true;input.hidden=true;if(images)input.accept='image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml';
   pending.current.set(id,{controller,input});document.body.append(input);
-  input.onchange=()=>{pending.current.delete(id);input.remove();if(!controller.signal.aborted&&!current.isDestroyed)void upload(Array.from(input.files||[]),range,id);};
+  input.onchange=()=>{pending.current.delete(id);input.remove();if(!controller.signal.aborted&&!current.isDestroyed)void upload(Array.from(input.files||[]),range,{anchorId:id});};
   input.oncancel=()=>{pending.current.delete(id);input.remove();releaseRichRange(current,id);};controller.signal.addEventListener('abort',()=>input.remove(),{once:true});input.click();
  };
  const chooseCommand=(id:InsertId)=>{
@@ -207,7 +207,7 @@ export function RichEditor(props:Props){
      },
      handleDrop(view,event){const files=Array.from(event.dataTransfer?.files||[]),position=view.posAtCoords({left:event.clientX,top:event.clientY})?.pos;
       if(!files.length){if(view.dragging&&position!==undefined){const $pos=view.state.doc.resolve(position);for(let depth=$pos.depth;depth>0;depth--)if(['tableCell','tableHeader','codeBlock'].includes($pos.node(depth).type.name)){event.preventDefault();return true;}}return false;}
-      event.preventDefault();if(position!==undefined){const $pos=view.state.doc.resolve(position);if($pos.parent.type.name!=='codeBlock')void handlers.current.upload(files,{from:position,to:position});}return true;
+      event.preventDefault();if(position!==undefined){const $pos=view.state.doc.resolve(position);if($pos.parent.type.name!=='codeBlock')void handlers.current.upload(files,{from:position,to:position},{embedMp4:true});}return true;
      },
      handleClick(view,position,event){
       const anchor=(event.target as HTMLElement).closest<HTMLAnchorElement>('a');

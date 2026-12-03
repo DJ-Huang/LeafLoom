@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Embed MP4 files as playable videos when dropped into a note.
 - Fix product metadata sync for large histories. LeafLoom checks one server folder at a time and reuses verified records after an interruption.
 - Use one **Sync now** button for attachments and product metadata. Each shows its own result and last successful sync time. Directory controls are under **Advanced operations**.
 

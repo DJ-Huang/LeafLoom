@@ -5,6 +5,22 @@ const base=process.env.LEAFLOOM_EDITOR_TEST_URL||'http://127.0.0.1:18087';
 if(new URL(base).hostname!=='127.0.0.1'||new URL(base).port==='18080')throw Error('Use the isolated editor fixture');
 const note='Notes/Editor.md',out=path.resolve(__dirname,'../.cache/rich-editor-qa');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6HgAAAAAASUVORK5CYII=','base64');
+// A generated 32x24 H.264 color clip for playback checks without a codec encoder dependency.
+const mp4=Buffer.from([
+ 'AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMwbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAAu4AAQAAAQAA',
+ 'AAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAA',
+ 'Alp0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAAu4AAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAA',
+ 'AAAAAAAAAAAAAABAAAAAACAAAAAYAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAALuAAAAAAABAAAAAAHSbWRpYQAAACBtZGhk',
+ 'AAAAAAAAAAAAAAAAAABAAAAAMABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABfW1p',
+ 'bmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAT1zdGJsAAAAuXN0c2QA',
+ 'AAAAAAAAAQAAAKlhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAACAAGABIAAAASAAAAAAAAAABFUxhdmM2Mi4yOC4xMDEgbGli',
+ 'eDI2NAAAAAAAAAAAAAAAGP//AAAAL2F2Y0MBQsAK/+EAF2dCwArZCX5cBEAAAAMAQAAAAwIDxImSAQAFaMuDyyAAAAAQcGFzcAAA',
+ 'AAEAAAABAAAAFGJ0cnQAAAAAAAAB6gAAAAAAAAAYc3R0cwAAAAAAAAABAAAAAwAAEAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAABxz',
+ 'dHNjAAAAAAAAAAEAAAABAAAAAwAAAAEAAAAgc3RzegAAAAAAAAAAAAAAAwAAABoAAAAKAAAACgAAABRzdGNvAAAAAAAAAAEAAANg',
+ 'AAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRh',
+ 'dGEAAAABAAAAAExhdmY2Mi4xMi4xMDEAAAAIZnJlZQAAADZtZGF0AAAAFmWIhAS8RigADMTHAAF9aOAAIkMnXXgAAAAGQZo4CPlg',
+ 'AAAABkGaVAIeWA==',
+].join(''),'base64');
 let browser;
 (async()=>{
  browser=await chromium.launch({headless:true,channel:process.env.LEAFLOOM_BROWSER_CHANNEL||'msedge'});
@@ -131,6 +147,43 @@ let browser;
   await prose().evaluate((dom,bytes)=>{const data=new DataTransfer();data.items.add(new File([new Uint8Array(bytes)],'截图 (一).png',{type:'image/png'}));dom.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));},[...png]);
   await page.keyboard.press('Control+Home');await type('prefix ');await expectMarkdown(value=>value.includes('attachments/')&&value.startsWith('prefix '));
   await page.unroute('**/api/upload?**');assert.equal(await prose().locator('img[data-vault-src]').count(),1);
+ });
+ await check('MP4 drops embed a playable video and preserve the Markdown source',async()=>{
+  const drop=(inTable=false)=>prose().evaluate((dom,{bytes,inTable})=>{
+   const data=new DataTransfer();
+   data.items.add(new File([new Uint8Array(bytes)],'海面 [回放].MP4',{type:'video/mp4'}));
+   if(inTable)data.items.add(new File(['%PDF-1.4\n'],'notes.pdf',{type:'application/pdf'}));
+   const view=dom.editor.view;
+   const {left,top,bottom}=inTable?dom.querySelector('td p').getBoundingClientRect():view.coordsAtPos(view.state.selection.from);
+   const clientX=left+2,clientY=(top+bottom)/2,element=document.elementFromPoint(clientX,clientY);
+   if(!element||!dom.contains(element))throw Error('Drop position is outside the editor');
+   element.dispatchEvent(new DragEvent('drop',{dataTransfer:data,clientX,clientY,bubbles:true,cancelable:true}));
+  },{bytes:[...mp4],inTable});
+  const videoEmbed=/!\[\[\.\.\/_attachments\/[^\n]*%5B[^\n]*%5D[^\n]*\.MP4\]\]/;
+  await reset('Plain text');await end();await drop();
+  const formatted=await expectMarkdown(text=>videoEmbed.test(text));
+  assert.equal(formatted,'Plain text\n\n'+formatted.match(videoEmbed)[0]);
+  await prose().locator('video').waitFor();
+
+  const table='| Name |\n| --- |\n| Drop here |';
+  await reset(table+'\n\nAfter the table');
+  const pdfUpload=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).searchParams.get('name')?.endsWith('.pdf'));
+  await drop(true);
+  const uploaded=await pdfUpload;
+  assert.ok(uploaded.ok(),await uploaded.text());
+  const fromTable=await expectMarkdown(text=>videoEmbed.test(text)&&text.includes('[notes.pdf]'));
+  assert.ok(fromTable.startsWith(table+'\n\n![['));
+  assert.ok(fromTable.match(videoEmbed).index<fromTable.indexOf('[notes.pdf]'));
+  assert.ok(fromTable.indexOf('[notes.pdf]')<fromTable.indexOf('After the table'));
+  const player=prose().locator('video');
+  await player.waitFor();await player.evaluate(async video=>{video.muted=true;await video.play();video.pause();});
+  await idle();await page.reload();await prose().locator('video').waitFor();
+  assert.equal(await normalized(),fromTable);
+
+  await page.locator('.source-toggle').click();
+  const source=page.locator('.cm-content');await source.waitFor();
+  assert.equal(await source.evaluate(dom=>dom.cmTile.root.view.state.doc.toString()),fromTable);
+  await page.locator('.source-toggle').click();await prose().locator('video').waitFor();
  });
  await check('upload failure and switching source cannot insert into a stale target',async()=>{
   await reset('keep');await end();await page.route('**/api/upload?**',route=>route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({error:'fixture upload failed'})}));
