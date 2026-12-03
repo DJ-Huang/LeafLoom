@@ -16,7 +16,7 @@ Turn scattered notes, project docs and saved webpages into a connected knowledge
 
 Your files and search indexes live on your computer. Browse, write and search locally; connect AI when you want your knowledge in the conversation.
 
-**[Download for Windows](https://github.com/DJ-Huang/LeafLoom/releases/latest) · [Download for Mac](https://github.com/DJ-Huang/LeafLoom/releases/latest)**
+**[Choose a Windows or Mac installer](https://dj-huang.github.io/LeafLoom/#download)** · [GitHub release notes](https://github.com/DJ-Huang/LeafLoom/releases/latest)
 
 Check [supported systems and signing status](#get-started) before installing.
 
@@ -136,12 +136,12 @@ Browse and search local files and configured servers, organize files into groups
 
 ## Get started
 
-**Recommended: install the desktop app from the [latest Release](https://github.com/DJ-Huang/LeafLoom/releases/latest).** No repository clone or preinstalled Python, Node or Ollama is needed.
+**Recommended: choose the [latest available installer for your platform](https://dj-huang.github.io/LeafLoom/#download).** No repository clone or preinstalled Python, Node or Ollama is needed.
 
 | Platform | Download | Install |
 | --- | --- | --- |
-| Windows 10/11 x64 | [Windows installer](https://github.com/DJ-Huang/LeafLoom/releases/latest) · `.exe` | Run the installer, then open LeafLoom from Start or the desktop shortcut. |
-| macOS 14+ · Apple Silicon | [Mac installer](https://github.com/DJ-Huang/LeafLoom/releases/latest) · `.dmg` | Open the disk image, drag LeafLoom to Applications, then launch it. |
+| Windows 10/11 x64 | `.exe` | Run the installer, then open LeafLoom from Start or the desktop shortcut. |
+| macOS 14+ · Apple Silicon | `.dmg` | Open the disk image, drag LeafLoom to Applications, then launch it. |
 
 **Before installing:** Windows packages are unsigned; Mac packages use ad-hoc signing and are not Apple-notarized. SmartScreen or Gatekeeper may warn or block installation. No Linux, Intel Mac or Windows ARM installer is provided. See the [release's signing status](https://github.com/DJ-Huang/LeafLoom/releases/latest) and [desktop validation limits](docs/DESKTOP.md#signing-and-release).
 
@@ -193,7 +193,7 @@ The desktop installer supports the platforms above. This is not cloud sync, univ
 
 ## Update and contribute
 
-**Desktop app:** Quit LeafLoom, install the updated package for your platform from [Releases](https://github.com/DJ-Huang/LeafLoom/releases/latest), then reopen it.
+**Desktop app:** Check the version shown for your platform on the [download page](https://dj-huang.github.io/LeafLoom/#download). If it is newer than yours, quit LeafLoom, install that package, then reopen the app.
 
 **Source development:** Update the repository and relaunch Dev. Frontend edits update automatically; Python/Electron edits require quitting Dev from its tray/menu-bar menu and relaunching. Installed apps are managed through their own shortcuts and menus.
 
