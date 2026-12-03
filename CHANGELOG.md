@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.md) · [中文](docs/zh-CN/CHANGELOG.md) · [日本語](docs/ja/CHANGELOG.md)
 
-## Unreleased
+## 0.1.11 - 2026-12-03
 
 - Embed MP4 files as playable videos when dropped into a note.
 - Fix product metadata sync for large histories. LeafLoom checks one server folder at a time and reuses verified records after an interruption.
