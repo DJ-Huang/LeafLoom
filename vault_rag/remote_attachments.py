@@ -54,6 +54,14 @@ def _remote_version(value):
     return (int(value['size']),value.get('etag',''),_mtime_ns(value.get('mtime','')))
 
 
+def _scan_failure(error, code):
+    if isinstance(error, RemoteStorageError):
+        return {'state':error.state,'code':error.code,'reason':error.reason,'operation':error.operation}
+    if isinstance(error, (InterruptedError, ConflictError, PermissionError)):
+        return {'state':'cancelled','code':'scan_interrupted'}
+    return {'state':'invalid_service','code':code}
+
+
 def _hash_file(path):
     descriptor=os.open(path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_BINARY',0))
     with os.fdopen(descriptor,'rb') as stream:
@@ -521,6 +529,8 @@ class RemoteAttachments:
             lifecycle=self.scan_statuses.get((str(root),source['id']),{})
             if lifecycle.get('source_revision')==source_revision:
                 source['connection'].update({key:value for key,value in lifecycle.items() if key!='source_revision'})
+                if lifecycle.get('scan_state')=='completed':
+                    source['connection']['last_success_at']=max(schedule.get('last_success_at') or 0,lifecycle['scan_finished_at'])
             else:source['connection']['scan_state']='unknown'
             if source.get('connection_hint')=='official-client':
                 source['connection_notice']='Keep the official attachment window open; reopen it and update the loopback address after the client restarts.'
@@ -594,13 +604,17 @@ class RemoteAttachments:
             result=self._scan(root,source_id,guard=guard,incremental=_incremental or force_full,force_full=force_full)
             lifecycle.update(scan_state='completed' if result.get('ok') else 'cancelled' if result.get('state')=='cancelled' else 'failed',
                              scan_finished_at=time.time(),scan_scanned=result.get('scanned',0),scan_missing=result.get('missing',0),scan_excluded=result.get('excluded',0))
+            if not result.get('ok'):
+                lifecycle['scan_error']={key:result[key] for key in ('state','code','reason','operation') if key in result}
             if result.get('ok') and source_id!='local':
                 with self.lock,self._db(root) as db:
                     db.execute('INSERT OR REPLACE INTO sync_checkpoints VALUES(?,?,?)',(source_id,source_revision,lifecycle['scan_finished_at']))
             self._scan_retry(root,source_id,lifecycle,context)
             return {**result,'scan_id':lifecycle['scan_id']}
         except Exception as error:
-            lifecycle.update(scan_state='cancelled' if isinstance(error,(InterruptedError,ConflictError,PermissionError)) else 'failed',scan_finished_at=time.time())
+            failure=_scan_failure(error,'scan_failed')
+            lifecycle.update(scan_state='cancelled' if failure['state']=='cancelled' else 'failed',
+                             scan_finished_at=time.time(),scan_error=failure)
             self._scan_retry(root,source_id,lifecycle,context)
             raise
         finally:scan_lock.release()
@@ -799,7 +813,7 @@ class RemoteAttachments:
             except RemoteStorageError as error:
                 if connection_is_current():self.connections[source_id]={**self.connections.get(source_id,{}),'state':error.state,'code':error.code,**progress,'checked_at':time.time()}
                 self._publish_scan(root,source_id,force=True)
-                return {'ok':False,'state':error.state,'code':error.code,'scanned':progress['scanned'],'metadata_preserved':True}
+                return {'ok':False,**_scan_failure(error,'scan_failed'),'scanned':progress['scanned'],'metadata_preserved':True}
             except Exception as error:
                 state='cancelled' if isinstance(error,(InterruptedError,ConflictError,PermissionError)) else 'invalid_service'
                 if connection_is_current():self.connections[source_id]={'state':state,'code':'scan_interrupted' if state=='cancelled' else 'scan_failed',**progress,'checked_at':time.time()}
@@ -865,9 +879,10 @@ class RemoteAttachments:
                     except Exception:pass
                     return {**result,'ok':True,'state':'ready','scan_id':scan_id}
                 except Exception as error:
-                    lifecycle.update(scan_state='failed' if not isinstance(error,(InterruptedError,ConflictError,PermissionError)) else 'cancelled',
-                                     scan_finished_at=time.time())
-                    code=getattr(error,'code','catalog_sync_failed')
+                    failure=_scan_failure(error,'catalog_sync_failed')
+                    lifecycle.update(scan_state='cancelled' if failure['state']=='cancelled' else 'failed',
+                                     scan_finished_at=time.time(),scan_error=failure)
+                    code=failure['code']
                     if isinstance(error,RemoteStorageError) and error.state in {'unreachable','auth_required'}:
                         self._connection_failed(root,source_id,error)
                     self.connections[source_id]={'state':'ready' if self.connections.get(source_id,{}).get('state')=='ready' else 'unreachable',
@@ -928,8 +943,9 @@ class RemoteAttachments:
                             except Exception:pass
                             return {**result,'ok':True,'state':'ready','scan_id':scan_id}
                         except Exception as error:
-                            lifecycle.update(scan_state='failed' if not isinstance(error,(InterruptedError,ConflictError,PermissionError)) else 'cancelled',
-                                             scan_finished_at=time.time())
+                            failure=_scan_failure(error,'catalog_import_failed')
+                            lifecycle.update(scan_state='cancelled' if failure['state']=='cancelled' else 'failed',
+                                             scan_finished_at=time.time(),scan_error=failure)
                             if isinstance(error,RemoteStorageError) and error.state in {'unreachable','auth_required'}:
                                 self._connection_failed(root,source_id,error)
                             else:

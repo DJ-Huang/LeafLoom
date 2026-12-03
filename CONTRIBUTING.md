@@ -22,6 +22,8 @@ Editor source/history checks are `node tests/frontend_rich_markdown.cjs`, `node 
 
 The attachment workspace harness is `node tests/frontend_attachments.cjs` after building the frontend. It starts its own disposable Python server on a random loopback port and uses installed Chrome/Edge through Playwright Core; set `LEAFLOOM_TEST_PYTHON` or `CHROMIUM_PATH` to override detection. It checks one-click setup/reconnection, search/filter/sort/pagination, previews and player cleanup, guarded file operations, duplicate uploads, ZIP downloads and vault switching. Desktop/narrow-screen screenshots are saved in `.cache/attachment-workspace/`; this browser harness does not certify native Electron integration or Windows. The server contracts are in `tests/test_attachment_workspace.py`. Run `node tests/frontend_attachment_modes.cjs` for the focused local/server destination-switch checks, incomplete-local-catalog notice and retained attachments. It uses the same disposable fixture with an in-memory WebDAV transport; no user server or credentials are read. Build the frontend before starting Python/API or browser tests, and do not rebuild concurrently with them because the tests serve the build directory.
 
+Set `LEAFLOOM_ATTACHMENT_SYNC_TEST=1` before running `node tests/frontend_attachment_modes.cjs` to verify the Sync status dialog with a disposable WebDAV server and the real attachment and metadata sync endpoints.
+
 For public media, see [media production](docs/MEDIA.md). Keep user data out of all screenshots. Contributions are distributed under the repository's MIT license; third-party material keeps its own license.
 
 Browse the [documentation index](docs/README.md) for user guides, feature references and validation records.

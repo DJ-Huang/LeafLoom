@@ -283,13 +283,16 @@ class AssetLibraryTests(unittest.TestCase):
             value={'schema':'leafloom.asset-library.event.v1','library_id':library_id,'event_id':identity,
                    'kind':'file_batch','entity':'files','parents':[],'payload':{'files':[]},'created_at':1}
             data=json.dumps(value,sort_keys=True,separators=(',',':')).encode();sha=hashlib.sha256(data).hexdigest()
-            return value,data,{'path':directory+'/'+identity[:2]+'/'+identity+'-'+sha+'.json','size':len(data)}
+            return value,data,{'path':directory+'/'+identity[:2]+'/'+identity+'-'+sha+'.json','size':len(data),'is_dir':False}
         events=[event(index) for index in range(5000)]
         with self.library._db(self.root) as db:
             db.executemany('INSERT INTO events VALUES(?,?,?,?,?,?,?,1)',
                           [(value['event_id'],'file_batch','files','[]','{"files":[]}',data,hashlib.sha256(data).hexdigest())
                            for value,data,item in events])
-        provider=Mock();provider.scan.return_value=[item for value,data,item in events]
+        provider=Mock()
+        shard=directory+'/00'
+        items=[item for _,_,item in events]
+        provider.list_directory.side_effect=lambda path: [{'path':shard,'is_dir':True}] if path==directory else items
         provider.read_bytes.side_effect=AssertionError('Known verified events must not be downloaded again')
         connect=sqlite3.connect
         with patch.object(self.library,'_db',wraps=self.library._db) as writes, \
@@ -300,15 +303,15 @@ class AssetLibraryTests(unittest.TestCase):
             self.assertLess(reads.call_count,64,'Known-only authorization checks must be bounded batches')
             self.assertLess(connections.call_count,128,'Do not open databases per known event')
         provider.read_bytes.assert_not_called()
-        provider.scan.assert_called_once_with(directory,max_files=20000,max_depth=2,prune_reserved=False,read_ignore=False)
-        value,data,item=event(6000);provider.reset_mock();provider.scan.return_value=[item]
+        self.assertEqual([call.args for call in provider.list_directory.call_args_list],[(directory,),(shard,)])
+        value,data,item=event(6000);provider.reset_mock();items=[item]
         provider.read_bytes.side_effect=None;provider.read_bytes.return_value=data
         self.assertEqual(self.library._pull(self.root,provider,context),1)
         with self.library._read_db(self.root) as db:
             self.assertEqual(tuple(db.execute('SELECT synced,sha256 FROM events WHERE id=?',(value['event_id'],)).fetchone()),
                              (1,hashlib.sha256(data).hexdigest()))
         corrupt_value,corrupt_data,corrupt_item=event(6001)
-        provider.scan.return_value=[corrupt_item];provider.read_bytes.return_value=b'wrong bytes'
+        items=[corrupt_item];provider.read_bytes.return_value=b'wrong bytes'
         with self.assertRaises(RemoteStorageError) as raised:self.library._pull(self.root,provider,context)
         self.assertEqual(raised.exception.code,'asset_library_event_checksum_mismatch')
         known=dict(events[0][2]);known['path']=known['path'][:-69]+'0'*64+'.json'
@@ -316,7 +319,7 @@ class AssetLibraryTests(unittest.TestCase):
                          ({**events[0][2],'size':256*1024+1},'invalid_asset_library_event_path'),
                          ({**events[0][2],'path':directory+'/ff/'+events[0][2]['path'].rsplit('/',1)[1]},'invalid_asset_library_event_path')):
             with self.subTest(code=code):
-                provider.reset_mock();provider.scan.return_value=[bad]
+                provider.reset_mock();items=[bad]
                 with self.assertRaises(RemoteStorageError) as raised:self.library._pull(self.root,provider,context)
                 self.assertEqual(raised.exception.code,code);provider.read_bytes.assert_not_called()
         original_check=self.library._check
@@ -324,7 +327,7 @@ class AssetLibraryTests(unittest.TestCase):
             # The first case revokes between known batches; the second at the
             # final guard, after the only known event has been skipped.
             with self.subTest(revocation='known',length=length):
-                checks=[0];provider.reset_mock();provider.scan.return_value=[entry[2] for entry in events[:length]]
+                checks=[0];provider.reset_mock();items=[entry[2] for entry in events[:length]]
                 def revoke(value,**kwargs):
                     checks[0]+=1
                     if checks[0]==revoke_at:self.remote.set_credentials('a'*32,'leafloom',fixtures.SECRET,revision='changed')
@@ -334,7 +337,7 @@ class AssetLibraryTests(unittest.TestCase):
                     self.assertEqual(writes.call_count,0)
                 provider.read_bytes.assert_not_called()
                 self.remote.set_credentials('a'*32,'leafloom',fixtures.SECRET,revision='stable')
-        provider.scan.return_value=[corrupt_item]
+        items=[corrupt_item]
         def revoke_during_read(*args,**kwargs):
             self.remote.set_credentials('a'*32,'leafloom',fixtures.SECRET,revision='changed');return corrupt_data
         provider.read_bytes.side_effect=revoke_during_read
@@ -342,6 +345,95 @@ class AssetLibraryTests(unittest.TestCase):
         with self.library._read_db(self.root) as db:
             self.assertIsNone(db.execute('SELECT 1 FROM events WHERE id=?',(corrupt_value['event_id'],)).fetchone())
             self.assertEqual(db.execute('SELECT COUNT(*) FROM events').fetchone()[0],5001)
+
+    def test_large_history_resumes_after_disconnection_with_fresh_older_receipt(self):
+        previous = self.initialize()['last_synced_at']
+        with self.library._read_db(self.root) as db:
+            library_id = self.library._get(db, 'library_id')
+        directory = self.library.settings(self.root)['metadata_directory'] + '/events'
+
+        def add_event(shard, index):
+            event_id = f'{shard}{index:030x}'
+            data = json.dumps({'schema':'leafloom.asset-library.event.v1', 'library_id':library_id, 'event_id':event_id,
+                               'kind':'file_batch', 'entity':'files', 'parents':[], 'payload':{'files':[]}}).encode()
+            checksum = hashlib.sha256(data).hexdigest()
+            path = f'{directory}/{shard}/{event_id}-{checksum}.json'
+            self.dav.files[path] = data
+            return event_id, data, checksum, path
+
+        with self.library._db(self.root) as db:
+            for shard in ('10', '20', '30', '40', '50', '60', '70', '80'):
+                db.executemany("INSERT INTO events VALUES(?,'file_batch','files','[]','{}',?,?,1)",
+                               (add_event(shard, index)[:3] for index in range(2560)))
+        first = add_event('00', 1)
+        last = add_event('ff', 1)
+        self.dav.files['Incoming/Original.unitypackage'] = b'original'
+        downloads = []
+        interrupted = True
+
+        def server(request):
+            path = unquote(request.url.path).strip('/')
+            if request.method == 'PROPFIND' and path == directory + '/ff' and interrupted:
+                raise httpx.ReadError('fixture disconnect', request=request)
+            if request.method == 'GET' and path != directory.rsplit('/', 1)[0] + '/library.json':
+                downloads.append(path)
+            return self.dav(request)
+
+        self.remote.transports['a'*32] = httpx.MockTransport(server)
+        with self.assertLogs('vault_rag.remote_webdav', level='WARNING'):
+            failed = self.library.sync(self.root, resume=True)
+        self.assertEqual((failed['state'], failed['last_synced_at']), ('unreachable', previous))
+        self.assertGreater(failed['next_retry_at'], failed['checked_at'])
+        self.assertEqual(downloads, [first[3]])
+        with self.library._read_db(self.root) as db:
+            self.assertIsNotNone(self.library._get(db, 'pull_in_progress'))
+            requested = self.library._get(db, 'requested')
+
+        interrupted = False
+        with patch.object(AssetLibrary, '_loop', return_value=None):
+            restarted = AssetLibrary(self.remote)
+        self.libraries.append(restarted)
+        with patch('vault_rag.asset_library.time.time', return_value=failed['next_retry_at'] + 1):
+            synced = restarted.sync(self.root, _saved_context=requested, _background=True)
+        self.assertEqual(synced['state'], 'ready')
+        self.assertGreater(synced['last_synced_at'], previous)
+        self.assertNotIn('code', synced)
+        self.assertNotIn('next_retry_at', synced)
+        self.assertEqual(downloads, [first[3], last[3]])
+        with restarted._read_db(self.root) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM events WHERE synced=1').fetchone()[0], 20482)
+            self.assertIsNone(restarted._get(db, 'pull_in_progress'))
+
+        self.dav.directories.clear()
+        self.dav.files = {path:data for path,data in self.dav.files.items() if not path.startswith(directory + '/')}
+        missing = restarted.sync(self.root)
+        self.assertEqual((missing['code'], missing['last_synced_at']), ('asset_library_history_missing', synced['last_synced_at']))
+        with restarted._read_db(self.root) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM events WHERE synced=1').fetchone()[0], 20482)
+
+    def test_metadata_pull_reads_existing_smb_shards(self):
+        from tests.test_remote_smb import Peer
+
+        share = self.home / 'share'
+        (share / 'Incoming').mkdir(parents=True)
+        source = {'id':'a'*32, 'name':'Fixture SMB', 'type':'smb', 'base_url':'smb://nas/share/',
+                  'username':'leafloom', 'upload_directory':'Incoming'}
+        self.remote.save(self.root, {'sources':[source], 'default_source':source['id']})
+        self.remote.transports[source['id']] = Peer(share)
+        self.initialize()
+        with self.library._read_db(self.root) as db:
+            library_id = self.library._get(db, 'library_id')
+        event_id = '42' * 16
+        event = {'schema':'leafloom.asset-library.event.v1', 'library_id':library_id, 'event_id':event_id,
+                 'kind':'file_batch', 'entity':'files', 'parents':[], 'payload':{'files':[]}}
+        data = json.dumps(event).encode()
+        bucket = share / self.library.settings(self.root)['metadata_directory'] / 'events' / '42'
+        bucket.mkdir(parents=True)
+        (bucket / (event_id + '-' + hashlib.sha256(data).hexdigest() + '.json')).write_bytes(data)
+
+        self.assertEqual(self.library.sync(self.root)['state'], 'ready')
+        with self.library._read_db(self.root) as db:
+            self.assertEqual(db.execute('SELECT id,synced FROM events').fetchone()[:], (event_id, 1))
 
     def test_large_product_projection_reuses_transaction_guard_and_rolls_back_on_revocation(self):
         self.initialize();context=self.library._context(self.root)

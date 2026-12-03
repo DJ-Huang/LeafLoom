@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md) · [中文](docs/zh-CN/CHANGELOG.md) · [日本語](docs/ja/CHANGELOG.md)
 
+## Unreleased
+
+- Embed MP4 files as playable videos when dropped into a note.
+- Fix product metadata sync for large histories. LeafLoom checks one server folder at a time and reuses verified records after an interruption.
+- Use one **Sync now** button for attachments and product metadata. Each shows its own result and last successful sync time. Directory controls are under **Advanced operations**.
+
 ## 0.1.10 - 2026-11-19
 
 - Open existing Design Studio projects outside the vault as read-only, and explicitly enable editing to write to their folders. Remove an external project from the list without deleting its files. Copy external projects into the vault.

@@ -4,6 +4,7 @@ import {NodeSelection,TextSelection} from '@tiptap/pm/state';
 import {insertCommands,InsertId} from './editor-catalog';
 import {t} from './i18n';
 import type {RichRange} from './rich-anchors';
+import type {UploadedAsset} from './editor-assets';
 
 export type CommandContext={kind:'slash'|'wiki',query:string,from:number,to:number};
 export function richContext(editor:Editor):CommandContext|null{
@@ -100,10 +101,32 @@ export function setRichLink(editor:Editor,range:RichRange,url:string,label:strin
  else tr.replaceWith(range.from,range.to,editor.schema.nodes.paragraph.create(null,text));
  tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(tr.doc.content.size,range.from+text.nodeSize))));editor.view.dispatch(tr);editor.commands.focus();
 }
-export function insertRichAssets(editor:Editor,range:RichRange,assets:{relative:string,label:string,image:boolean}[]){
- const $from=editor.state.doc.resolve(range.from);let inTable=false;for(let depth=$from.depth;depth>0;depth--)if(['tableCell','tableHeader'].includes($from.node(depth).type.name))inTable=true;
- if(inTable){const nodes:PMNode[]=[];for(const asset of assets){if(nodes.length)nodes.push(editor.schema.text(' '));nodes.push(asset.image?editor.schema.nodes.vaultImage.create({src:asset.relative,alt:asset.label}):editor.schema.text(asset.label,[editor.schema.marks.link.create({href:asset.relative})]));}const tr=editor.state.tr.replaceWith(range.from,range.to,nodes).setMeta('leafloomEdit','command');editor.view.dispatch(tr);return;}
- const content:JSONContent[]=assets.map(asset=>({type:'paragraph',content:[asset.image?{type:'vaultImage',attrs:{src:asset.relative,alt:asset.label}}:{type:'text',text:asset.label,marks:[{type:'link',attrs:{href:asset.relative}}]}]}));
+export function insertRichAssets(editor:Editor,range:RichRange,assets:UploadedAsset[],embedMp4=false){
+ const $from=editor.state.doc.resolve(range.from);
+ const content:JSONContent[]=assets.map(asset=>{
+  if(embedMp4&&/\.mp4$/i.test(asset.relative)){
+   return {type:'specialBlock',attrs:{kind:'embed',raw:'![['+asset.relative+']]',content:asset.relative}};
+  }
+  const inline=asset.image?{type:'vaultImage',attrs:{src:asset.relative,alt:asset.label}}:
+   {type:'text',text:asset.label,marks:[{type:'link',attrs:{href:asset.relative}}]};
+  return {type:'paragraph',content:[inline]};
+ });
+ // Keep Markdown tables, lists and quotes intact by inserting the video beside them.
+ if($from.depth>1&&content.some(node=>node.type==='specialBlock')){
+  editor.chain().focus().insertContentAt($from.after(1),content).run();
+  return;
+ }
+ for(let depth=$from.depth;depth>0;depth--){
+  if(!['tableCell','tableHeader'].includes($from.node(depth).type.name))continue;
+  const nodes:PMNode[]=[];
+  for(const paragraph of content){
+   if(nodes.length)nodes.push(editor.schema.text(' '));
+   nodes.push(editor.schema.nodeFromJSON(paragraph.content![0]));
+  }
+  const tr=editor.state.tr.replaceWith(range.from,range.to,nodes).setMeta('leafloomEdit','command');
+  editor.view.dispatch(tr);
+  return;
+ }
  editor.chain().focus().insertContentAt(range,content).run();
 }
 export function selectedRowAsHeader(editor:Editor){

@@ -4,6 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.resolve(__dirname,'..'),output=path.join(root,'.cache/attachment-mode-ui');fs.mkdirSync(output,{recursive:true});
 const {chromium}=require(path.join(root,'desktop/node_modules/playwright-core'));
 const executable=process.env.CHROMIUM_PATH||['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'].find(p=>fs.existsSync(p));
+const syncTest=process.env.LEAFLOOM_ATTACHMENT_SYNC_TEST==='1';
 let server,browser,page,logs='';
 (async()=>{
  const port=await new Promise(resolve=>{const socket=net.createServer();socket.listen(0,'127.0.0.1',()=>{const port=socket.address().port;socket.close(()=>resolve(port));});});
@@ -24,6 +25,50 @@ let server,browser,page,logs='';
  await page.goto(info.ui+'/?view=attachments');
  const session=await (await page.request.get('/api/session')).json(),headers={'X-Vault-CSRF':session.csrf};
  const fixture=await (await page.request.get('/api/attachment-fixture')).json();
+ if(syncTest){
+  assert.ok((await page.request.post('/api/attachment-fixture/server',{headers})).ok());
+  await page.reload();
+  await page.getByRole('button',{name:'Sync status',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Sync status'});
+  const attachments=dialog.getByRole('region',{name:'Attachment list · Fictional NAS'});
+  const metadata=dialog.getByRole('region',{name:'Product metadata'});
+  const sync=dialog.getByRole('button',{name:'Sync now',exact:true});
+  await metadata.getByText(/metadata history exceeded its former limit/).waitFor();
+  await attachments.getByText('List updated',{exact:true}).waitFor();
+  assert.equal(await sync.count(),1);
+  assert.equal(await metadata.getByText('directory_count_limit',{exact:true}).isVisible(),false);
+  assert.equal(await dialog.getByRole('button',{name:'Pause directory checks'}).isVisible(),false);
+
+  const commands=[];
+  page.on('request',request=>{
+   const pathname=new URL(request.url()).pathname;
+   if(request.method()==='POST' && ['/api/attachments/storage/scan','/api/asset-library/actions'].includes(pathname))commands.push(pathname);
+  });
+  const fault=mode=>page.request.post('/api/attachment-fixture/sync-fault?'+new URLSearchParams({mode}),{headers});
+  assert.ok((await fault('invalid')).ok());
+  await sync.click();
+  await metadata.getByText(/Server metadata failed verification/).waitFor();
+  await attachments.getByText('List updated',{exact:true}).waitFor();
+  await dialog.getByText('Some items failed to sync',{exact:true}).waitFor();
+  assert.deepEqual(commands.slice().sort(),['/api/asset-library/actions','/api/attachments/storage/scan']);
+
+  await dialog.getByText('Advanced operations',{exact:true}).click();
+  await dialog.getByRole('button',{name:'Pause directory checks',exact:true}).click();
+  await attachments.getByText('Directory checks paused',{exact:true}).waitFor();
+  assert.ok((await fault('disconnect')).ok());
+  await sync.click();
+  await metadata.getByText(/Next automatic retry/).waitFor();
+  assert.equal(commands.filter(command=>command==='/api/attachments/storage/scan').length,1);
+  assert.equal(commands.filter(command=>command==='/api/asset-library/actions').length,2);
+
+  assert.equal((await (await fault('recover')).json()).state,'ready');
+  await metadata.getByText('Synced',{exact:true}).waitFor();
+  assert.equal(await metadata.getByText(/Next automatic retry/).count(),0);
+  await attachments.getByText('Directory checks paused',{exact:true}).waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('Sync status UI passed: one action, separate results, scheduled retry and metadata sync while directory checks are paused.');
+  return;
+ }
  const localSetup=()=>page.getByRole('button',{name:'Prepare local catalog',exact:true});
  const search=()=>page.getByRole('searchbox',{name:'File name or relative path'});
  const card=name=>page.locator('.aw-file-open').filter({hasText:name});

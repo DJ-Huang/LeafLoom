@@ -53,3 +53,12 @@
  .aw-operation-files{overflow-wrap:anywhere}
 }
 @media(hover:none){.aw-check{opacity:1}}
+
+.aw-sync-dialog .aw-sync-overview{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.aw-sync-dialog details>summary{cursor:pointer}
+.aw-sync-dialog .aw-sync-details{font-size:12px;color:var(--muted)}
+.aw-sync-dialog .aw-sync-details[open]>summary{margin-bottom:6px}
+.aw-sync-dialog .aw-sync-details code{overflow-wrap:anywhere}
+.aw-sync-dialog .aw-sync-advanced{margin-top:14px}
+.aw-sync-dialog .aw-sync-source-actions{display:grid;gap:6px;margin-top:12px}
+.aw-sync-dialog .aw-actions{display:flex;gap:6px;flex-wrap:wrap}
