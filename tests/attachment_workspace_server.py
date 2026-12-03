@@ -69,7 +69,16 @@ runtime=Runtime(config);runtime.catalog.scan()
 def changed(*paths):
  runtime.catalog.apply(list(paths));runtime.publish('files',list(paths))
 runtime.files_changed=changed;runtime.files.changed=changed
-app=create_app(config,runtime,start_background=False,static_dir=Path(sys.argv[1]).resolve())
+sync_test = os.environ.get('LEAFLOOM_ATTACHMENT_SYNC_TEST') == '1'
+static_dir = Path(sys.argv[1]).resolve()
+if sync_test:
+    from unittest.mock import patch
+    from vault_rag.asset_library import AssetLibrary
+    from vault_rag.remote_attachments import RemoteAttachments
+    with patch.object(AssetLibrary, '_loop', return_value=None), patch.object(RemoteAttachments, '_loop', return_value=None):
+        app = create_app(config, runtime, start_background=False, static_dir=static_dir)
+else:
+    app = create_app(config, runtime, start_background=False, static_dir=static_dir)
 # The fixture uses a literal loopback host so Node's request client needs no local DNS.
 app.state.websites.ui_host='127.0.0.1'
 app.state.websites.ui_origin=f'http://127.0.0.1:{port}'
@@ -78,14 +87,23 @@ if os.environ.get('LEAFLOOM_ATTACHMENT_MODE_TEST')=='1':
     import threading
     from tests.test_remote_attachments import FakeDAV,SOURCE,SECRET
     (other/'Other local.bin').write_bytes(b'other-local-original')
-    fixture_dav=FakeDAV();fixture_dav.files['Incoming/Server specimen.bin']=b'fictional-server-original'
+    if sync_test:
+        from tests.test_asset_library import LibraryDAV
+        fixture_dav = LibraryDAV()
+    else:
+        fixture_dav = FakeDAV()
+    fixture_dav.files['Incoming/Server specimen.bin']=b'fictional-server-original'
     preview_bytes=io.BytesIO();Image.new('RGB',(48,32),'#617969').save(preview_bytes,'PNG')
     fixture_dav.files['Incoming/Server preview.png']=preview_bytes.getvalue()
     fixture_dav.content_types['Incoming/Server preview.png']='image/png'
     preview_check=threading.Event();preview_check.set()
+    metadata_fault = ''
+    events = 'Incoming/LeafLoomCatalog/v1/events'
     def fixture_transport(request):
         if request.method=='HEAD' and request.url.path.endswith('/Server preview.png'):
             preview_check.wait(10)
+        if metadata_fault == 'disconnect' and request.method == 'PROPFIND' and request.url.path.strip('/') == events:
+            raise httpx.ReadError('fixture disconnect', request=request)
         return fixture_dav(request)
     app.state.remote_attachments.transports[SOURCE]=httpx.MockTransport(fixture_transport)
     @app.post('/api/attachment-fixture/server')
@@ -97,6 +115,11 @@ if os.environ.get('LEAFLOOM_ATTACHMENT_MODE_TEST')=='1':
             'default_source':SOURCE})
         remote.set_credentials(SOURCE,'leafloom',SECRET)
         remote.scan(current,SOURCE)
+        if sync_test:
+            library = app.state.asset_library
+            library.sync(current, resume=True)
+            with library.lock, library._db(current) as db:
+                library._set_sync(db, {'state':'invalid_service', 'code':'directory_count_limit'})
         preview_path='_attachments/_remote/'+SOURCE+'/Incoming/Server preview.png'
         remote.materialize(current,preview_path);remote.cache_ttl=0
         return {'fixture':True,'storage_id':SOURCE,'remote_path':'_attachments/_remote/'+SOURCE+'/Incoming/Server specimen.bin','preview_path':preview_path}
@@ -108,6 +131,25 @@ if os.environ.get('LEAFLOOM_ATTACHMENT_MODE_TEST')=='1':
     async def release_preview_check():
         preview_check.set()
         return {'fixture':True}
+    if sync_test:
+        @app.post('/api/attachment-fixture/sync-fault')
+        async def sync_fault(mode: str):
+            global metadata_fault
+            metadata_fault = mode
+            invalid = events + '/unexpected.txt'
+            if mode == 'invalid':
+                fixture_dav.files[invalid] = b'invalid metadata path'
+            else:
+                fixture_dav.files.pop(invalid, None)
+            if mode == 'recover':
+                library = app.state.asset_library
+                current = str(config.root)
+                with library._read_db(current) as db:
+                    requested = library._get(db, 'requested')
+                    retry_at = library._get(db, 'background_retry')['retry_at']
+                with patch('vault_rag.asset_library.time.time', return_value=retry_at + 1):
+                    return library.sync(current, _saved_context=requested, _background=True)
+            return {'fixture':True}
 @app.get('/api/attachment-fixture')
 async def fixture():return {'fixture':True,'root':str(root),'other_root':str(other),'ui':app.state.websites.ui_origin,'port':port}
 print(json.dumps({'fixture':True,'ui':app.state.websites.ui_origin,'port':port}),flush=True)

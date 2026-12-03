@@ -265,6 +265,20 @@ class WebDAVSource:
         if not self_seen:raise RemoteStorageError('incomplete_webdav_listing')
         return result
 
+    def list_directory(self, path):
+        """Return immediate children using the transport's bounded listing."""
+        path = remote_path(path)
+        prefix = path + '/' if path else ''
+        children = []
+        for item in self._propfind(path, retry_timeouts=2):
+            relative = item['path']
+            if relative == path:
+                continue
+            if not relative.startswith(prefix) or '/' in relative[len(prefix):]:
+                raise RemoteStorageError('out_of_scope_href')
+            children.append(item)
+        return children
+
     def test(self):
         entries=self._propfind('')
         return {'state':'ready','read_verified':True,'upload_verified':False,'entries':len(entries)}

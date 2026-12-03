@@ -448,51 +448,91 @@ class AssetLibrary:
             _text(state.get('version',''),200);_text(state.get('version_source',''),200)
             if len(_bytes(state.get('evidence',{})))>16384:raise ValueError('Invalid product association evidence')
 
-    def _pull(self,root,provider,context):
-        directory=context['metadata_directory']+'/events'
+    def _pull(self, root, provider, context):
+        directory = context['metadata_directory'] + '/events'
         self._check(context)
-        if self.active_sync:self.active_sync.update(phase='pulling')
-        try:items=provider.scan(directory,max_files=20000,max_depth=2,prune_reserved=False,read_ignore=False)
+        if self.active_sync:
+            self.active_sync.update(phase='pulling', done=0, total=0, shards_done=0, shards_total=0)
+        try:
+            entries = provider.list_directory(directory)
         except RemoteStorageError as error:
-            if error.code=='remote_not_found':self._check(context);return 0
-            raise
-        self._check(context)
-        with self._read_db(root) as db:
-            known={row['id']:row['sha256'] for row in db.execute('SELECT id,sha256 FROM events WHERE synced=1')}
-        total=0;count=0
-        if self.active_sync:self.active_sync.update(phase='pulling',done=0,total=len(items))
-        for index,item in enumerate(items):
-            # Known immutable identities need no per-event writer/schema setup.
-            # Revalidate authorization in bounded batches, and before every
-            # unknown-object read/write regardless of the batch position.
-            if index%128==0:
-                self._check(context)
-                if self.active_sync:self.active_sync['done']=index
-            match=re.fullmatch(re.escape(directory)+r'/([0-9a-f]{2})/([0-9a-f]{32})-([0-9a-f]{64})\.json',item['path'])
-            if not match or match[1]!=match[2][:2] or item['size']>MAX_EVENT_BYTES:raise RemoteStorageError('invalid_asset_library_event_path')
-            if match[2] in known:
-                if known[match[2]]!=match[3]:raise RemoteStorageError('immutable_asset_library_event_changed')
-                continue
+            if error.code != 'remote_not_found':
+                raise
             self._check(context)
-            data=provider.read_bytes(item['path'],max_bytes=MAX_EVENT_BYTES);total+=len(data)
+            with self._read_db(root) as db:
+                if db.execute('SELECT 1 FROM events WHERE synced=1 LIMIT 1').fetchone():
+                    raise RemoteStorageError('asset_library_history_missing') from None
+            return 0
+
+        shards = set()
+        for entry in entries:
+            shard = entry['path'].removeprefix(directory + '/')
+            if not entry['is_dir'] or not re.fullmatch('[0-9a-f]{2}', shard):
+                raise RemoteStorageError('invalid_asset_library_event_path')
+            shards.add(shard)
+        if self.active_sync:
+            self.active_sync['shards_total'] = len(shards)
+
+        checked = downloaded = count = 0
+        for shard_index, shard in enumerate(sorted(shards), start=1):
             self._check(context)
-            if _sha(data)!=match[3]:raise RemoteStorageError('asset_library_event_checksum_mismatch')
-            if total>MAX_SYNC_BYTES:raise RemoteStorageError('asset_library_sync_limit')
-            try:event=json.loads(data.decode('utf-8'))
-            except (ValueError,UnicodeError):raise RemoteStorageError('invalid_asset_library_event') from None
-            if not isinstance(event,dict) or event.get('event_id')!=match[2]:raise RemoteStorageError('invalid_asset_library_event')
+            shard_path = directory + '/' + shard
             try:
-                with self.lock,self._db(root) as db:
-                    self._check(context,db=db);self._accept(db,event,data,True);self._check(context,db=db)
-            except (ValueError,TypeError,KeyError,OverflowError):raise RemoteStorageError('invalid_asset_library_event') from None
-            known[match[2]]=match[3]
-            count+=1
+                items = provider.list_directory(shard_path)
+            except RemoteStorageError as error:
+                if error.code == 'remote_not_found':
+                    raise RemoteStorageError('asset_library_history_missing') from None
+                raise
+            if self.active_sync:
+                self.active_sync['total'] = checked + len(items)
+            with self._read_db(root) as db:
+                known = {row['id']:row['sha256'] for row in db.execute(
+                    'SELECT id,sha256 FROM events WHERE synced=1 AND id GLOB ?', (shard + '*',))}
+            pattern = re.compile(re.escape(shard_path) + r'/(' + shard + r'[0-9a-f]{30})-([0-9a-f]{64})\.json')
+            for index, item in enumerate(items):
+                # Known immutable identities only need a batched authorization check.
+                if index % 128 == 0:
+                    self._check(context)
+                    if self.active_sync:
+                        self.active_sync['done'] = checked + index
+                match = pattern.fullmatch(item['path'])
+                if item['is_dir'] or not match or item['size'] > MAX_EVENT_BYTES:
+                    raise RemoteStorageError('invalid_asset_library_event_path')
+                event_id, expected_hash = match.groups()
+                if event_id in known:
+                    if known[event_id] != expected_hash:
+                        raise RemoteStorageError('immutable_asset_library_event_changed')
+                    continue
+                self._check(context)
+                data = provider.read_bytes(item['path'], max_bytes=MAX_EVENT_BYTES)
+                downloaded += len(data)
+                self._check(context)
+                if _sha(data) != expected_hash:
+                    raise RemoteStorageError('asset_library_event_checksum_mismatch')
+                if downloaded > MAX_SYNC_BYTES:
+                    raise RemoteStorageError('asset_library_sync_limit')
+                try:
+                    event = json.loads(data.decode('utf-8'))
+                    if not isinstance(event, dict) or event.get('event_id') != event_id:
+                        raise ValueError('Asset library event identity mismatch')
+                    with self.lock, self._db(root) as db:
+                        self._check(context, db=db)
+                        self._accept(db, event, data, True)
+                        self._check(context, db=db)
+                except (ValueError, TypeError, KeyError, OverflowError):
+                    raise RemoteStorageError('invalid_asset_library_event') from None
+                known[event_id] = expected_hash
+                count += 1
+            checked += len(items)
+            if self.active_sync:
+                self.active_sync.update(done=checked, shards_done=shard_index)
+
         self._check(context)
         with self.lock,self._db(root) as db:
             # A large projection may spill SQLite's page cache and hold an
             # exclusive lock. Read our binding on this same transaction while
             # retaining live source/credential checks before commit.
-            if self.active_sync:self.active_sync.update(phase='projecting',done=len(items),total=len(items))
+            if self.active_sync:self.active_sync.update(phase='projecting',done=checked,total=checked)
             self._check(context,db=db);self._project(db);self._check(context,db=db)
         return count
 
@@ -588,6 +628,7 @@ class AssetLibrary:
             with self._read_db(root) as db:
                 previous=self._get(db,'sync',{})
                 saved=self._get(db,'pull_checkpoint',{})
+                unfinished_pull=self._get(db,'pull_in_progress')
                 retry=self._get(db,'background_retry',{})
                 known_library=self._get(db,'library_id','')
                 unexported=bool(db.execute('SELECT 1 FROM files WHERE exported=0 LIMIT 1').fetchone())
@@ -601,11 +642,18 @@ class AssetLibrary:
             receipt=self.last_pull.get(str(root))
             if (_background and receipt and receipt[0]==known_fingerprint
                     and time.monotonic()-receipt[1]<interval
+                    and unfinished_pull!=known_fingerprint
                     and previous.get('state') in {'ready','queued'}
                     and not unexported and not self._has_sendable(root)):
                 if previous.get('state')=='queued':
                     with self.lock,self._db(root) as db:self._check(context,db=db);self._set_sync(db,{'state':'ready'})
                 return self.status(root)
+            if resume:
+                with self.lock,self._db(root) as db:
+                    self._check(context,db=db)
+                    requested=self._get(db,'requested')
+                    if not requested or all(requested[key]==context[key] for key in ('owner','source_id','metadata_directory')):
+                        self._set(db,'requested',context)
             self.active_sync={'context':context,'phase':'connecting','retrying':previous.get('state')=='unreachable','started_at':time.time()}
             provider=self._provider(context)
             sessions.enter_context(provider.session())
@@ -618,14 +666,14 @@ class AssetLibrary:
             self.active_sync={**self.active_sync,'phase':'syncing'}
             fingerprint=_sha(_bytes([context,library_id]));previous=self.last_pull.get(str(root))
             same_checkpoint=previous is not None and previous[0]==fingerprint
-            pull_due=not _background or not same_checkpoint or time.monotonic()-previous[1]>=interval
+            pull_due=(not _background or not same_checkpoint or unfinished_pull==fingerprint
+                      or time.monotonic()-previous[1]>=interval)
             # Resume a finite, already-authorized queue before repeating a slow
             # full directory walk. A failed transfer keeps the successful pull
             # checkpoint; first/new-context and explicit syncs still pull first.
             deferred_pull=pull_due and _background and same_checkpoint and self._has_sendable(root)
             if pull_due and not deferred_pull:
-                pulled+=self._pull(root,provider,context)
-                self._save_pull(root,context,fingerprint,pulled,_background)
+                pulled+=self._pull_and_save(root,provider,context,fingerprint,_background)
             self._discover(root);self._seed(root,context)
             if resume:
                 with self.lock,self._db(root) as db:
@@ -633,18 +681,17 @@ class AssetLibrary:
                         previous=json.loads(row['context'])
                         if previous['owner']==owner and previous['metadata_directory']==context['metadata_directory'] and previous['source_id']==context['source_id']:
                             db.execute("UPDATE outbox SET context=?,state='queued',error='' WHERE id=?",(_bytes(context).decode(),row['id']))
-                    requested=self._get(db,'requested')
-                    if requested and requested['owner']==owner and requested['source_id']==context['source_id'] and requested['metadata_directory']==context['metadata_directory']:
-                        self._set(db,'requested',context)
             with self.lock,self._db(root) as db:queued=[dict(row) for row in db.execute("SELECT * FROM outbox WHERE state!='authorization_required' ORDER BY CASE kind WHEN 'cover' THEN 0 ELSE 1 END,rowid")]
             self.active_sync.update(phase='publishing',done=0,total=len(queued))
             completed=self._flush(root,queued)
             if deferred_pull:
-                pulled+=self._pull(root,provider,context)
-                self._save_pull(root,context,fingerprint,pulled,_background)
+                pulled+=self._pull_and_save(root,provider,context,fingerprint,_background)
                 self._discover(root)
             with self.lock,self._db(root) as db:
-                self._set_sync(db,{'state':'ready','last_synced_at':time.time()});self._project(db)
+                self._check(context,db=db)
+                self._project(db)
+                self._check(context,db=db)
+                self._set_sync(db,{'state':'ready','last_synced_at':time.time()})
                 self._set(db,'background_retry',{})
                 if completed:
                     checkpoint=self._get(db,'pull_checkpoint',{})
@@ -664,7 +711,8 @@ class AssetLibrary:
             self.active_sync=None
             return self.status(root)
         except PermissionError:
-            with self.lock,self._db(root) as db:self._set_sync(db,{'state':'authorization_required','code':'owner_or_credentials_changed'})
+            with self.lock,self._db(root) as db:
+                self._set_sync(db,{'state':'authorization_required','code':'owner_or_credentials_changed','checked_at':time.time()})
             self.active_sync=None
             return self.status(root)
         finally:
@@ -672,13 +720,20 @@ class AssetLibrary:
             try:sessions.close()
             finally:self.sync_lock.release()
 
-    def _save_pull(self,root,context,fingerprint,count,background):
+    def _pull_and_save(self,root,provider,context,fingerprint,background):
+        with self.lock,self._db(root) as db:
+            self._check(context,db=db)
+            # A crash during an explicit pull must not reuse an older, still-fresh receipt.
+            self._set(db,'pull_in_progress',fingerprint)
+        count=self._pull(root,provider,context)
         with self.lock,self._db(root) as db:
             self._check(context,db=db)
             previous=self._get(db,'pull_checkpoint',{})
             interval=idle_interval(previous.get('interval',BACKGROUND_PULL_INTERVAL),changed=bool(count)) if background and previous.get('fingerprint')==fingerprint else BACKGROUND_PULL_INTERVAL
             self._set(db,'pull_checkpoint',{'fingerprint':fingerprint,'pulled_at':time.time(),'interval':interval})
+            db.execute("DELETE FROM state WHERE key='pull_in_progress'")
         self.last_pull[str(root)]=(fingerprint,time.monotonic())
+        return count
 
     def rebuild(self,root,*,owner='local',guard=None):
         return self.sync(root,owner=owner,guard=guard)
@@ -901,8 +956,16 @@ class AssetLibrary:
                 try:self._check(active['context'],db=db)
                 except (ConflictError,PermissionError,RemoteStorageError,InterruptedError,ValueError):pass
                 else:
-                    state={**{key:state[key] for key in ('last_synced_at',) if key in state},
+                    progress={key:active[key] for key in ('shards_done','shards_total') if key in active}
+                    state={**{key:state[key] for key in ('last_synced_at',) if key in state},**progress,
                            'state':'syncing','phase':active['phase'],'retrying':active['retrying'],'sync_started_at':active['started_at'],'done':active.get('done',0),'total':active.get('total',0)}
+            elif state.get('state')=='unreachable' or state.get('code')=='asset_library_sync_limit':
+                requested=self._get(db,'requested')
+                retry=self._get(db,'background_retry',{})
+                if requested and retry.get('retry_at') and retry.get('context')==_sha(_bytes(requested)):
+                    try:self._check(requested,db=db)
+                    except (ConflictError,PermissionError,RemoteStorageError,InterruptedError,ValueError):pass
+                    else:state={**state,'next_retry_at':retry['retry_at']}
         return {**settings,**state,'library_id':library_id,'initialized':bool(library_id),'pending':sum(counts.values()),'outbox':counts,
                 'pending_bytes':pending_bytes,'files':files,'conflicts':conflicts}
 

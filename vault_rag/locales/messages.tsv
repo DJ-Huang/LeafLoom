@@ -2948,6 +2948,30 @@ sc.metadata.pulling|检查标签、分类与资料更新|Checking tag, category 
 sc.metadata.publishing|提交本机待同步资料|Publishing queued local metadata|この端末の未送信資料を送信中
 sc.metadata.projecting|更新本机资料汇总|Updating the local metadata summary|この端末の資料一覧を更新中
 sc.metadataProgress|已处理 {done} / {total} 项资料|{done} / {total} metadata records processed|資料 {done} / {total} 件を処理済み
+sc.attachmentList|附件列表|Attachment list|添付ファイル一覧
+sc.productMetadata|商品资料|Product metadata|製品情報
+sc.loadingStatus|正在读取同步状态|Checking sync status|同期状況を取得中
+sc.waiting|等待同步|Waiting to sync|同期待ち
+sc.waitingAttachments|等待首次检查|Waiting for the first check|初回の確認待ち
+sc.waitingMetadata|等待首次同步|Waiting for the first sync|初回の同期待ち
+sc.synced|已同步|Synced|同期済み
+sc.attachmentListUpdated|列表已更新|List updated|一覧を更新しました
+sc.partialFailure|部分同步失败|Some items failed to sync|一部の同期に失敗しました
+sc.failed|同步失败|Sync failed|同期に失敗しました
+sc.retryScheduled|等待自动重试|Automatic retry scheduled|自動再試行待ち
+sc.advancedOperations|高级操作|Advanced operations|詳細操作
+sc.metadataShards|已检查 {done} / {total} 个资料目录|Checked {done} / {total} metadata folders|資料フォルダー {done} / {total} 件を確認済み
+sc.error.status|暂时无法读取同步状态。应用会继续检查。|Sync status is temporarily unavailable. The app will keep checking.|同期状況を一時的に取得できません。引き続き確認します。
+sc.error.connection|连接中断。请确认服务器在线且网络可用。|Connection interrupted. Check that the server is online and reachable.|接続が切れました。サーバーの稼働状況とネットワーク接続を確認してください。
+sc.error.credentials|请在附件存储设置中检查服务器账号和密码。|Check the server username and password in attachment storage settings.|添付ファイルのストレージ設定で、サーバーのユーザー名とパスワードを確認してください。
+sc.error.authorization|同步授权已变更。确认服务器设置后，请重新同步。|Sync authorization changed. Verify the server settings and sync again.|同期の権限が変わりました。サーバー設定を確認してから再度同期してください。
+sc.error.directoryLimit|附件目录检查达到条数上限。请缩小设置中的扫描范围。|The attachment check hit its listing limit. Narrow the scan scope in settings.|添付ファイルの確認が件数上限に達しました。設定で走査範囲を絞ってください。
+sc.error.metadataLimit|上次同步因资料历史记录过多而中止。请再次同步。|The previous sync stopped because the metadata history exceeded its former limit. Sync again to continue.|前回の同期は資料履歴が以前の上限を超えたため停止しました。再度同期してください。
+sc.error.metadataBatch|已保存本轮读到的资料。下次同步会继续读取。|This batch was saved. The next sync will continue reading the metadata.|今回読み取った資料は保存済みです。次回の同期で読み取りを続けます。
+sc.error.metadataHistory|服务器上的资料历史不完整。请确认资料目录可访问后重新同步。|The server's metadata history is incomplete. Make sure the metadata directory is accessible and sync again.|サーバーの資料履歴が不完全です。資料ディレクトリにアクセスできることを確認してから再度同期してください。
+sc.error.metadataInvalid|服务器资料校验失败。请检查资料目录中的记录。|Server metadata failed verification. Check the records in the metadata directory.|サーバーの資料を検証できませんでした。資料ディレクトリの記録を確認してください。
+sc.error.attachments|无法更新附件列表。请重新同步。|Couldn't update the attachment list. Sync again to retry.|添付ファイル一覧を更新できませんでした。再度同期してください。
+sc.error.metadata|无法同步商品资料。请重新同步。|Couldn't sync product metadata. Sync again to retry.|製品情報を同期できませんでした。再度同期してください。
 Enter up to 32 server scan directories|最多填写 32 个服务器扫描目录|Enter up to 32 server scan directories|走査対象のディレクトリを32個以内で入力してください
 Invalid automatic scan setting|自动目录检查设置无效|Invalid automatic scan setting|ディレクトリ自動確認の設定が無効です
 Resume automatic directory checks before scanning|请先恢复目录检查，再开始扫描|Resume directory checks before scanning|ディレクトリ確認を再開してから走査してください
