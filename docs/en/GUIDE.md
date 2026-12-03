@@ -1,6 +1,6 @@
 # Your first steps with LeafLoom
 
-[What changed in 0.1.10 and how to upgrade](RELEASE_NOTES_0.1.10.md)
+[What changed in 0.1.11 and how to upgrade](RELEASE_NOTES_0.1.11.md)
 
 Install or update the bundled **LeafLoom skill** from **Settings → Skill**. In a new local Codex chat, use `$leafloom` to search your knowledge, manage project tasks or capture work. For design, it guides you to **Design Studio**. The skill calls the running app directly. Enable local AI reading in **Settings → AI integration**, and enable writing when you want it to save changes.
 
