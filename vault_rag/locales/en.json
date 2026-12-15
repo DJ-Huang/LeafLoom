@@ -2506,7 +2506,7 @@
   "aw.autoSyncHelp": "Startup uses the saved list. Upload directories check about every 2 hours; stable archives back off up to one week, idle metadata/groups up to six hours. Schedules survive restart. Check all directories bypasses cache immediately; originals download on demand. Pausing stops directory discovery; full checks stay within the selected scope.",
   "aw.listUpdated": "List updated — show latest",
   "as.simpleTitle": "Attachment servers",
-  "as.simpleHelp": "Enter a server address, account and password to sync attachment directories and metadata automatically.",
+  "as.simpleHelp": "Server sync updates the list and metadata. To upload local originals automatically, review and confirm the scope below.",
   "as.simpleAddressHelp": "Use a WebDAV address, smb://host/share, or a Windows shared-folder path.",
   "as.connected": "Connected. Directories will sync in the background.",
   "as.latencyMs": "About {ms} ms round-trip",
@@ -3259,9 +3259,9 @@
   "ao.show": "View all eligible paths",
   "ao.include": "Also upload the {count} existing files listed above",
   "ao.batch": "Files per minute (1–32)",
-  "ao.cleanup": "Automatically release local originals of inactive images",
+  "ao.cleanup": "Automatically release idle local copies of images, videos and PDFs",
   "ao.ttl": "Days of inactivity (1–3650)",
-  "ao.releaseHelp": "Only images in the managed folder tracked by this device. After the last access or write, whichever is later, LeafLoom rechecks the server original and link and creates a separate thumbnail before removing the full local copy. Reopening needs a connection. Back up the server separately.",
+  "ao.releaseHelp": "Only files in the managed folder with one note reference qualify. The clock starts at the latest verification, use or write. Full local copies are removed only after checking the server original and link again and saving a separate thumbnail. Video decoding and PDF first pages (up to 32 MiB) require a supported viewer and byte ranges. Failed previews keep the local file. Reopening requires a connection. Back up the server separately.",
   "ao.resume": "Enabling checks for new files and resumes previously approved work for the same destination. Pausing deletes nothing.",
   "ao.enable": "Enable automatic uploads",
   "ao.enableRelease": "Enable uploads and timed removal",
@@ -3303,5 +3303,8 @@
   "ao.reviewTarget": "Review: {folder} and the selected folders → {server}",
   "ao.conflictHelp": "Conflicts are never overwritten automatically. Back up both versions, then rename the new file and update its note link.",
   "ao.folderLimit": "Choose at most 16 additional folders.",
-  "ao.progress": "Pending or sending: {pending} · Retry: {retry} · Conflicts: {conflict} · Completed: {done}"
+  "ao.progress": "Pending or sending: {pending} · Retry: {retry} · Conflicts: {conflict} · Completed: {done}",
+  "ao.daysMedia": "Eligible images, videos and PDFs keep a local thumbnail after {days} idle days.",
+  "ao.reason.preview": "Waiting for a video frame or PDF first page. Original kept.",
+  "ao.reason.unsupportedPreview": "Preview unavailable. Local original kept."
 }

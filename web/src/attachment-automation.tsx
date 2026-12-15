@@ -8,7 +8,7 @@ import './attachment-automation.css';
 type Server = {storage_id: string; name: string; enabled: boolean; password_saved: boolean};
 type Review = {token: string; source: string; count: number; bytes: number; paths: string[]; existing: number; managed_folder: string};
 type Status = {
-  enabled: boolean; revision: string; source: string; folders: string[]; cleanup: boolean; days: number; batch: number;
+  enabled: boolean; revision: string; source: string; folders: string[]; cleanup: boolean; media?: boolean; days: number; batch: number;
   checked?: number; running: boolean; issue: string; counts: Record<string, number>;
   items: Array<{path: string; state: string; reason?: string}>;
 };
@@ -94,7 +94,7 @@ export function AttachmentAutomation({root, server, disabled}: {
         if (!signal.aborted && result.source === server?.storage_id) setReview(result);
       } else {
         const options = action === 'enable' ? {
-          token: review?.token, include_existing: existing, cleanup, days: cleanup ? +days : 30,
+          token: review?.token, include_existing: existing, cleanup, media: cleanup, days: cleanup ? +days : 30,
           batch: +batch, confirmed: true,
         } : {revision: status.revision};
         const result = await api<Status>(endpoint, {root, action, ...options}, 'POST', {signal});
@@ -136,7 +136,7 @@ export function AttachmentAutomation({root, server, disabled}: {
           t('ao.previous') : server?.name || t('as.local')})}</p>
         {status.enabled ? <>
           <p>{t('ao.settings', {batch: count(status.batch)})} {status.cleanup ?
-            t('ao.days', {days: count(status.days)}) : t('ao.keep')}</p>
+            t(status.media ? 'ao.daysMedia' : 'ao.days', {days: count(status.days)}) : t('ao.keep')}</p>
           {status.folders.length > 0 && <p>{t('ao.linked')}: {status.folders.join(' · ')}</p>}
           {status.issue && <StatusNotice kind="error">{t('ao.issue.' + status.issue)}</StatusNotice>}
           <div className="ao-bar">

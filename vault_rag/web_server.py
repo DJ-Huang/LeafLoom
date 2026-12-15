@@ -227,7 +227,7 @@ def create_app(config=None,runtime=None,*,start_background=True,static_dir=None,
         except ValueError:local_mcp=False
         bearer=hmac.compare_digest(request.headers.get('authorization','').encode('utf-8'),('Bearer '+token).encode('utf-8'))
         session=hmac.compare_digest(request.cookies.get('vault_session','').encode('utf-8'),token.encode('utf-8'))
-        if path.rstrip('/') == '/api/attachments/storage/automation':
+        if path.rstrip('/') in {'/api/attachments/storage/automation', '/api/attachments/storage/automation/preview'}:
             # This can consent to future writes and local release. The MCP
             # bearer, skill, or tunnel can never grant that consent.
             if (not session or request.headers.get(TUNNEL_AUTH_HEADER) or
@@ -273,6 +273,7 @@ def create_app(config=None,runtime=None,*,start_background=True,static_dir=None,
     async def health():return {'ok':True,'service':'vault-rag'}
     def session_data():
         return {'config':config.data,'csrf':csrf,'suggested_root':'','demo':getattr(app.state,'demo',False),
+                'pending_media_preview':bool(remote_attachments.managed.posters.pending),
                 'service_instance_id':runtime.events.instance,'catalog_version':runtime.catalog.version,'ui_url':websites.ui_origin+'/'}
     @app.get('/api/session')
     async def session():return json_response(session_data())

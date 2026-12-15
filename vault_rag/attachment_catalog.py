@@ -541,6 +541,15 @@ class AttachmentCatalog:
                 rows = db.execute(cte + 'SELECT * FROM catalog WHERE ' + predicate +
                     f' ORDER BY {field} {direction},path {direction},storage_id {direction},asset_id {direction} LIMIT ?',
                     (*args, limit + 1)).fetchall()
+                # Only the visible page needs a poster indicator. Older device
+                # manifests predate this table; don't create one while listing.
+                posters = set()
+                ids = [row['asset_id'] for row in rows[:limit] if row['storage_id'] != 'local'
+                       and (row['mime'].startswith('video/') or row['mime'] == 'application/pdf')]
+                if ids and db.execute("SELECT 1 FROM manifest.sqlite_master WHERE type='table' AND name='managed_posters'").fetchone():
+                    posters = {r[0] for r in db.execute(
+                        'SELECT p.asset_id FROM manifest.managed_posters p JOIN manifest.assets a ON a.id=p.asset_id '
+                        'WHERE p.original=a.sha256 AND p.asset_id IN (SELECT value FROM json_each(?))', (json.dumps(ids),))}
         sources = {s['id']: s for s in settings['sources']}
         items = []
         for row in rows[:limit]:
@@ -553,6 +562,8 @@ class AttachmentCatalog:
             # Light directory groups stay on the local manifest for the grid;
             # product covers/tags are filled when the detail pane opens.
             items.append(self._public(row, sources))
+            if row['asset_id'] in posters:
+                items[-1]['has_thumbnail'] = True
         local._check_root(root)
         # Don't block the page on a scan that is holding the writer lock.
         # A missed stamp check only means this page might be one revision old.

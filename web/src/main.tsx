@@ -36,6 +36,11 @@ function DocumentPane(props:React.ComponentProps<typeof import('./document')['Do
  if(error)return <div className="empty-state">{<Diagnostic message={error}/>}<button onClick={()=>window.location.reload()}>{t("重新加载页面")}</button></div>;
  const Component=component;return Component?<Component {...props}/>:<p className="pad subtle">{t("正在打开内容…")}</p>;
 }
+function prepareMediaPreviews(root?:string|null){
+ if(root)void import('./attachment-media-posters').then(module=>module.preparePosters(root)).catch(()=>{
+  // A cancelled preview lease leaves the original in place for the next check.
+ });
+}
 const FileSearch=lazy(()=>import('./search').then(module=>({default:module.FileSearch})));
 const KnowledgeSearch=lazy(()=>import('./search').then(module=>({default:module.KnowledgeSearch})));
 const GraphPage=lazy(()=>import('./graph').then(module=>({default:module.GraphPage})));
@@ -79,7 +84,7 @@ function App(){
  const resetWorkspace=useCallback(()=>{setFileToolsFolder(undefined);setDownloadsVisited(false);setAttachmentsVisited(false);setTabs([]);setActive('');setView('home');setKnowledgeVisited(false);setBackToKnowledge(false);setGraphVisited(false);setBackToGraph(false);setCurrentFolder('');setQuickSearch(false);setOperation(undefined);setMenu(undefined);setCandidates(undefined);setMobileOpen(false);history.replaceState(null,'','/');},[]);
  const loadSession=useCallback(async()=>{
   const request=++sessionRequest.current;
-  try{const next=await api<Session>('session');if(request!==sessionRequest.current)return;const previous=session.current,scopeChanged=applySession(next);session.current=next;setConfig(value=>JSON.stringify(value)===JSON.stringify(next.config)?value:next.config);setSuggestion(next.suggested_root);setConnectionError('');
+  try{const next=await api<Session>('session');if(request!==sessionRequest.current)return;const previous=session.current,scopeChanged=applySession(next);session.current=next;if(next.pending_media_preview)prepareMediaPreviews(next.config.root);setConfig(value=>JSON.stringify(value)===JSON.stringify(next.config)?value:next.config);setSuggestion(next.suggested_root);setConnectionError('');
    if(!previous){const params=new URLSearchParams(location.search),target=params.get('note'),folder=params.get('folder');if(target&&next.config.root){setTabs([target]);setActive(target);setView('document');}else if(folder!==null&&next.config.root){setCurrentFolder(folder);setView('folder');}else if(params.get('view')==='calendar'){setView('calendar');}else if(params.get('view')==='knowledge'){setView('knowledge');setKnowledgeVisited(true);}else if(params.get('view')==='downloads'){setView('downloads');setDownloadsVisited(true);}else if(params.get('view')==='attachments'){setView('attachments');setAttachmentsVisited(true);}else if(params.get('view')==='web'){setView('web');}else if(params.get('view')==='design'){setView('design');}else if(params.get('view')==='graph'){setView('graph');setGraphVisited(true);}}
    else if(previous.config.root!==next.config.root)resetWorkspace();
    if(scopeChanged&&previous)invalidate({reset:true});
@@ -87,7 +92,7 @@ function App(){
   }catch(error){if(request===sessionRequest.current)setConnectionError((error as Error).message);}
  },[resetWorkspace]);
  useEffect(()=>{void loadSession();let alive=true;const events=new EventSource('/api/events');let connected=false;
-  events.onmessage=event=>{if(!alive)return;try{const change=JSON.parse(event.data);if(change.type==='status'){updateStatus(change.status);return;}if(change.type==='reset'){if(connected)invalidate({reset:true});connected=true;void loadSession();return;}if(change.type==='config'||change.service_instance_id!==session.current?.service_instance_id||change.config_revision!==session.current?.config.revision){void loadSession();return;}if(change.type==='files'||change.type==='calendar')invalidate(change);}catch{setConnectionError(t("服务通知暂不可用，请刷新数据"));}};
+  events.onmessage=event=>{if(!alive)return;try{const change=JSON.parse(event.data);if(change.type==='status'){updateStatus(change.status);return;}if(change.type==='reset'){if(connected)invalidate({reset:true});connected=true;void loadSession();return;}if(change.type==='config'||change.service_instance_id!==session.current?.service_instance_id||change.config_revision!==session.current?.config.revision){void loadSession();return;}if(change.type==='attachment-preview'){prepareMediaPreviews(session.current?.config.root);return;}if(change.type==='files'||change.type==='calendar')invalidate(change);}catch{setConnectionError(t("服务通知暂不可用，请刷新数据"));}};
   events.onopen=()=>{if(alive)setConnectionError('');};events.onerror=()=>{if(alive)setConnectionError(t("与本地服务的连接中断，正在重试；你的草稿仍保留"));};
   const close=()=>events.close();window.addEventListener('pagehide',close);const resume=()=>{if(events.readyState===EventSource.CLOSED)window.location.reload();};window.addEventListener('pageshow',resume);
   return()=>{alive=false;events.close();window.removeEventListener('pagehide',close);window.removeEventListener('pageshow',resume);};

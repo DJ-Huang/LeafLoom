@@ -292,6 +292,19 @@ def attachment_storage_router(remote, runtime, workspace):
     async def automatic_status(root: str):
         return await asyncio.to_thread(remote.managed.status, root)
 
+    @router.get('/api/attachments/storage/automation/preview')
+    async def preview_source(request: Request, root: str, token: str):
+        path, mime, release = await asyncio.to_thread(remote.managed.posters.source, root, token)
+        try:
+            response = conditional_file(path, request, media_type=mime, headers={
+                'Content-Security-Policy': "sandbox; default-src 'none'",
+                'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+            })
+            return _CacheReadResponse(response, release)
+        except BaseException:
+            release()
+            raise
+
     @router.post('/api/attachments/storage/automation')
     async def automatic_action(request: Request):
         body = await request.json()
@@ -301,10 +314,14 @@ def attachment_storage_router(remote, runtime, workspace):
         keys = set(body) - {'action', 'root'}
         if action == 'preview' and keys == {'folders', 'storage_id'}:
             return await asyncio.to_thread(remote.managed.preview, root, body['folders'], storage_id(body['storage_id']))
-        if (action == 'enable' and keys == {'token', 'include_existing', 'cleanup', 'days', 'batch', 'confirmed'}
+        if action == 'claim-preview' and not keys:
+            return await asyncio.to_thread(remote.managed.posters.claim, root)
+        if action == 'finish-preview' and keys == {'token', 'image'}:
+            return await asyncio.to_thread(remote.managed.posters.finish, root, body['token'], body['image'])
+        if (action == 'enable' and keys - {'media'} == {'token', 'include_existing', 'cleanup', 'days', 'batch', 'confirmed'}
                 and body.get('confirmed') is True):
             return await asyncio.to_thread(remote.managed.enable, root, body['token'], body['include_existing'],
-                                           body['cleanup'], body['days'], body['batch'])
+                                           body['cleanup'], body['days'], body['batch'], media=body.get('media', False))
         if action in ('stop', 'check') and keys == {'revision'}:
             return await asyncio.to_thread(remote.managed.action, root, body['revision'], action)
         raise ValueError('Preview and explicitly confirm the original transfer policy')

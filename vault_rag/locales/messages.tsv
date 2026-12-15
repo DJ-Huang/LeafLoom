@@ -2536,7 +2536,7 @@ aw.authPaused|请更新账号或密码以恢复同步|Update your account or pas
 aw.autoSyncHelp|启动使用已有列表。上传目录约每 2 小时检查，稳定归档逐步延至最长一周；空闲资料／分组拉取最长 6 小时，重启保留计划。完整核对立即绕过目录缓存；原件按需下载。 暂停只停止目录发现，完整核对仅检查所选范围。|Startup uses the saved list. Upload directories check about every 2 hours; stable archives back off up to one week, idle metadata/groups up to six hours. Schedules survive restart. Check all directories bypasses cache immediately; originals download on demand. Pausing stops directory discovery; full checks stay within the selected scope.|起動時は保存済み一覧を使用します。アップロード先は約2時間ごと、安定したアーカイブは最長1週間、資料・グループは最長6時間まで間隔を延ばし、再起動後も保持します。全確認はキャッシュをすぐに無視し、原本は必要時に取得します。 一時停止はディレクトリ検出のみを止め、全確認は選択範囲に限定します。
 aw.listUpdated|列表已更新，查看最新内容|List updated — show latest|一覧が更新されました。最新を表示
 as.simpleTitle|附件服务器|Attachment servers|添付サーバー
-as.simpleHelp|填写服务器地址、账号和密码，即可自动同步附件目录与资料。|Enter a server address, account and password to sync attachment directories and metadata automatically.|サーバーのアドレス、アカウント、パスワードを入力すると一覧と資料が自動同期されます。
+as.simpleHelp|填写服务器地址和账号后可同步目录和元数据。要自动上传本地原件，请在下方预览并确认范围。|Server sync updates the list and metadata. To upload local originals automatically, review and confirm the scope below.|サーバー同期は一覧とメタデータを更新します。ローカル原本の自動送信には、下で対象を確認してください。
 as.simpleAddressHelp|支持 WebDAV 地址或 smb://主机/共享目录，也可粘贴 Windows 共享路径。|Use a WebDAV address, smb://host/share, or a Windows shared-folder path.|WebDAV アドレス、smb://host/share、Windows 共有パスに対応します。
 as.connected|已连接，目录将在后台自动同步。|Connected. Directories will sync in the background.|接続しました。一覧はバックグラウンドで同期されます。
 as.latencyMs|往返约 {ms} ms|About {ms} ms round-trip|往復約 {ms} ms
@@ -3301,9 +3301,9 @@ ao.summary|可新增 {count} 个文件，共 {bytes} 字节。另有 {mapped} �
 ao.show|查看全部候选路径|View all eligible paths|対象パスをすべて表示
 ao.include|同时上传上面列出的 {count} 个已有文件|Also upload the {count} existing files listed above|一覧にある既存の {count} 件もアップロードする
 ao.batch|每分钟最多处理的文件数（1–32）|Files per minute (1–32)|1 分間の上限（1～32 件）
-ao.cleanup|自动释放闲置图片的本地完整副本|Automatically release local originals of inactive images|長期間未使用の画像のローカル原本を自動整理する
+ao.cleanup|自动释放闲置图片、视频和 PDF 的本地完整副本|Automatically release idle local copies of images, videos and PDFs|未使用の画像・動画・PDF のローカル原本を自動整理する
 ao.ttl|闲置天数（1–3650）|Days of inactivity (1–3650)|未使用日数（1～3650 日）
-ao.releaseHelp|仅限本机队列管理的附件目录图片。按最近使用或写入的较晚时间计算，重新核验服务器原件与链接并生成独立缩略图后，才删除本机完整副本。再次查看原图需要联网；请另做服务器备份。|Only images in the managed folder tracked by this device. After the last access or write, whichever is later, LeafLoom rechecks the server original and link and creates a separate thumbnail before removing the full local copy. Reopening needs a connection. Back up the server separately.|この端末が管理する添付フォルダー内の画像のみ。最終アクセスと更新の遅い方を基準に、サーバー原本とリンクを再検証し、別のサムネイルを作成した後に端末の原本を削除します。再表示には接続が必要です。サーバーは別途バックアップしてください。
+ao.releaseHelp|仅限受管目录中有一处笔记引用的文件。闲置时间从最近核验、使用或写入中最晚的一次算起。重新核验远端原件和链接并保存独立缩略图后，才删除本地完整副本。视频需能解码，PDF 最大 32 MiB，两者都须支持分段读取；预览失败则保留原件。再次打开需联网，请另做服务器备份。|Only files in the managed folder with one note reference qualify. The clock starts at the latest verification, use or write. Full local copies are removed only after checking the server original and link again and saving a separate thumbnail. Video decoding and PDF first pages (up to 32 MiB) require a supported viewer and byte ranges. Failed previews keep the local file. Reopening requires a connection. Back up the server separately.|管理フォルダー内でノートから 1 か所だけ参照されるファイルが対象です。検証・使用・更新のうち最も新しい時点から数えます。サーバー原本とリンクを再検証し、別のサムネイルを保存してから端末上の原本を削除します。動画と PDF（32 MiB 以下）はデコードと範囲読み取りが必要です。プレビューできない場合は原本を保持します。再表示には接続が必要です。サーバーも別途バックアップしてください。
 ao.resume|启用后会持续检查新增文件，并继续同一目的地的已授权队列。暂停不会删除任何文件。|Enabling checks for new files and resumes previously approved work for the same destination. Pausing deletes nothing.|有効にすると新規ファイルを継続的に確認し、同じ保存先で承認済みのキューを再開します。一時停止してもファイルは削除されません。
 ao.enable|确认开启自动上传|Enable automatic uploads|自動アップロードを有効にする
 ao.enableRelease|确认开启自动上传和按期清理|Enable uploads and timed removal|自動アップロードと期限後の整理を有効にする
@@ -3346,3 +3346,6 @@ ao.reviewTarget|确认范围：{folder} 和以上指定目录 → {server}|Revie
 ao.conflictHelp|冲突不会被自动覆盖。请先备份新旧文件，核对后给新文件改名并更新笔记链接。|Conflicts are never overwritten automatically. Back up both versions, then rename the new file and update its note link.|競合時は自動で上書きしません。両方をバックアップしてから、新しいファイルの名前とノートのリンクを変更してください。
 ao.folderLimit|额外目录最多 16 个。|Choose at most 16 additional folders.|追加フォルダーは 16 件までです。
 ao.progress|传输中或等待 {pending} · 待重试 {retry} · 冲突 {conflict} · 已完成 {done}|Pending or sending: {pending} · Retry: {retry} · Conflicts: {conflict} · Completed: {done}|待機・送信中 {pending} 件 · 再試行 {retry} 件 · 競合 {conflict} 件 · 完了 {done} 件
+ao.daysMedia|闲置 {days} 天后，符合条件的图片、视频和 PDF 仅保留本地缩略图。|Eligible images, videos and PDFs keep a local thumbnail after {days} idle days.|対象の画像・動画・PDF は未使用期間が {days} 日を過ぎると端末にサムネイルのみを残します。
+ao.reason.preview|等待应用生成视频画面或 PDF 首页，暂时保留原件|Waiting for a video frame or PDF first page. Original kept.|動画フレームまたは PDF の先頭ページを準備中です。原本は保持されます。
+ao.reason.unsupportedPreview|无法生成有效预览，已保留本地原件|Preview unavailable. Local original kept.|プレビューを作成できないため、端末の原本を保持しました。

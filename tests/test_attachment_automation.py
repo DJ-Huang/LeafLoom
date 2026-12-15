@@ -5,6 +5,7 @@ use an existing vault, environment credential, or personal network location.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import json
@@ -464,6 +465,93 @@ class ManagedOriginalTests(unittest.TestCase):
         self.assertEqual(peer.request('GET', '/api/media', params={'root':root, 'path':PATH}).content, replacement)
         self.assertEqual(list(originals(peer).values()), [image()])
         self.assertEqual((peer.root / NOTE).read_text(), TEXT)
+
+    def test_media_requires_expanded_consent_and_a_fresh_local_preview_lease(self):
+        peer = self.client_for()
+        name = '_attachments/Clip.mp4'
+        path = self.old(peer, name, b'synthetic recording')
+        peer.put(NOTE, TEXT.replace(PATH, name))
+        self.enable(peer, cleanup=True)  # earlier image-only approval
+        peer.remote.managed.tick()
+        self.expire(peer)
+        peer.remote.managed.tick()
+        self.assertEqual(self.status(peer)['items'][0]['reason'], 'protected')
+        self.assertFalse(peer.remote.managed.posters.pending)
+        self.post(peer, 'stop', revision=self.status(peer)['revision'])
+        root = str(peer.root)
+        self.post(peer, 'enable', token=self.preview(peer)['token'], confirmed=True, include_existing=True,
+                  media=True, cleanup=True, days=30, batch=8)
+        self.expire(peer)
+        peer.remote.managed.tick()
+        self.assertEqual(self.status(peer)['items'][0]['reason'], 'preview')
+        lease = self.post(peer, 'claim-preview')
+        self.assertEqual(lease['mime'], 'video/mp4')
+        token = lease['token']
+        self.assertNotIn('token', self.post(peer, 'claim-preview'))
+        with self.assertRaises(ConflictError):
+            peer.remote.managed.posters.source(root, 'not-the-lease')
+        self.assertEqual(peer.request('GET', URL+'/preview', params={'root':root,'token':token}).content,
+                         path.read_bytes())
+        self.post(peer, 'finish-preview', token=token, image='')
+        self.assertEqual(self.status(peer)['items'][0]['reason'], 'unsupportedPreview')
+        with self.assertRaises(ConflictError):
+            peer.remote.managed.posters.finish(root, token, '')
+        self.expire(peer)
+        peer.remote.managed.tick()
+        lease = self.post(peer, 'claim-preview')
+        self.post(peer, 'stop', revision=self.status(peer)['revision'])
+        with self.assertRaises(ConflictError):
+            peer.remote.managed.posters.finish(root, lease['token'], '')
+        self.assertEqual(path.read_bytes(), b'synthetic recording')
+
+    def test_preview_is_not_authority_to_release_an_unseekable_or_modified_video(self):
+        for fault in ('range', 'preview', 'replacement', 'offline', 'blank', 'oversize', 'changed-note'):
+            with self.subTest(fault=fault):
+                peer = self.client_for()
+                name = '_attachments/Clip.mp4'
+                path = self.old(peer, name, b'video original' * 50)
+                note = TEXT.replace(PATH, name)
+                peer.put(NOTE, note)
+                self.post(peer, 'enable', token=self.preview(peer)['token'], confirmed=True, include_existing=True,
+                          media=True, cleanup=True, days=30, batch=8)
+                remote = peer.remote
+                remote.managed.tick()
+                self.expire(peer)
+                remote.managed.tick()
+                token = self.post(peer, 'claim-preview')['token']
+                output = io.BytesIO()
+                thumbnail = Image.new('RGB', (300 if fault=='oversize' else 160, 84), 'navy')
+                if fault != 'blank':
+                    thumbnail.paste('orange', (23,22,68,47))
+                thumbnail.save(output, 'WEBP')
+                payload = base64.b64encode(output.getvalue()).decode()
+                if fault in {'blank','oversize'}:
+                    with self.assertRaises(ValueError):
+                        remote.managed.posters.finish(str(peer.root), token, payload)
+                else:
+                    self.post(peer, 'finish-preview', token=token, image=payload)
+                if fault == 'range':
+                    peer.dav.bad_range = True
+                elif fault == 'preview':
+                    files = remote._files().state_path('remote-attachment-thumbnails')
+                    next(files.glob('poster-*.webp')).write_bytes(b'corrupt')
+                elif fault == 'replacement':
+                    path.write_bytes(b'video replaced' * 50)
+                elif fault == 'offline':
+                    peer.dav.offline = True
+                elif fault == 'changed-note':
+                    original = remote.managed._verify_link
+
+                    def second_link(*args):
+                        value = original(*args)
+                        peer.put('Notebook/Another.md', note)
+                        return value
+                    remote.managed._verify_link = second_link
+                before = path.read_bytes()
+                remote.managed.tick()
+                self.assertEqual(path.read_bytes(), before)
+                self.assertNotIn('released', self.status(peer)['counts'])
+                self.assertFalse(any(method=='DELETE' for method,_ in peer.dav.calls))
 
     def test_stopping_during_verification_preserves_the_only_local_original(self):
         peer = self.client_for()

@@ -16,6 +16,7 @@ import warnings
 import zipfile
 
 from vault_rag.local_state import ConflictError, atomic_write, relative
+from vault_rag.attachment_media_posters import FORMATS
 from vault_rag.attachment_migrations import ASSETS, SOURCE_MARKERS, SOURCE_RESOURCE_TYPES
 from vault_rag.attachment_references import OPAQUE_RESOURCE_TYPES, discover_project_dependencies
 from vault_rag.remote_webdav import RemoteStorageError
@@ -107,6 +108,14 @@ class AttachmentWorkspace:
     def _thumbnail(self,root,path):
         import io
         files=self.files(root);path=relative(path);source=files.config.path_for(path)
+        if self.remote and Path(path).suffix.lower() in FORMATS:
+            item = self.remote.stat(root, path=path)
+            if not item.get('managed_local_override') and item.get('source') == 'remote':
+                poster = self.remote.managed.posters.cached(root, item['asset_id'])
+                if poster:
+                    self.migrations._guard(root)
+                    return poster[0]
+            raise FileNotFoundError('A verified media preview is not available')
         if Path(path).suffix.lower() not in {'.png','.jpg','.jpeg','.gif','.webp','.bmp','.tif','.tiff','.avif'}:
             raise ValueError('Thumbnail format is unsupported')
         remote=False

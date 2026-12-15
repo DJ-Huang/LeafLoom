@@ -56,7 +56,7 @@ def _copy(source, target):
                         tables = {row[0] for row in new.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                         # A vault-carried legacy manifest cannot authorize
                         # uploads, deletion or claim recovery on this device.
-                        for table in ('cache', 'ranges', 'managed_policy', 'managed_originals', 'managed_orphans'):
+                        for table in ('cache', 'ranges', 'managed_policy', 'managed_originals', 'managed_orphans', 'managed_posters'):
                             if table in tables:
                                 new.execute('DELETE FROM ' + table)
                         new.commit()

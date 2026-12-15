@@ -14,6 +14,7 @@ import uuid
 from pathlib import PurePosixPath
 
 from vault_rag.local_state import ConflictError, under
+from vault_rag.attachment_media_posters import FORMATS, PDF_LIMIT, MediaPosters, verify_ranges
 from vault_rag.managed_attachment_scope import discover, folders, identity, safe_file
 from vault_rag.platform_support import is_link, move_exclusive
 from vault_rag.remote_webdav import RemoteStorageError
@@ -31,6 +32,9 @@ CREATE TABLE IF NOT EXISTS managed_originals (
 CREATE INDEX IF NOT EXISTS managed_state ON managed_originals(state, due);
 CREATE INDEX IF NOT EXISTS managed_asset ON managed_originals(asset_id);
 CREATE INDEX IF NOT EXISTS managed_open ON managed_originals(source) WHERE journal IS NOT NULL;
+CREATE TABLE IF NOT EXISTS managed_posters (
+    asset_id TEXT PRIMARY KEY, original TEXT NOT NULL, digest TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS managed_orphans (
     source TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(source, path)
 );
@@ -69,6 +73,7 @@ class ManagedOriginals:
     def __init__(self, remote):
         self.remote = remote
         self.websites = None
+        self.posters = MediaPosters(self)
         self.mutex = threading.Lock()
         self.review = None
         self.next_check = {}
@@ -120,7 +125,7 @@ class ManagedOriginals:
                   WHEN 'uploading' THEN 2 WHEN 'pending' THEN 3 ELSE 4 END, due, path LIMIT 30
             """).fetchall()
             result = {k: policy[k] for k in ('enabled', 'revision', 'folders', 'days', 'cleanup', 'batch')}
-            result.update(counts=summary, items=[dict(row) for row in rows], source=policy.get('source', ''),
+            result.update(media=policy.get('media', False), counts=summary, items=[dict(row) for row in rows], source=policy.get('source', ''),
                           running=self.running == root, checked=policy.get('checked'), issue=policy.get('issue', ''))
             if policy['enabled']:
                 try:
@@ -178,9 +183,10 @@ class ManagedOriginals:
                 'paths': list(records), 'folders': extra, 'existing': len(aliases.keys() & candidates.keys()),
                 'managed_folder': r.config.data.get('attachment_folder', '_attachments')}
 
-    def enable(self, root, token, include_existing, cleanup, days, batch):
+    def enable(self, root, token, include_existing, cleanup, days, batch, *, media=False):
         _require(root)
-        if (type(include_existing) is not bool or type(cleanup) is not bool or type(days) is not int or
+        if (type(media) is not bool or (media and not cleanup) or
+                type(include_existing) is not bool or type(cleanup) is not bool or type(days) is not int or
                 not 1 <= days <= 3650 or type(batch) is not int or not 1 <= batch <= 32):
             raise ValueError('Invalid original transfer limits')
         r = self.remote
@@ -204,7 +210,8 @@ class ManagedOriginals:
                 raise ConflictError('Review the new server or credentials first')
             revision = uuid.uuid4().hex
             policy = dict(enabled=True, source=source, binding=binding, revision=revision, credential=credential[2],
-                          folders=review['folders'], cleanup=cleanup, days=days, batch=batch, issue='')
+                          folders=review['folders'], cleanup=cleanup, days=days, batch=batch, issue='', media=media)
+            self.posters.pending.clear()
             # Save the reviewed versions. A later overwrite is not part of the
             # reviewed backlog, and a changed destination never inherits a job.
             db.executemany("""
@@ -229,7 +236,8 @@ class ManagedOriginals:
             if revision != policy['revision'] or not policy['enabled']:
                 raise ConflictError('Automatic transfer settings changed')
             if action == 'stop':
-                policy.update(enabled=False, cleanup=False, revision=uuid.uuid4().hex, issue='')
+                policy.update(enabled=False, cleanup=False, media=False, revision=uuid.uuid4().hex, issue='')
+                self.posters.pending.clear()
                 self.epochs[root] = policy['revision']
                 self.review = None
                 db.execute("UPDATE managed_originals SET state='retry' WHERE state='uploading'")
@@ -353,8 +361,8 @@ class ManagedOriginals:
                 AND due<=? AND source=? AND binding=? ORDER BY due,path LIMIT ?
             """, (now, policy['source'], policy['binding'], policy['batch'])).fetchall()
             if policy['cleanup'] and len(work) < policy['batch']:
-                # Only our own image copies can ever be released. Keep larger
-                # files, shared dependencies and all other asset kinds intact.
+                # Local release never precedes a successfully verified upload.
+                # Scope, type, activity and preview checks happen in _retire.
                 work += db.execute("""
                     SELECT * FROM managed_originals WHERE state='retained' AND due<=?
                     AND source=? AND binding=? AND accessed<=? ORDER BY due,path LIMIT ?
@@ -466,44 +474,58 @@ class ManagedOriginals:
         r = self.remote
         key, asset = row['path'], row['asset_id']
         cutoff = time.time() - policy['days'] * DAY
+        suffix = PurePosixPath(key).suffix.lower()
+        media = policy.get('media', False) and suffix in FORMATS
         if (not candidate or not candidate['central'] or candidate['references'] != 1
-                or not candidate['complete']
-                or PurePosixPath(key).suffix.lower() not in r._NOTE_IMAGE_SUFFIXES):
+                or not candidate['complete'] or (not media and suffix not in r._NOTE_IMAGE_SUFFIXES)):
             self._record(root, key, 'retained', 'protected', DAY)
             return
         path, info = safe_file(r.config, key)
         if (max(row['accessed'], info.st_mtime) > cutoff
-                or info.st_size > min(r._settings(root)['cache_max_bytes'], 64 * 1024**2)):
+                or (not media and info.st_size > min(r._settings(root)['cache_max_bytes'], 64 * 1024**2))
+                or (suffix == '.pdf' and info.st_size > PDF_LIMIT)):
             self._record(root, key, 'retained', 'recent', DAY)
             return
-        expected = row['sha256'], json.loads(row['identity'])[:4]
-        if _hash_file(path) != expected:
-            raise SourceChanged('Modified local file')
         with r.cache_lock:
             reading = bool(r.cache_readers.get((root, asset)))
         if reading:
             self._record(root, key, 'retained', 'recent', DAY)
             return
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_BINARY', 0))
-        with os.fdopen(descriptor, 'rb') as stream:
-            if _json(identity(os.fstat(stream.fileno()))) != row['identity']:
-                raise SourceChanged('Original changed while preparing the preview')
-            preview = AttachmentWorkspace._encode_thumbnail(stream)
-        # A new shared reference, project dependency or edit during readback
-        # invalidates the release. New entries are reviewed on a later pass.
-        fresh = discover(r, root, policy['folders'], need_links=True)
+        if media:
+            poster = self.posters.request(root, policy, row)
+            if not poster:
+                self._record(root, key, 'retained', 'preview', INTERVAL)
+                return
+            target, preview = poster
+        else:
+            descriptor = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_BINARY', 0))
+            with os.fdopen(descriptor, 'rb') as stream:
+                if _json(identity(os.fstat(stream.fileno()))) != row['identity']:
+                    raise SourceChanged('Original changed while preparing the preview')
+                preview = AttachmentWorkspace._encode_thumbnail(stream)
+
+        expected = row['sha256'], json.loads(row['identity'])[:4]
         if _hash_file(path) != expected:
-            raise SourceChanged('Original changed during verification')
-        if fresh.get(key) != candidate:
-            raise ConflictError('Reference changed during verification')
-        # Perform network verification last. A slow vault traversal must never
-        # turn a stale receipt into authority to discard the last local copy.
+            raise SourceChanged('Modified local file')
         current = self._verify_link(root, policy, row)
         self._check(root, policy)
-        target = remote_thumbnail(r._files(), root, asset, current['etag'], current['size'],
-                                  current['mtime'], current['content_generation'])
-        target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        atomic_write(target, preview)
+        provider = r._provider(policy['source'], root, guard=lambda: self._check(root, policy))
+        # Detect a second note, project dependency or edit during the remote
+        # checksum, then recheck the remote version just before claiming.
+        if discover(r, root, policy['folders'], need_links=True).get(key) != candidate:
+            raise ConflictError('Reference changed during verification')
+        if media:
+            # Never accept cached bytes, a server ignoring Range, or a response
+            # whose first/last bytes differ from the source just checked.
+            verify_ranges(provider, current, path, json.loads(row['identity']))
+        else:
+            last = provider.stat(current['path'])
+            if any(last[k] != current[k] for k in ('size', 'etag', 'mtime')):
+                raise ConflictError('Remote version changed before release')
+            target = remote_thumbnail(r._files(), root, asset, current['etag'], current['size'],
+                                      current['mtime'], current['content_generation'])
+            target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            atomic_write(target, preview)
         claim_id = uuid.uuid4().hex
         claim = path.with_name('.leafloom-retire-' + claim_id)
         with r.lock, r.cache_lock:
