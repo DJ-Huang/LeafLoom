@@ -21,7 +21,7 @@ from starlette.responses import HTMLResponse, JSONResponse, Response, RedirectRe
 
 from vault_rag.http_cache import conditional_file
 from vault_rag.local_state import ConflictError, atomic_write, relative
-from vault_rag.design_locations import DesignLocations
+from vault_rag.design_locations import DesignLocations, is_external_key, vault_projects
 from vault_rag.platform_support import is_link
 
 MAX_SESSIONS = 32
@@ -60,7 +60,9 @@ class HtmlProjects:
         self.ui_origin = f'http://{self.ui_host}:{port}'
         self.boot_secret = secrets.token_bytes(32)
         self.registry_file = config.directory / 'html-projects.json'
-        self.projects = json.loads(self.registry_file.read_text(encoding='utf-8')) if self.registry_file.exists() else []
+        self.projects = json.loads(self.registry_file.read_text(encoding='utf-8-sig')) if self.registry_file.exists() else []
+        # Ephemeral preview origins are separate from persistent vault entries.
+        self._external_previews = {}
         self.sessions = OrderedDict()
         self.tickets = {}
 
@@ -84,11 +86,53 @@ class HtmlProjects:
         with self.config.lock, self.lock:
             self._check_root(root)
             path = relative(path)
-            projects = [dict(p) for p in self.projects if p['vault'] == root]
+            projects = vault_projects(self.projects, root, self.config)
             matches = [p for p in projects if not p['directory'] or path == p['directory'] or path.startswith(p['directory'] + '/')]
             selected = max(matches, key=lambda p: len(p['directory']), default=None)
             return {'projects': projects, 'selected': selected,
                     'suggested_directory': '' if str(PurePosixPath(path).parent) == '.' else str(PurePosixPath(path).parent)}
+
+    def preview_external(self, root, directory, entry, spa=False):
+        # A standalone HTML or Design project can only be opened via an
+        # existing device-session grant. It never acquires a vault identity.
+        with self.config.lock, self.lock:
+            self._check_root(root)
+            key = self.locations.key(directory)
+            item = self.locations.project(key)
+            if not is_external_key(key) or not item or type(spa) is not bool:
+                raise ValueError('Open the external project first')
+            base = self._directory(key)
+            page = self.locations.key(entry)
+            target = self.locations.path(page)
+            if not target.is_file() or not target.is_relative_to(base):
+                raise ValueError('入口文件必须位于项目文件夹内')
+            for project, owner, grant in self._external_previews.values():
+                if ((owner, grant) == (item['path'], item['grant'])
+                        and (project['directory'], project['entry'], project['spa']) == (key, page, spa)):
+                    return dict(project)
+            project = {'id': secrets.token_hex(16), 'directory': key, 'entry': page, 'spa': spa,
+                       'external': True}
+            self._external_previews[project['id']] = project, item['path'], item['grant']
+            return dict(project)
+
+    def _project(self, root, project_id):
+        transient = self._external_previews.get(project_id)
+        if transient:
+            project, owner, grant = transient
+            return project if self.locations.has_grant(owner, grant) else None
+        # Never authorize a stale absolute entry just by knowing its old ID.
+        candidates = [p for p in self.projects if isinstance(p, dict) and p.get('id') == project_id]
+        return next(iter(vault_projects(candidates, root, self.config)), None)
+
+    def close_external(self, directory):
+        with self.config.lock, self.lock:
+            old = self.locations.remove(directory)
+            for key, (_, _, grant) in list(self._external_previews.items()):
+                if grant == old['grant']:
+                    del self._external_previews[key]
+                    for sid, session in list(self.sessions.items()):
+                        if session['project_id'] == key:
+                            self._release(sid)
 
     def register(self, root, directory, entry, spa=False, project_id=None):
         with self.config.lock, self.lock:
@@ -96,13 +140,15 @@ class HtmlProjects:
             if not isinstance(spa, bool):
                 raise ValueError('SPA 设置必须是布尔值')
             directory = self.locations.key(directory)
+            if is_external_key(directory):
+                return self.preview_external(root, directory, entry, spa)
             p = self._directory(directory)
             entry = self.locations.key(entry)
             entry_path = self.locations.path(entry)
             if not entry_path.is_file() or not entry_path.is_relative_to(p):
                 raise ValueError('入口文件必须位于项目文件夹内')
-            previous = next((p for p in self.projects if p['vault'] == root and
-                             (p['id'] == project_id if project_id else p['directory'] == directory)), None)
+            previous = next((p for p in vault_projects(self.projects, root, self.config)
+                             if (p['id'] == project_id if project_id else p['directory'] == directory)), None)
             if project_id and previous is None:
                 raise ValueError('网页项目不存在')
             project = {'id': previous['id'] if previous else secrets.token_hex(16), 'vault': root,
@@ -131,7 +177,7 @@ class HtmlProjects:
                 raise ValueError('This file type is not allowed for HTML project assets')
             if not isinstance(data, (bytes, bytearray)) or len(data) > MAX_ASSET_BYTES:
                 raise ValueError('HTML project asset exceeds 128 MiB')
-            project = next((p for p in self.projects if p['id'] == project_id and p['vault'] == root), None)
+            project = self._project(root, project_id)
             if project is None:
                 raise ValueError('网页项目不存在')
             base = self._directory(project['directory'], writable=True)
@@ -173,7 +219,7 @@ class HtmlProjects:
                 if target.port == self.port and (target.hostname in ('127.0.0.1', 'localhost', self.ui_host) or target.hostname.endswith(self.suffix)):
                     raise ValueError('请通过项目入口打开本应用的网页')
                 return {'id': None, 'url': url, 'mode': 'external'}
-            project = next((p for p in self.projects if p['id'] == project_id and p['vault'] == root), None)
+            project = self._project(root, project_id)
             if project is None:
                 raise ValueError('请先确认 HTML 项目的根目录')
             path = self.locations.key(path)
@@ -297,7 +343,10 @@ class HtmlProjects:
                 response.set_cookie(COOKIE, self._signature(host), httponly=True, samesite='strict', path='/')
                 return response
             return Response(status_code=404, headers=headers)
-        project = next((p for p in self.projects if p['id'] == session['project_id']), None)
+        try:
+            project = self._project(session['vault'], session['project_id'])
+        except (ValueError, OSError):
+            project = None
         if project is None:
             return Response(status_code=410, headers=headers)
         try:

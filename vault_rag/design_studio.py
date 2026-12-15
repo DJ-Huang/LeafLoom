@@ -17,7 +17,7 @@ import time
 from typing import Any
 
 from vault_rag.local_state import ConflictError, PROTECTED, atomic_write, relative, under
-from vault_rag.design_locations import DesignLocations
+from vault_rag.design_locations import DesignLocations, is_external_key
 from vault_rag.platform_support import is_link, path_key
 
 ASSETS_DIR = Path(__file__).resolve().parent / 'design_assets' / 'layer_review'
@@ -72,7 +72,7 @@ class DesignStudio:
         self.runtime = runtime
         self.files = runtime.files
         self.websites = websites
-        self.locations = DesignLocations(config)
+        self.locations = getattr(websites, "locations", None) or DesignLocations(config)
         from vault_rag.design_documents import DesignDocuments
         from vault_rag.design_workspace import DesignWorkspace
         self.documents = DesignDocuments(self)
@@ -89,9 +89,24 @@ class DesignStudio:
             raise ConflictError('Workspace changed; read its current workspace_revision and retry')
         _ = self.config.root
 
+    @staticmethod
+    def _plain_source(project_dir: Path, name: str) -> Path | None:
+        # Do not follow a child directory link, including an intermediate
+        # Windows junction, before deciding which document to open.
+        try:
+            path = project_dir
+            for part in PurePosixPath(relative(name)).parts:
+                path = path / part
+                if is_link(path):
+                    return None
+            return path if path.is_file() else None
+        except (OSError, ValueError):
+            return None
+
     def _find_spec_file(self, project_dir: Path) -> Path | None:
-        for candidate in (project_dir / 'Design' / 'project-spec.json', project_dir / 'project-spec.json'):
-            if candidate.is_file() and not is_link(candidate):
+        for name in ('Design/project-spec.json', 'project-spec.json'):
+            candidate = self._plain_source(project_dir, name)
+            if candidate:
                 return candidate
         return None
 
@@ -124,8 +139,9 @@ class DesignStudio:
         return [], [], []
 
     def _read_transforms_file(self, project_dir: Path) -> dict[str, dict[str, Any]]:
-        for candidate in (project_dir / 'Design' / 'layer-transforms.json', project_dir / 'layer-transforms.json'):
-            if candidate.is_file() and not is_link(candidate):
+        for name in ('Design/layer-transforms.json', 'layer-transforms.json'):
+            candidate = self._plain_source(project_dir, name)
+            if candidate:
                 try:
                     raw = json.loads(candidate.read_text(encoding='utf-8'))
                     if isinstance(raw, dict) and isinstance(raw.get('boards'), dict):
@@ -135,13 +151,9 @@ class DesignStudio:
         return {}
 
     def _entry_for_project(self, project_dir: Path) -> tuple[str, str]:
-        candidates = [
-            project_dir / 'Design' / 'UI' / 'Site' / 'ui-gallery.html',
-            project_dir / 'Design' / 'index.html',
-            project_dir / 'index.html',
-        ]
-        gallery = next((c for c in candidates if c.is_file() and not is_link(c)), candidates[-1])
-        portal = next((c for c in (project_dir / 'Design' / 'index.html', project_dir / 'index.html', gallery) if c.is_file() and not is_link(c)), gallery)
+        index = self._plain_source(project_dir, 'Design/index.html') or self._plain_source(project_dir, 'index.html')
+        gallery = self._plain_source(project_dir, 'Design/UI/Site/ui-gallery.html') or index or project_dir / 'index.html'
+        portal = index or gallery
         return self.locations.key(gallery), self.locations.key(portal)
 
     def _project_summary(self, project_dir: Path, root: Path) -> dict[str, Any] | None:
@@ -159,9 +171,9 @@ class DesignStudio:
         external = bool(rel_dir) and self.locations.is_external(rel_dir)
         read_only = bool(external and not (self.locations.project(rel_dir) or {}).get('writable'))
         proj_meta = spec['project']
-        managed_path = project_dir / 'Design/studio/project.json'
+        managed_path = self._plain_source(project_dir, 'Design/studio/project.json')
         managed = None
-        if managed_path.is_file() and not is_link(managed_path):
+        if managed_path:
             try:
                 managed = json.loads(managed_path.read_text(encoding='utf-8'))
             except (ValueError, OSError):
@@ -169,20 +181,20 @@ class DesignStudio:
         sources = proj_meta.get('sources') if isinstance(proj_meta.get('sources'), dict) else {}
         screens_rel = sources.get('screens', 'Design/UI/Site/screens.js')
         assets_rel = sources.get('assets', 'Design/Assets/manifest.json')
-        screens_path = (project_dir / screens_rel).resolve()
-        assets_path = (project_dir / assets_rel).resolve()
+        screens_path = self._plain_source(project_dir, screens_rel)
+        assets_path = self._plain_source(project_dir, assets_rel)
 
         screens, variants, boards = ([], [], [])
         if managed:
             screens = [{k: p.get(k) for k in ('id', 'name', 'group', 'width', 'height')} for p in managed.get('pages', [])]
             boards = screens
-        elif screens_path.is_relative_to(project_dir):
+        elif screens_path:
             screens, variants, boards = self._parse_screens_file(screens_path)
 
         asset_count = 0
         if managed:
             asset_count = len(managed.get('assets', {}))
-        elif assets_path.is_relative_to(project_dir) and assets_path.is_file():
+        elif assets_path:
             try:
                 manifest = json.loads(assets_path.read_text(encoding='utf-8'))
                 asset_count = len(manifest.get('assets', []))
@@ -193,12 +205,13 @@ class DesignStudio:
         transformed_layers = sum(len(v) for v in transforms_boards.values() if isinstance(v, dict))
 
         gallery_entry, portal_entry = self._entry_for_project(project_dir)
-        if managed and (project_dir / 'Design/studio/runtime.html').is_file():
+        if managed and self._plain_source(project_dir, 'Design/studio/runtime.html'):
             gallery_entry = self.locations.key(project_dir / 'Design/studio/runtime.html')
         html_project = None
         if self.locations.path(gallery_entry).is_file():
             try:
-                html_project = self.websites.register(str(root), rel_dir, gallery_entry, spa=False)
+                open_preview = self.websites.preview_external if external else self.websites.register
+                html_project = open_preview(str(root), rel_dir, gallery_entry, spa=False)
             except Exception:
                 html_project = None
 
@@ -268,16 +281,8 @@ class DesignStudio:
             if summary is not None:
                 # Workspace display metadata must never contaminate source caches.
                 projects.append(copy.deepcopy(summary))
-        if not folder:
-            # External projects are explicit registrations, never a recursive scan.
-            for item in self.locations.entries():
-                try:
-                    summary = self._project_summary(Path(item['path']), root)
-                except (OSError, ValueError):
-                    summary = None
-                if summary is not None:
-                    projects.append(summary)
-
+        # Outside projects are opened directly. Listing a vault must not even
+        # probe a previously opened external disk, let alone add it to the list.
         selected = None
         if current_path:
             matches = [
@@ -314,8 +319,10 @@ class DesignStudio:
             return None
 
     def _discovery_stat(self, path):
+        if is_link(path):
+            return None, None, None
         return (self._listing_stat(path), self._listing_stat(path / 'project-spec.json'),
-                self._listing_stat(path / 'Design/project-spec.json'))
+                None if is_link(path / 'Design') else self._listing_stat(path / 'Design/project-spec.json'))
 
     def _listing_sources(self, project, root):
         names = ['Design/project-spec.json', 'project-spec.json', 'Design/studio/project.json',
@@ -404,7 +411,7 @@ class DesignStudio:
             stack = [branch]
             while stack:
                 current = stack.pop()
-                if not current.is_dir() or is_link(current):
+                if is_link(current) or not current.is_dir():
                     continue
                 signature = self._discovery_stat(current)
                 if current != branch and prior_directories.get(current) == signature:
@@ -519,16 +526,25 @@ class DesignStudio:
             rel_transforms = self.locations.key(transforms_path)
             self.locations.path(rel_transforms, writable=True)
 
+            site_dir = design_dir / 'UI' / 'Site'
+            if is_external_key(directory):
+                self.locations.path(self.locations.key(site_dir / 'layer-transforms-data.js'), writable=True)
             existing_doc: dict[str, Any] = {'schemaVersion': 1, 'updatedAt': '', 'boards': {}}
             if transforms_path.is_file():
-                self.files._history(transforms_path)
+                if not is_external_key(directory):
+                    self.files._history(transforms_path)
                 try:
                     loaded = json.loads(transforms_path.read_text(encoding='utf-8'))
+                    if is_external_key(directory) and (not isinstance(loaded, dict)
+                            or not isinstance(loaded.get('boards'), dict)):
+                        raise ValueError('Invalid existing layer transforms')
                     if isinstance(loaded, dict):
                         existing_doc.update(loaded)
                         if not isinstance(existing_doc.get('boards'), dict):
                             existing_doc['boards'] = {}
                 except Exception:
+                    if is_external_key(directory):
+                        raise ValueError('Cannot read existing transforms; no files changed') from None
                     existing_doc = {'schemaVersion': 1, 'boards': {}}
 
             current_board = dict(existing_doc['boards'].get(board_id, {})) if merge else {}
@@ -562,7 +578,6 @@ class DesignStudio:
             atomic_write(transforms_path, serialized.encode('utf-8'))
 
             changed_paths = [rel_transforms]
-            site_dir = design_dir / 'UI' / 'Site'
             if site_dir.is_dir():
                 data_js = site_dir / 'layer-transforms-data.js'
                 rel_js = self.locations.key(data_js)
@@ -571,8 +586,9 @@ class DesignStudio:
                 atomic_write(data_js, js_payload.encode('utf-8'))
                 changed_paths.append(rel_js)
 
-            self.files.changed(*changed_paths)
-            self.runtime.events.publish('files', paths=changed_paths, design_transforms={
+            if not is_external_key(directory):
+                self.files.changed(*changed_paths)
+                self.runtime.events.publish('files', paths=changed_paths, design_transforms={
                     'directory': directory,
                     'board_id': board_id,
                     'transforms': current_board,
@@ -1362,14 +1378,21 @@ openBoard(hashMatch ? decodeURIComponent(hashMatch[1]) : screens[0].id, false);
                 return self.documents.apply(directory, commands, expected_revision, uuid.uuid4().hex,
                                             label='Update page' if page else 'Create page', workspace_revision=workspace_revision)
 
+            external = is_external_key(directory)
             sid = _slug(screen_id or name, fallback='screen')
             sname = (name or sid).strip()
             spec = json.loads(spec_file.read_text(encoding='utf-8'))
             sources = spec.get('project', {}).get('sources', {})
             screens_rel = sources.get('screens', 'Design/UI/Site/screens.js')
-            screens_path = (proj_dir / screens_rel).resolve()
+            screens_path = self.locations.path(self.locations.key(proj_dir / relative(screens_rel)), writable=True)
             if not screens_path.is_relative_to(proj_dir):
                 raise ValueError('Invalid screens source path')
+            if external:
+                # Check *every* affected path before the first write, including
+                # optional siblings that can be links or Windows junctions.
+                for target in [spec_file, screens_path, screens_path.parent / 'artboards.js',
+                               screens_path.parent / 'custom-screens.js', screens_path.parent / 'artboards.css']:
+                    self.locations.path(self.locations.key(target), writable=True)
 
             screens, variants, boards = self._parse_screens_file(screens_path)
             default_w = (screens[0].get('width') if screens else 720) or 720
@@ -1415,16 +1438,17 @@ openBoard(hashMatch ? decodeURIComponent(hashMatch[1]) : screens[0].id, false);
                 })
 
             changed_paths = []
-            if screens_path.is_file():
+            if not external and screens_path.is_file():
                 self.files._history(screens_path)
             if screens_path.suffix.lower() == '.json':
                 atomic_write(screens_path, (json.dumps({'screens': screens, 'variants': variants, 'boards': screens + variants}, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
             else:
                 self._write_screens_js(screens_path, screens, variants)
-            changed_paths.append(screens_path.relative_to(root).as_posix())
+            changed_paths.append(self.locations.key(screens_path))
 
             # Update project-spec.json screenContracts
-            self.files._history(spec_file)
+            if not external:
+                self.files._history(spec_file)
             contracts = spec.setdefault('screenContracts', {})
             if sid not in contracts:
                 contracts[sid] = {
@@ -1443,14 +1467,15 @@ openBoard(hashMatch ? decodeURIComponent(hashMatch[1]) : screens[0].id, false);
             else:
                 contracts[sid]['summary'] = caption or contracts[sid].get('summary', sname)
             atomic_write(spec_file, (json.dumps(spec, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
-            changed_paths.append(spec_file.relative_to(root).as_posix())
+            changed_paths.append(self.locations.key(spec_file))
 
             site_dir = screens_path.parent
             if html is not None:
                 custom_js_path = site_dir / 'custom-screens.js'
                 custom_map = {}
                 if custom_js_path.is_file():
-                    self.files._history(custom_js_path)
+                    if not external:
+                        self.files._history(custom_js_path)
                     m = re.search(r'window\.CUSTOM_ARTBOARDS\s*=\s*(\{.*\})\s*;', custom_js_path.read_text(encoding='utf-8'), re.S)
                     if m:
                         try:
@@ -1462,12 +1487,13 @@ openBoard(hashMatch ? decodeURIComponent(hashMatch[1]) : screens[0].id, false);
                     custom_js_path,
                     ('window.CUSTOM_ARTBOARDS = ' + json.dumps(custom_map, ensure_ascii=False, indent=2) + ';\n').encode('utf-8'),
                 )
-                changed_paths.append(custom_js_path.relative_to(root).as_posix())
+                changed_paths.append(self.locations.key(custom_js_path))
 
             if css is not None and css.strip():
                 css_path = site_dir / 'artboards.css'
                 if css_path.is_file():
-                    self.files._history(css_path)
+                    if not external:
+                        self.files._history(css_path)
                     old_css = css_path.read_text(encoding='utf-8')
                 else:
                     old_css = ''
@@ -1480,10 +1506,11 @@ openBoard(hashMatch ? decodeURIComponent(hashMatch[1]) : screens[0].id, false);
                 else:
                     new_css = old_css.rstrip() + '\n\n' + block + '\n'
                 atomic_write(css_path, new_css.encode('utf-8'))
-                changed_paths.append(css_path.relative_to(root).as_posix())
+                changed_paths.append(self.locations.key(css_path))
 
-            self.files.changed(*changed_paths)
-            self.runtime.events.publish('files', paths=changed_paths)
+            if not external:
+                self.files.changed(*changed_paths)
+                self.runtime.events.publish('files', paths=changed_paths)
             return {
                 'ok': True,
                 'directory': directory,
@@ -1509,7 +1536,7 @@ openBoard(hashMatch ? decodeURIComponent(hashMatch[1]) : screens[0].id, false);
 
         # If the project references a standard with check_design.py in the vault, run it first
         std_ref = str(spec.get('standardRef', '')).split('#', 1)[0]
-        if std_ref:
+        if std_ref and not is_external_key(directory):
             std_path = (spec_file.parent / std_ref).resolve()
             checker = std_path.parent / 'tools' / 'check_design.py'
             if checker.is_file() and (checker.is_relative_to(root) or checker.is_relative_to(proj_dir)):
@@ -1540,10 +1567,10 @@ openBoard(hashMatch ? decodeURIComponent(hashMatch[1]) : screens[0].id, false);
         sources = proj.get('sources') if isinstance(proj.get('sources'), dict) else {}
         screens_rel = sources.get('screens', 'Design/UI/Site/screens.js')
         assets_rel = sources.get('assets', 'Design/Assets/manifest.json')
-        screens_path = (proj_dir / screens_rel).resolve()
-        assets_path = (proj_dir / assets_rel).resolve()
+        screens_path = self._plain_source(proj_dir, screens_rel)
+        assets_path = self._plain_source(proj_dir, assets_rel)
 
-        screens, variants, boards = self._parse_screens_file(screens_path) if screens_path.is_file() else ([], [], [])
+        screens, variants, boards = self._parse_screens_file(screens_path) if screens_path else ([], [], [])
         if not boards:
             errors.append(f'No screens or boards found in {screens_rel}')
 
@@ -1554,13 +1581,15 @@ openBoard(hashMatch ? decodeURIComponent(hashMatch[1]) : screens[0].id, false);
                 warnings.append(f'Board {bid} is missing an entry in screenContracts')
 
         asset_count = 0
-        if assets_path.is_file():
+        if assets_path:
             try:
                 manifest = json.loads(assets_path.read_text(encoding='utf-8'))
                 for asset in manifest.get('assets', []):
                     asset_count += 1
                     apath = assets_path.parent / asset.get('path', '')
-                    if not apath.is_file():
+                    exists = (bool(self._plain_source(assets_path.parent, asset.get('path', '')))
+                              if is_external_key(directory) else apath.is_file())
+                    if not exists:
                         errors.append(f"Missing asset file: {asset.get('path')}")
                     elif asset.get('sha256'):
                         actual = hashlib.sha256(apath.read_bytes()).hexdigest()

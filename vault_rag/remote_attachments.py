@@ -119,12 +119,16 @@ class RemoteAttachments:
     def _settings(self,root=None):
         root=self._root(root);path=self._state('settings.json')
         if path.exists():
-            value=json.loads(path.read_text(encoding='utf-8'))
+            value=json.loads(path.read_text(encoding='utf-8-sig'))
             if not isinstance(value,dict) or set(value)-_JSON_SETTINGS or value.get('root')!=root:
                 raise ValueError('Attachment storage settings belong to another folder')
         else:
             value=self.config.data.get('remote_attachments',{})
+            if not isinstance(value,dict):raise ValueError('Invalid attachment settings')
             if value.get('root')!=root:value={}
+        if (not isinstance(value.get('sources',[]),list) or
+                any(not isinstance(item,dict) or not isinstance(item.get('id'),str) for item in value.get('sources',[]))):
+            raise ValueError('Invalid attachment sources')
         return {'root':root,'revision':value.get('revision',''), 'sources':copy.deepcopy(value.get('sources',[])),
                 'default_source':value.get('default_source','local'),
                 'allowed_extensions':normalize_extensions(value.get('allowed_extensions',list(DEFAULT_EXTENSIONS))),
@@ -2137,12 +2141,12 @@ class RemoteAttachments:
                         project_roots.add(project)
                     continue
                 if under(project,folder):project_roots.add(project)
-        websites=getattr(self.runtime,'websites',None)
+        from vault_rag.design_locations import vault_projects
+        websites=self.managed.websites or getattr(self.runtime,'websites',None)
         registered_roots=set()
         if websites:
-            for project in websites.projects:
-                if project.get('vault')!=str(root):continue
-                directory=relative(project.get('directory') or '')
+            for project in vault_projects(websites.projects,root,files.config):
+                directory=project['directory']
                 if not directory or directory in {'.',''}:continue
                 if path_key(directory)==folder_key:continue
                 # Always retain registered HTML trees and their attachment-folder

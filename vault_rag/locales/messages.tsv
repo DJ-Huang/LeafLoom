@@ -3399,6 +3399,11 @@ ao.error.timeout|检查用时过长，未开启自动上传。请确认本机目
 ao.error.busy|本机目录或队列暂时繁忙。请等当前操作结束后重试。|The local catalog or queue is busy. Try again when the current operation finishes.|ローカル一覧またはキューを処理中です。処理が終わってから再試行してください。
 ao.error.scan|检查期间本机路径不可读或已消失。请确认目录仍在本机，再重试。|A local path became unreadable or disappeared during review. Check the folder and retry.|確認中にパスが消えたか読み取れなくなりました。フォルダーを確認して再試行してください。
 ao.error.changed|预览已过期，或文件、目标、凭据有变化。请重新核对上传范围。|The review expired or files, credentials or the destination changed. Review the scope again.|確認期限が切れたか、ファイル、認証情報、送信先が変わりました。範囲を再確認してください。
+design.standalone|独立工程 · 不加入知识库|Standalone · not added to the vault|独立プロジェクト · 保管庫には追加されません
+design.standaloneFailed|无法打开独立工程。请检查所选目录后重试。|Couldn’t open the standalone project. Check the selected folder and try again.|独立プロジェクトを開けませんでした。選択したフォルダーを確認して再試行してください。
+ao.error.registry|有一条库内 HTML 或设计工程路径无法安全确认。请核对工程路径和符号链接后重试，不必重设服务器。|A vault HTML or design project path couldn’t be verified. Check the project paths and links, then retry. No server reset is needed.|保管庫内の HTML またはデザインのパスを検証できません。パスとリンクを確認して再試行してください。サーバーの再設定は不要です。
+ao.error.review|无法确认本机上传范围。没有启用新规则。请检查库内文件与工程路径后重试。|The local upload scope couldn’t be verified. No new rule was enabled. Check files and project paths in the vault, then retry.|この端末の対象範囲を確認できず、新しいルールは有効になっていません。保管庫内のファイルとプロジェクトのパスを確認してください。
+ao.error.policy|无法读取本机的自动上传规则。已暂停自动处理。请检查本机规则的备份，不必重设服务器。|This device’s upload rules couldn’t be read. Automatic processing is paused. Check your local rules backup; don’t reset the server.|この端末のアップロード設定を読み取れず、自動処理を停止しました。端末の設定バックアップを確認してください。サーバーの再設定は不要です。
 ao.error.settings|无法读取已保存的附件设置。请检查默认服务器和附件类型并保存。|Saved attachment settings are invalid. Check the default server and file types, then save.|保存された設定が無効です。既定のサーバーとファイル形式を確認して保存してください。
 ao.error.unknown|未收到完整检查结果，自动上传仍关闭。请检查本机服务是否运行，再试一次。|The local service did not finish the review. Auto-upload is off. Check the service and retry.|ローカルサービスの確認が完了しませんでした。自動送信はオフです。サービスを確認して再試行してください。
 dl.originals|原件上传设置|Original upload settings|原本の送信設定

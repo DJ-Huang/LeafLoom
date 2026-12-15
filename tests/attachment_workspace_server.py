@@ -139,6 +139,22 @@ if os.environ.get('LEAFLOOM_ATTACHMENT_MODE_TEST')=='1':
         preview_path='_attachments/_remote/'+SOURCE+'/Incoming/Server preview.png'
         remote.materialize(current,preview_path);remote.cache_ttl=0
         return {'fixture':True,'storage_id':SOURCE,'remote_path':'_attachments/_remote/'+SOURCE+'/Incoming/Server specimen.bin','preview_path':preview_path}
+    if os.environ.get('LEAFLOOM_STANDALONE_TEST') == '1':
+        from tests.standalone_project import make_project, make_legacy
+        outside = make_project(home)
+        legacy = make_legacy(home)
+        @app.get('/api/attachment-fixture/standalone')
+        async def standalone_status():
+            sites = app.state.websites
+            return {'directory': str(outside), 'legacy': str(legacy), 'registered': len(sites.projects),
+                    'registry': sites.registry_file.exists(),
+                    'saved': bool(config.data.get('design_external_projects')),
+                    'puts': sum(method == 'PUT' and '/LeafLoomCatalog/v1/' not in url
+                                for method, url in fixture_dav.calls),
+                    'catalog': sum(method == 'PUT' and '/LeafLoomCatalog/v1/' in url
+                                    for method, url in fixture_dav.calls),
+                    'leaked': any(marker in data for data in fixture_dav.files.values()
+                                  for marker in (b'Field Studio', b'Legacy Studio', b'Outside.png', b'outside-doc'))}
     if os.environ.get('LEAFLOOM_SCOPE_REVIEW_TEST') == '1':
         @app.post('/api/attachment-fixture/dependency/{mode}')
         async def fixture_dependency(mode: str):

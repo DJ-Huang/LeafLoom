@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Open outside projects as standalone sessions instead of vault registrations. Preserve explicit in-place edits and keep stale external entries out of attachment scope reviews, uploads, release and trash.
 - Revert one changed folder field without losing other drafts. Keep permission boxes by their labels, collapse the Skill install path, clear a history filter and show Empty Trash only when there are records.
 - Keep the first-run folder actions visible on phones, separate loading from connection failures and compact the HTML toolbar.
 - Separate file and knowledge search, keep the import destination visible, and add keyboard or narrow-screen controls for folders, calendars, databases and design projects. Clarify index status and AI drafts.

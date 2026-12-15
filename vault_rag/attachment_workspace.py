@@ -19,6 +19,7 @@ from vault_rag.local_state import ConflictError, atomic_write, relative
 from vault_rag.attachment_media_posters import FORMATS
 from vault_rag.attachment_migrations import ASSETS, SOURCE_MARKERS, SOURCE_RESOURCE_TYPES
 from vault_rag.attachment_references import OPAQUE_RESOURCE_TYPES, discover_project_dependencies
+from vault_rag.design_locations import vault_projects
 from vault_rag.remote_webdav import RemoteStorageError
 
 
@@ -50,7 +51,7 @@ class AttachmentWorkspace:
             paths={p.relative_to(files.config.root).as_posix() for p in files.walk(strict=True)}
             scopes={p.rpartition('/')[0] for p in paths if Path(p).suffix.lower() in {'.html','.htm'}|SOURCE_RESOURCE_TYPES or PurePosixPath(p).name in SOURCE_MARKERS}
             if self.migrations.websites:
-                scopes.update(p['directory'] for p in self.migrations.websites.projects if p['vault']==root)
+                scopes.update(p['directory'] for p in vault_projects(self.migrations.websites.projects,root,files.config))
             sources={p for p in paths if Path(p).suffix.lower() not in OPAQUE_RESOURCE_TYPES|{'.md','.markdown'}}
             protected=discover_project_dependencies(files,paths,scopes,reference_sources=sources)['protected']
             protected.update(p for p in paths if Path(p).suffix.lower() not in ASSETS)

@@ -2,6 +2,13 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {Image} from 'lucide-react';
 import {media} from './api';
 
+export function designMedia(directory:string,path:string,root?:string){
+ if(/^(?:[a-z]:)?[\\/]/i.test(directory)){
+  const image=path.startsWith(directory+'/')?path.slice(directory.length+1):'';
+  return '/api/design/external/image?'+new URLSearchParams({directory,image});
+ }
+ return media(path,false,root);
+}
 type ThumbnailCache={worker:Worker|null,urls:Map<string,string>,waiting:Map<string,{url:string,listeners:Set<(url:string)=>void>}>,failed:Set<string>};
 export function useStudioThumbnails(root:string,directory:string){
  const cache=useMemo<ThumbnailCache>(()=>({worker:null,urls:new Map(),waiting:new Map(),failed:new Set()}),[root,directory]);
@@ -19,7 +26,7 @@ export function useStudioThumbnails(root:string,directory:string){
  return cache;
 }
 export function StudioThumbnail({asset,directory,cache}:{asset:{id:string,path:string,sha256?:string},directory:string,cache:ThumbnailCache}){
- const [url,setUrl]=useState(''),key=directory+'/'+(asset.sha256||asset.path),source=media(directory+'/'+asset.path);
+ const [url,setUrl]=useState(''),key=directory+'/'+(asset.sha256||asset.path),source=designMedia(directory,directory+'/'+asset.path);
  useEffect(()=>{
   if(/\.svg$/i.test(asset.path)){setUrl(source);return;}
   const cached=cache.urls.get(key);let request=cache.waiting.get(key);

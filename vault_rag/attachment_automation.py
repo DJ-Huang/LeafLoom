@@ -49,9 +49,34 @@ def _json(value):
 
 
 def _policy(db):
+    # Old disabled records may omit preferences. An enabled rule, by contrast,
+    # has to carry its complete reviewed scope and exact device credential.
+    defaults = {'enabled': False, 'revision': '', 'folders': [], 'cleanup': False, 'days': 30, 'batch': 8}
     row = db.execute('SELECT data FROM managed_policy WHERE id=1').fetchone()
-    return json.loads(row[0]) if row else {'enabled': False, 'revision': '', 'folders': [],
-                                        'cleanup': False, 'days': 30, 'batch': 8}
+    if row is None:
+        return defaults
+    try:
+        data = json.loads(row[0])
+        if not isinstance(data, dict) or type(data.get('enabled')) is not bool:
+            raise ValueError()
+        if data['enabled'] and (not defaults.keys() <= data.keys() or
+                not all(isinstance(data.get(key), str) and data[key] for key in
+                        ('source', 'binding', 'revision', 'credential'))):
+            raise ValueError()
+        policy = defaults | data
+        if (not isinstance(policy['revision'], str) or type(policy['cleanup']) is not bool or
+                type(policy.get('media', False)) is not bool or policy.get('media') and not policy['cleanup'] or
+                policy['cleanup'] and not policy['enabled'] or
+                type(policy['days']) is not int or not 1 <= policy['days'] <= 3650 or
+                type(policy['batch']) is not int or not 1 <= policy['batch'] <= 32 or
+                not isinstance(policy['folders'], list) or len(policy['folders']) > 16 or
+                not all(isinstance(folder, str) for folder in policy['folders'])):
+            raise ValueError()
+        return policy
+    except (ValueError, TypeError):
+        # Preserve the invalid row for recovery. Never silently enable,
+        # discard the previous scope or advise resetting a working server.
+        raise ReviewProblem('policy', 409) from None
 
 
 def _save(db, policy):
@@ -84,11 +109,17 @@ class ManagedOriginals:
 
     def _binding(self, root):
         r = self.remote
-        settings = r._settings(root)
+        try:
+            settings = r._settings(root)
+        except ValueError:
+            raise ReviewProblem('settings') from None
         source = settings['default_source']
         if not source or source == 'local':
             raise ReviewProblem('target')
-        item = r._source(source, root)
+        try:
+            item = r._source(source, root)
+        except ValueError:
+            raise ReviewProblem('target') from None
         if not item.get('enabled', True):
             raise ReviewProblem('target')
         # The metadata namespace and attachment folder matter even when
@@ -638,7 +669,10 @@ class ManagedOriginals:
                 return
             self._recover(root)
             with r.lock, r._db(root) as db:
-                policy = _policy(db)
+                try:
+                    policy = _policy(db)
+                except ReviewProblem:
+                    return  # Status and preview expose the recoverable device-policy error.
                 if not policy['enabled']:
                     return
                 self.epochs[root] = policy['revision']

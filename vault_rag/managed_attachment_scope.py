@@ -17,6 +17,7 @@ from vault_rag.attachment_migrations import SOURCE_MARKERS, SOURCE_RESOURCE_TYPE
 from vault_rag.attachment_policy import MIGRATION_EXTENSIONS, allows, extensions_for
 from vault_rag.attachment_references import MAX_TEXT_BYTES, _spans, discover_project_dependencies
 from vault_rag.local_state import ConflictError, relative, split_link, under
+from vault_rag.design_locations import vault_projects
 from vault_rag.platform_support import is_link, path_key
 
 # A wildcard or the whole vault is never an upload scope. The normal attachment
@@ -149,7 +150,10 @@ def discover(remote, root, additional, *, need_links=False, release_path=''):
     except (ValueError, OSError):
         raise ReviewProblem('managed') from None
     roots = folders(config, additional)
-    allowed = extensions_for(files)
+    try:
+        allowed = extensions_for(files)
+    except ValueError:
+        raise ReviewProblem('settings') from None
     if not any(PurePosixPath('item' + suffix).suffix in MIGRATION_EXTENSIONS for suffix in allowed):
         raise ReviewProblem('types')
     excluded = tuple(config.data.get('exclude_roots', []))
@@ -157,9 +161,13 @@ def discover(remote, root, additional, *, need_links=False, release_path=''):
         raise ReviewProblem('excluded')
     stats, paths, projects, denied, checked_dirs = {}, set(), set(), set(), set()
     websites = getattr(remote.managed, 'websites', None)
-    for project in getattr(websites, 'projects', []):
-        if project.get('vault') == root:
-            projects.add(relative(project.get('directory') or ''))
+    try:
+        projects.update(project['directory'] for project in
+                        vault_projects(getattr(websites, 'projects', []), root, config))
+    except ValueError:
+        # Do not disclose a registry path or grant access by ignoring a
+        # malformed in-vault project. A well-formed external key is not one.
+        raise ReviewProblem('registry', 409) from None
     # Root-level project files must not implicitly authorize all of their
     # siblings. Protect their dependency graph, not every unrelated note.
     dependencies = set()

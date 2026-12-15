@@ -30,6 +30,9 @@ export function designQueueStatus(root:string,directory?:string,storage?:DesignS
    let parts:unknown;try{parts=JSON.parse(key.slice(queuePrefix.length));}catch{if(key.startsWith(queuePrefix+'['+JSON.stringify(root)+','))return 'corrupt';continue;}
    if(!Array.isArray(parts)||parts[0]!==root)continue;
    if(parts.length!==2||typeof parts[1]!=='string')return 'corrupt';
+   // Old clients used a vault key even for external drafts. Leave them in
+   // place, but never let them block an unrelated vault history operation.
+   if(/^(?:[a-z]:)?[\\/]/i.test(parts[1]))continue;
    const state=inspect(key);if(state==='corrupt')return state;if(state==='pending')pending=true;
   }
   return pending?'pending':null;
@@ -66,7 +69,7 @@ export function rekeyDesignRelocation(root:string,relocation?:Relocation,storage
  return rekeyDesignSourceDrafts(root,relocation.source,relocation.destination,storage);
 }
 
-export function DesignProjects({root,projects,onOpen,onCreate,reload,notify}:{root:string,projects:DesignProjectSummary[],onOpen:(directory:string)=>void,onCreate:()=>void,reload:()=>Promise<void>,notify:(message:string)=>void}){
+export function DesignProjects({root,projects,onOpen,onCreate,reload,notify}:{root:string,projects:DesignProjectSummary[],onOpen:(directory:string,standalone?:DesignProjectSummary)=>void,onCreate:()=>void,reload:()=>Promise<void>,notify:(message:string)=>void}){
  useLocale();
  const [workspace,setWorkspace]=useState<Workspace>(),[filter,setFilter]=useState('recent'),[query,setQuery]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [dialog,setDialog]=useState<{action:string,project:DesignProjectSummary}>(),[value,setValue]=useState('');
@@ -82,14 +85,17 @@ export function DesignProjects({root,projects,onOpen,onCreate,reload,notify}:{ro
  const relocateDrafts=(relocation?:Relocation)=>{const result=rekeyDesignRelocation(root,relocation);if(result.retained||result.failed)notify(t('项目已移动；部分源码草稿仍保留在原目录，请撤销移动后处理草稿'));};
  const manage=async(project:DesignProjectSummary,action:string,extra:Record<string,unknown>={})=>{if(!workspace)throw new Error(t('项目管理尚未就绪，请稍后重试'));if(action==='move'||action==='delete')assertQueueClear(project);await api('design/workspace',{root,directory:project.directory,action,expected_revision:workspace.revision,operation_id:crypto.randomUUID(),...extra});if(action==='move'&&typeof extra.destination==='string'){const destination=extra.destination.replace(/\\/g,'/').split('/').filter(part=>part&&part!=='.').join('/');relocateDrafts({source:project.directory,destination});}};
  const managementHistory=async(action:'undo'|'redo')=>{if(designQueueStatus(root))throw new Error(t('当前知识库有待保存或损坏的设计修改，请先打开对应项目处理后再撤销或重做项目管理操作'));const result=await api<Workspace>('design/workspace/history',{root,action,expected_revision:workspace?.revision});relocateDrafts(result.relocation);};
- const open=(project:DesignProjectSummary)=>{void manage(project,'open').catch(()=>{});if(project.readOnly)notify(t('外部工程当前只读，启用编辑后才能保存修改'));onOpen(project.directory);};
+ const open=(project:DesignProjectSummary)=>{if(!project.external)void manage(project,'open').catch(()=>{});if(project.readOnly)notify(t('外部工程当前只读，启用编辑后才能保存修改'));onOpen(project.directory,project.external?project:undefined);};
  const openExternal=async()=>{
   try{
    const chosen=await chooseDirectory();
    if(!chosen.path)return;
    setBusy(true);setError('');
-   const result=await api<{directory:string}>('design/external',{root,path:chosen.path});
-   await refresh();notify(t('已打开外部工程，当前为只读'));onOpen(result.directory);
+   const result=await api<{directory:string,project:DesignProjectSummary}>('design/external',{root,path:chosen.path});
+   // An external directory is an open document, not a workspace row. Do not
+   // register it by refreshing the vault or recording a "recent" operation.
+   if(!result.project?.external||result.project.directory!==result.directory)throw new Error(t('design.standaloneFailed'));
+   onOpen(result.directory,result.project);
   }catch(e){setError(designManagementError(e));}finally{setBusy(false);}
  };
  const importProject=async(event:React.ChangeEvent<HTMLInputElement>)=>{

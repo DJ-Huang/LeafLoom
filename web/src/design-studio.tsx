@@ -142,7 +142,24 @@ export function DesignStudio({
  const [checkReport,setCheckReport]=useState<CheckReport|null>(null);
  const [checking,setChecking]=useState(false);
 
- const selectedProject=projects.find(p=>p.directory===selectedDir)||projects[0]||null;
+ // Keep the open standalone editor separate from the vault selection. A
+ // background refresh (including a completely empty vault) cannot replace it.
+ const [opened,setOpened]=useState<{root:string,project:DesignProjectSummary}>();
+ const [confirmEdit,setConfirmEdit]=useState(false),[enabling,setEnabling]=useState(false);
+ const externalProject=!showHome&&opened?.root===root?opened.project:undefined;
+ const enableLegacy=async()=>{
+  if(!externalProject||enabling)return;
+  setEnabling(true);
+  try{
+   const {project}=await api<{project:DesignProjectSummary}>('design/external/enable',{root,directory:externalProject.directory});
+   if(!project?.external||project.readOnly||project.directory!==externalProject.directory)throw new Error(t('design.standaloneFailed'));
+   setOpened({root,project});setConfirmEdit(false);setRevision(n=>n+1);
+  }catch(reason){notify((reason as Error).message);}finally{setEnabling(false);}
+ };
+ const selectedProject=externalProject||projects.find(p=>p.directory===selectedDir)||projects[0]||null;
+ useEffect(()=>{
+  if(showHome||opened&&opened.root!==root){setOpened(undefined);setConfirmEdit(false);setShowHome(true);}
+ },[showHome,root,opened]);
 
  const loadProjects=useCallback(async(preferredDir?:string)=>{
   setLoading(true);setError('');
@@ -165,8 +182,8 @@ export function DesignStudio({
  },[selectedDir,initialFolder]);
 
  useEffect(()=>{
-  if(active)void loadProjects();
- },[active,root,refresh,showHome]);
+  if(active&&!externalProject)void loadProjects();
+ },[active,root,refresh,showHome,externalProject]);
 
  // Open Create Modal when triggered from FolderView or Sidebar tree ("在此新建设计项目")
  useEffect(()=>{
@@ -220,7 +237,7 @@ export function DesignStudio({
  },[active,root,selectedProject?.directory,selectedProject?.entry,selectedProject?.html_project_id,revision,showHome]);
 
  const saveTransformsNow=useCallback(async(boardId:string,transforms:Record<string,any>,silent=false)=>{
-  if(!selectedProject||!boardId)return;
+  if(!selectedProject||selectedProject.readOnly||!boardId)return;
   clearTimeout(autoSaveTimer.current);
   const serialized=JSON.stringify(transforms||{});
   setSavingTransforms(true);
@@ -296,6 +313,7 @@ export function DesignStudio({
       lastSavedTransforms.current[key]=serialized;
       setDirty(false);
      }else if(lastSavedTransforms.current[key]!==serialized){
+      if(selectedProject?.readOnly)return;
       setDirty(true);
       clearTimeout(autoSaveTimer.current);
       autoSaveTimer.current=setTimeout(()=>{
@@ -313,7 +331,7 @@ export function DesignStudio({
      void saveTransformsNow(boardId,transforms||{},false);
     }
    }
-   if(data.type==='leafloom-design-ai-reference'&&data.payload?.layer){
+   if(!selectedProject?.external&&data.type==='leafloom-design-ai-reference'&&data.payload?.layer){
     sendLayerToAi(data.payload.boardId||activeBoardId,data.payload.layer);
    }
   };
@@ -378,6 +396,7 @@ export function DesignStudio({
    setCreateOpen(false);
    notify(t('已创建设计项目：')+res.project.name);
    await loadProjects(res.project.directory);
+   setOpened(undefined);
    setSelectedDir(res.project.directory);
    setShowHome(false);
    setRevision(n=>n+1);
@@ -391,7 +410,7 @@ export function DesignStudio({
 
  const submitUpsertScreen=async(event:React.FormEvent)=>{
   event.preventDefault();
-  if(savingScreen||!selectedProject)return;
+  if(savingScreen||!selectedProject||selectedProject.external)return;
   if(!screenId.trim()&&!screenName.trim()){setScreenError(t('请输入画板名称或标识'));return;}
   setSavingScreen(true);setScreenError('');
   try{
@@ -440,7 +459,8 @@ export function DesignStudio({
    <div className="design-studio-left">
     <span className="design-badge"><Palette size={15}/>{t('设计工作台')}</span>
     <button onClick={()=>setShowHome(true)}><Folder size={15}/>{t('所有项目')}</button>
-    {projects.length>0&&(
+    {externalProject&&<span className="design-standalone-label">{t('design.standalone')}</span>}
+    {!externalProject&&projects.length>0&&(
      <select
       className="design-project-select"
       aria-label={t('选择设计项目')}
@@ -454,10 +474,10 @@ export function DesignStudio({
       ))}
      </select>
     )}
-    <button type="button" className="primary" onClick={()=>{setParentFolder(initialFolder||'');setFolderSlug('NewDesignProject');setProjectName('');setCreateError('');setTemplateId('blank');setCreateOpen(true);}}>
+    {!externalProject&&<button type="button" className="primary" onClick={()=>{setParentFolder(initialFolder||'');setFolderSlug('NewDesignProject');setProjectName('');setCreateError('');setTemplateId('blank');setCreateOpen(true);}}>
      <Plus size={15}/>{t('新建设计项目')}
-    </button>
-    {selectedProject&&!selectedProject.managed&&(
+    </button>}
+    {selectedProject&&!selectedProject.external&&!selectedProject.managed&&(
      <button type="button" onClick={()=>setShowHome(true)}>
       <Layers size={15}/>{t('转换为可视化副本')}
      </button>
@@ -469,14 +489,14 @@ export function DesignStudio({
      <button
       type="button"
       className={dirty?'primary':''}
-      disabled={!activeBoardId||savingTransforms}
+      disabled={selectedProject.readOnly||!activeBoardId||savingTransforms}
       onClick={()=>void saveTransformsNow(activeBoardId,boardTransforms,false)}
       title={t('将当前画板的图层位置、缩放、旋转和文案修改保存到 Design/layer-transforms.json')}
      >
       <Save size={15}/>
-      {savingTransforms?t('保存中…'):dirty?t('保存修改 *'):t('已同步')}
+      {selectedProject.readOnly?t('只读'):savingTransforms?t('保存中…'):dirty?t('保存修改 *'):t('已保存')}
      </button>
-     {selectedLayer&&(
+     {selectedLayer&&!selectedProject.external&&(
       <button
        type="button"
        onClick={()=>sendLayerToAi(activeBoardId,selectedLayer)}
@@ -488,9 +508,9 @@ export function DesignStudio({
      <button type="button" disabled={checking} onClick={()=>void runCheckProject()}>
       <CheckCircle2 size={15}/>{checking?t('检查中…'):t('契约检查')}
      </button>
-     <button type="button" onClick={()=>onOpenFolder(selectedProject.directory)} title={t('在知识库目录中浏览该项目的所有 Markdown 与设计文件')}>
+     {!selectedProject.external&&<button type="button" onClick={()=>onOpenFolder(selectedProject.directory)} title={t('在知识库目录中浏览该项目的所有 Markdown 与设计文件')}>
       <FolderOpen size={15}/>{t('打开目录')}
-     </button>
+     </button>}
      <button type="button" onClick={()=>{if(error)setRevision(n=>n+1);else sendFrameCommand('reload');}} title={t('刷新设计画板')}>
       <RefreshCw size={15}/>
      </button>
@@ -506,7 +526,24 @@ export function DesignStudio({
    )}
   </div>}
 
-  {showHome&&<DesignProjects root={root} projects={projects} onOpen={directory=>{setSelectedDir(directory);setShowHome(false);}} onCreate={()=>{setParentFolder(initialFolder||'');setFolderSlug('NewDesignProject');setProjectName('');setCreateError('');setTemplateId('blank');setCreateOpen(true);}} reload={()=>loadProjects()} notify={notify}/>}
+  {externalProject&&!externalProject.managed&&externalProject.readOnly&&<div className="dw-readonly-banner" role="status">
+   <span>{t('外部工程 · 只读。启用编辑后才能保存修改。')}</span>
+   <button type="button" className="primary" onClick={()=>setConfirmEdit(true)}>{t('启用编辑')}</button>
+  </div>}
+  {externalProject&&confirmEdit&&<Modal title={t('启用编辑')} onClose={()=>{if(!enabling)setConfirmEdit(false);}}>
+   <p>{t('启用后工作台会向该目录写入设计文件、图层变换和导入的素材。')}</p>
+   <p className="dw-hint">{externalProject.directory}</p>
+   <div className="modal-actions">
+    <button disabled={enabling} onClick={()=>setConfirmEdit(false)}>{t('取消')}</button>
+    <button className="primary" disabled={enabling} onClick={()=>void enableLegacy()}>{t('确认')}</button>
+   </div>
+  </Modal>}
+  {showHome&&<DesignProjects root={root} projects={projects} onOpen={(directory,project)=>{
+   setOpened(project?{root,project}:undefined);
+   if(!project)setSelectedDir(directory);
+   setError('');
+   setShowHome(false);
+  }} onCreate={()=>{setParentFolder(initialFolder||'');setFolderSlug('NewDesignProject');setProjectName('');setCreateError('');setTemplateId('blank');setCreateOpen(true);}} reload={()=>loadProjects()} notify={notify}/>}
   {!showHome&&selectedProject?.managed&&<DesignWorkbench key={root+'::'+selectedProject.directory} root={root} directory={selectedProject.directory} displayName={selectedProject.name} notify={notify} onBack={()=>setShowHome(true)} onOpenNote={onOpenNote}/>}
 
   {!showHome&&!selectedProject?.managed&&(frameBusy||error)&&(
@@ -516,7 +553,7 @@ export function DesignStudio({
    </div>
   )}
 
-  {!showHome&&!loading&&projects.length===0&&!error&&(
+  {!showHome&&!externalProject&&!loading&&projects.length===0&&!error&&(
    <div className="empty-state">
     <Palette size={38}/>
     <h2>{t('在知识库中开启类 Figma 网页与 UI 设计')}</h2>

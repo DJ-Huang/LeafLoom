@@ -40,6 +40,8 @@ For a manual web check, start `npm run dev --prefix web -- --host 127.0.0.1 --po
 node tests/frontend_restore_originals.cjs
 node tests/frontend_automation.cjs
 node tests/frontend_upload_setup.cjs
+"$LEAFLOOM_TEST_PYTHON" -m pytest -q tests/test_external_project_scope.py
+node tests/frontend_standalone_project.cjs
 node tests/frontend_attachment_progress.cjs
 node tests/frontend_media_posters.cjs
 # Optional: use a Chromium build that can record and play H.264.
@@ -59,6 +61,27 @@ With a saved synthetic target, leave the optional folders empty. On the original
 | Invalid second folder, unreadable project source | Show the bad entry or first vault-relative source only. Correct or clear the extra folders, fix the source, retry. Never return the provider URL, absolute path, exception text or credentials as a diagnostic. |
 | Folder occupied by a file or excluded, unsupported extension list, no credentials, stale root, review limit, missing read access, interrupted scan | Typed errors keep uploads off. Do not bypass dependency checks; restore permissions or correct the setting first. Skipped server cache files do not consume the review budget. |
 | Navigation | Keyboard activation from Downloads opens the same setting as the original-progress panel in Attachments. Confirming enables new-file checks; stopping never deletes a file. |
+
+### Standalone projects are not attachment registrations
+
+Earlier versions could save a Design Studio preview's absolute path with the
+active vault ID. Passing that path to a relative-only dependency check could
+make a *successful* connection test look like invalid attachment settings.
+Do not reset credentials or delete old registries to work around this. Update
+the web bundle and backend together, restart the app, then review again with
+the optional directory list empty. A valid outside record is ignored without
+touching it. A malformed or linked vault path still blocks the review.
+
+The API regression covers stale and offline entries, unchanged files and IDs,
+activation and undo, older HTML screens and layer transforms, isolation of
+imported image paths, in-vault history, Windows spelling and POSIX boundaries.
+The web drill substitutes the native directory picker and WebDAV transport,
+not the design API, editor runtime or scope review. Open the standalone
+project, return to the vault, run the connection test and review. Only the
+managed PNG qualifies. Check for **zero original PUTs**, no project names in
+remote data, no new registry or workspace entry, and an unchanged disabled
+policy. A separate metadata bootstrap may create the server catalog manifest;
+that PUT is reported separately and is not proof of an original upload.
 
 ### Separate preview and original checks
 
@@ -96,6 +119,7 @@ The audit scripts write PNGs and JSON reports below `.cache/render-audit/` (igno
 | Workspaces | Calendar, knowledge and estimation, graph, Web, Design Studio, Downloads, attachment setup, grid, preview and list | Actual built SPA; page visibility, layout, selected interactions and unexpected network, console and page exceptions |
 | Settings | General, AI connection, attachments, original verification, templates, index, Skill, history and trash | Includes empty and failed verification results, not real account or operating-system integration |
 | Databases | Table, gallery, list, timeline, sparse data and board | These and the preceding four SPA rows total 45 states × 2 widths = 90 |
+| Standalone project | Chinese 1440/390, English 1280, Japanese 390 | 12 captures: embedded runtime, project home and attachment review. Chinese desktop also exercises editing, image import and legacy authorization. |
 | Upload setup | Chinese 1440/390, English 1280, Japanese 390 | 20 captures: top action, invalid folder, project blocker, confirmation, enabled. Clear and retry, keyboard entry, separate consent and no-backlog flows. |
 | Original queue | Chinese desktop and narrow, English desktop, Japanese narrow | 8 captures; real UI consent, keyboard activation, preview, default-off choices, limits, queue, pause and repeat preview against synthetic DAV |
 | Original progress | Off, verifying, sending, collapsed toolbar, offline/retry, restart and completion | 28 captures across Chinese desktop and narrow, English desktop and Japanese narrow; delayed HTTP requests and a restarted backend |

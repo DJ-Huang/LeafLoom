@@ -42,7 +42,9 @@ async def _review_call(operation, *args, **kwargs):
     except ConflictError:
         problem = ReviewProblem('changed', 409)
     except ValueError:
-        problem = ReviewProblem('settings')
+        # Configuration errors are identified at the source. Never advise
+        # re-saving a working server for an unrelated local review failure.
+        problem = ReviewProblem('review')
     detail = {'kind': problem.kind, 'line': problem.line}
     if problem.kind == 'project' and problem.project:
         detail['project'] = problem.project
@@ -317,7 +319,7 @@ def attachment_storage_router(remote, runtime, workspace):
 
     @router.get('/api/attachments/storage/automation')
     async def automatic_status(root: str, summary: bool = False):
-        return await asyncio.to_thread(remote.managed.status, root, summary_only=summary)
+        return await _review_call(remote.managed.status, root, summary_only=summary)
 
     @router.get('/api/attachments/storage/automation/preview')
     async def preview_source(request: Request, root: str, token: str):
@@ -350,7 +352,7 @@ def attachment_storage_router(remote, runtime, workspace):
             return await _review_call(remote.managed.enable, root, body['token'], body['include_existing'],
                                       body['cleanup'], body['days'], body['batch'], media=body.get('media', False))
         if action in ('stop', 'check', 'retry') and keys == {'revision'}:
-            return await asyncio.to_thread(remote.managed.action, root, body['revision'], action)
+            return await _review_call(remote.managed.action, root, body['revision'], action)
         raise ValueError('Preview and explicitly confirm the original transfer policy')
 
     @router.get('/api/attachments/storage/inventory')

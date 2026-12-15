@@ -66,9 +66,13 @@ export function AttachmentAutomation({root, server, disabled}: {
           initial.current = false;
         }
         setStatus(result);
-        setError(current => current === 'ao.statusError' ? '' : current);
-      } catch {
-        if (!signal.aborted && started === version.current) setError('ao.statusError');
+        setError(current => current === 'ao.statusError' || current === 'ao.error.policy' ? '' : current);
+      } catch (reason) {
+        if (!signal.aborted && started === version.current) {
+          const invalid = (reason as {review?:{kind?:string}})?.review?.kind === 'policy';
+          if (invalid) { setStatus(undefined); setReview(undefined); }
+          setError(invalid ? 'ao.error.policy' : 'ao.statusError');
+        }
       } finally {
         pending = false;
       }
@@ -158,7 +162,7 @@ export function AttachmentAutomation({root, server, disabled}: {
       if (action === 'test') setTested('unreachable');
       else if (signal.aborted) setError('ao.error.timeout');
       else if (kind && ['target','vault','folder','folderLimit','credentials','access','project',
-        'managed','busy','limit','scan','changed','settings','types','excluded','timeout'].includes(kind)) {
+        'managed','busy','limit','scan','changed','settings','types','excluded','timeout','review','registry','policy'].includes(kind)) {
         setError('ao.error.'+kind);
         if (kind === 'project' && typeof detail?.project === 'string') setProject(detail.project);
         if (kind === 'folder' || kind === 'folderLimit') {
@@ -179,7 +183,7 @@ export function AttachmentAutomation({root, server, disabled}: {
 
   const blocked = !!tested && tested !== 'ready';
   const resetFolders = () => { revise(); setFolders(''); setExpanded(false); };
-  const retryable = !status?.enabled && !!error && error !== 'ao.statusError' && ready;
+  const retryable = !status?.enabled && !!error && error !== 'ao.statusError' && error !== 'ao.error.policy' && ready;
   return <SettingGroup id="attachment-automation" title={t('ao.title')}>
     <div className="ao-panel" aria-busy={!!busy}>
       {!status && !error && <StatusNotice kind="busy">{t('attachments.checking')}</StatusNotice>}
@@ -216,7 +220,7 @@ export function AttachmentAutomation({root, server, disabled}: {
           {error==='ao.error.folder' && line && chosen[line-1] && <p dir="auto">{chosen[line-1]}</p>}
           {error==='ao.error.project' && project && <p dir="auto">{project}</p>}
           <div className="ao-actions">
-            {error === 'ao.statusError' && <button type="button" onClick={() => setReload(v => v + 1)}>{t('ao.reload')}</button>}
+            {(error === 'ao.statusError' || error === 'ao.error.policy') && <button type="button" onClick={() => setReload(v => v + 1)}>{t('ao.reload')}</button>}
             {retryable && <button type="button" disabled={locked || chosen.length > 16 || blocked}
               onClick={() => void run('preview')}>{t('ao.retry')}</button>}
             {retryable && chosen.length>0 && <button type="button" disabled={locked} onClick={resetFolders}>{t('ao.clear')}</button>}

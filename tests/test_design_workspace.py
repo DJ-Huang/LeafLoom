@@ -695,7 +695,8 @@ export function mount(ctx) {
             with self.assertRaisesRegex(ValueError, '外部工程'):
                 self.workspace.manage(key, action, self.workspace.state()['revision'], operation,
                                       **({'destination': 'Projects/Moved'} if action == 'move' else {}))
-        self.workspace.manage(key, 'favorite', self.workspace.state()['revision'], 'favorite-external', value=True)
+        with self.assertRaisesRegex(ValueError, '外部工程'):
+            self.workspace.manage(key, 'favorite', self.workspace.state()['revision'], 'favorite-external', value=True)
         self.workspace.manage(key, 'forget', self.workspace.state()['revision'], 'forget-external')
         self.assertTrue((external / 'Design/project-spec.json').is_file())
         self.assertEqual(self.workspace.locations.entries(), [])
@@ -711,16 +712,22 @@ export function mount(ctx) {
         self.assertNotEqual(self.summary(self.root / 'Projects/Copied', self.root)['id'], 'External')
         self.assertTrue((external / 'Design/studio/project.json').is_file())
 
-    def test_external_enable_detaches_copied_identity(self):
+    def test_external_enable_isolates_history_without_changing_the_copied_identity(self):
         external = self.create_external()
         shared = self.root / 'Projects/Shared'
         shutil.copytree(external, shared)
-        self.docs.read('Projects/Shared')
+        vault = self.docs.read('Projects/Shared')
         key = self.workspace.register_external(str(external))['directory']
         self.workspace.enable_external(key)
         changed = json.loads((external / 'Design/studio/project.json').read_text(encoding='utf-8'))['id']
-        self.assertNotEqual(changed, 'external-doc')
-        self.assertTrue(self.docs.read(key)['document']['name'])
+        self.assertEqual(changed, 'external-doc')
+        standalone = self.docs.read(key)
+        self.assertNotEqual(vault['revision'], standalone['revision'])
+        updated = self.docs.apply(key, [{'type': 'project.update', 'patch': {'name': 'Separate'}}],
+                                  standalone['revision'], 'edit-external-only')
+        self.assertEqual(updated['document']['name'], 'Separate')
+        self.assertEqual(self.docs.read('Projects/Shared')['revision'], vault['revision'])
+        self.assertTrue(list((self.config.directory / 'external-design-history').glob('*/external-doc/history.sqlite3')))
 
     def test_project_export_round_trip_keeps_project_editable(self):
         legacy = self.root / self.directory / 'Design/exports/old'

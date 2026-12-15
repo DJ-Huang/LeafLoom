@@ -23,7 +23,8 @@ from collections import OrderedDict
 from typing import Any
 
 from vault_rag.local_state import ConflictError, atomic_write, relative
-from vault_rag.platform_support import is_link
+from vault_rag.platform_support import is_link, path_key
+from vault_rag.design_locations import is_external_key
 from vault_rag.design_references import AssetReferences, rewrite_script
 from vault_rag.design_inspection import DesignInspection
 from vault_rag.design_bindings import (binding_command, validate_bindings, prune_deleted_layouts,
@@ -341,15 +342,32 @@ class DesignDocuments:
         path = self.locations.path(f'{directory}/{DOCUMENT_PATH}', writable=True)
         return directory, project, path
 
-    def _database(self, document_id: str):
+    def _database(self, document_id: str, directory: str = ""):
         if not isinstance(document_id, str) or not document_id or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-' for c in document_id):
             raise ValueError('Invalid project document ID')
-        state = self.files.state_path('design-studio', document_id)
-        state.mkdir(parents=True, exist_ok=True)
-        db_path = self.files.state_path('design-studio', document_id, 'history.sqlite3')
-        self.files.state_path('design-studio', document_id, 'history.sqlite3-journal')
-        self.files.state_path('design-studio', document_id, 'history.sqlite3-wal')
-        self.files.state_path('design-studio', document_id, 'history.sqlite3-shm')
+        if is_external_key(directory):
+            # Only the explicitly enabled editor reaches this path. Do not
+            # change the external ID even when a vault copy has the same ID.
+            project = self.locations.path(directory, writable=True)
+            scope = hashlib.sha256(path_key(directory).encode()).hexdigest()
+            state = self.config.directory
+            history = state / 'external-design-history'
+            if any(history.is_relative_to(base) or base.is_relative_to(history)
+                   for base in (self.config.root, project)):
+                raise ValueError('External project history must be outside the workspace')
+            for component in ('external-design-history', scope, document_id):
+                state = state / component
+                if is_link(state):
+                    raise ValueError('External project history cannot use links')
+            for suffix in ('', '-journal', '-wal', '-shm'):
+                if is_link(state / ('history.sqlite3' + suffix)):
+                    raise ValueError('External project history cannot use links')
+        else:
+            state = self.files.state_path('design-studio', document_id)
+            for suffix in ('', '-journal', '-wal', '-shm'):
+                self.files.state_path('design-studio', document_id, 'history.sqlite3' + suffix)
+        state.mkdir(parents=True, mode=0o700, exist_ok=True)
+        db_path = state / 'history.sqlite3'
         # State path validation also rejects a malicious pre-existing database link.
         db = sqlite3.connect(db_path, timeout=30)
         db.row_factory = sqlite3.Row
@@ -375,15 +393,16 @@ class DesignDocuments:
             raise FileNotFoundError(f'No managed design document in {directory}')
         cached = self._cached_document(path, project)
         document = cached['document']
-        db = self._database(document['id'])
+        db = self._database(document['id'], directory)
         try:
             meta = db.execute('SELECT * FROM meta WHERE id=1').fetchone()
-            owner = str(self.config.root) + '\n' + directory
+            owner = ('external\n' + path_key(directory) if is_external_key(directory)
+                     else str(self.config.root) + '\n' + directory)
             if meta is None:
                 with db:
                     db.execute('INSERT INTO meta VALUES (1,?,?,0,?)', (_id(), cached['hash'], owner))
                     db.execute('INSERT INTO checkpoints VALUES (0,?)', (path.read_bytes(),))
-            elif not history_owner_matches(meta['owner'], directory):
+            elif not history_owner_matches(meta['owner'], path_key(directory) if is_external_key(directory) else directory):
                 raise ConflictError('Project identity belongs to another directory; duplicate with a new document ID')
             self._recover(db, path)
             cached = self._cached_document(path, project)
@@ -570,11 +589,30 @@ class DesignDocuments:
                 db.close()
 
     def is_read_only(self, directory: str) -> bool:
-        """True for registered external projects that have not been enabled for editing."""
+        """True for standalone projects that have not been enabled for editing."""
         if not self.locations.is_external(directory):
             return False
         item = self.locations.project(directory)
         return bool(item and not item.get('writable'))
+
+    def standalone_image(self, directory: str, image: str):
+        # The general vault media endpoint cannot accept absolute paths. Limit
+        # this read to the active project's declared, local image resources.
+        with self.config.lock, self.files.lock:
+            key = self.locations.key(directory)
+            if not is_external_key(key) or not image or relative(image) != image:
+                raise ValueError('Select an open standalone project image')
+            project = self.locations.path(key)
+            source = self.locations.path(f'{key}/{DOCUMENT_PATH}')
+            document = self._cached_document(source, project)['document']
+            allowed = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.bmp', '.tiff', '.tif', '.avif', '.ico'}
+            if (Path(image).suffix.lower() not in allowed or any(part.startswith('.') for part in Path(image).parts)
+                    or not any(asset['path'] == image for asset in document['assets'].values())):
+                raise ValueError('Select an image declared by this project')
+            target = self.locations.path(f'{key}/{image}')
+            if not target.is_file() or not target.is_relative_to(project):
+                raise FileNotFoundError('Project image unavailable')
+            return target
 
     def inspect_readonly(self, directory: str, page_id: str | None = None, *, include_document=True):
         """Project an external project's document without history or disk writes."""
@@ -955,6 +993,8 @@ class DesignDocuments:
             return result
 
     def _changed(self, directory, path):
+        if is_external_key(directory):
+            return
         rel = path.relative_to(self.config.root).as_posix()
         self.files.changed(rel)
         events = getattr(self.runtime, 'events', None)

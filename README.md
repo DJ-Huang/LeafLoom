@@ -124,6 +124,8 @@ Keep work records, local tasks and reports across projects. Configure office-pla
 
 ### Design Studio
 
+Choose **Open external project** for a standalone session, not a new vault entry. The project starts read-only. **Enable editing** explicitly to save to its original folder. The vault’s attachment rules do not apply.
+
 Start from a blank board or a built-in template, organize pages and layers, and export an independent HTML project. The screenshot shows the actual new-project template picker. [Design Studio guide](docs/en/help/design-studio.md).
 
 ![Design Studio new-project dialog with blank project and built-in templates](assets/screenshots/en/showcase-studio.jpg)

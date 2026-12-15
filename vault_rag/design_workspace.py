@@ -24,6 +24,7 @@ from typing import Any
 
 from vault_rag.local_state import ConflictError, atomic_write, relative
 from vault_rag.platform_support import is_link, move_exclusive
+from vault_rag.design_locations import is_external_key
 from vault_rag.design_documents import DOCUMENT_PATH, _diff, _patch, validate_page_contexts, history_owner_matches
 from vault_rag.design_references import AssetReferences, script_references, rewrite_script, srcset_urls as _srcset_urls
 
@@ -131,8 +132,8 @@ class DesignWorkspace:
 
     def _path(self, name):
         text = str(name or '')
-        if self.locations.is_external(text):
-            return self.locations.path(self.locations.key(text), writable=True)
+        if is_external_key(text):
+            raise ValueError('Workspace operations cannot move an external project')
         name = relative(name)
         if name.startswith('.vault-rag/design-studio/'):
             return self.files.state_path(*PurePosixPath(name).parts[1:])
@@ -266,7 +267,7 @@ class DesignWorkspace:
             if self._request(before, operation_id, fingerprint):
                 return {**self.state(), 'deleted': before.get('purge_counts', {}).get(operation_id, 0), 'replayed': True}
             self._validate_revision(before, expected_revision)
-            selected = requested if requested is not None else sorted(key for key, value in before['meta'].items() if value.get('deleted'))
+            selected = requested if requested is not None else sorted(key for key, value in before['meta'].items() if not is_external_key(key) and value.get('deleted'))
             targets = []
             for directory in selected:
                 meta = before['meta'].get(directory, {})
@@ -325,7 +326,10 @@ class DesignWorkspace:
     def state(self):
         with self.config.lock, self.files.lock:
             state = self._load()
-            return {'ok': True, 'revision': self._revision(state), 'meta': state['meta'],
+            # Legacy external recents are neither workspace entries nor trash.
+            # Keep their original records untouched for backwards compatibility.
+            meta = {k: v for k, v in state['meta'].items() if not is_external_key(k)}
+            return {'ok': True, 'revision': self._revision(state), 'meta': meta,
                     'items': [self._library_summary(i) for i in state['library'].values()],
                     'history': {'can_undo': state['cursor'] > 0, 'can_redo': state['cursor'] < len(state['history']),
                                 'undo_label': state['history'][state['cursor'] - 1]['label'] if state['cursor'] > 0 else '',
@@ -359,8 +363,20 @@ class DesignWorkspace:
                 return self.state()
             self._validate_revision(before, expected_revision)
             directory = self.locations.key(directory)
-            if action in ('move', 'delete') and self.locations.is_external(directory):
-                raise ValueError('外部工程不能移动或移入回收站；请使用「复制到我的 vault」或「从列表移除」')
+            if is_external_key(directory):
+                if not self.locations.project(directory):
+                    raise ValueError('请先打开外部工程')
+                if action == 'forget':
+                    sites = getattr(self.studio, 'websites', None)
+                    if sites:
+                        sites.close_external(directory)
+                    else:
+                        self.locations.remove(directory)
+                elif action != 'open':
+                    raise ValueError('外部工程不能加入知识库的项目管理或回收区')
+                # Older clients may still issue an open command. It must not
+                # create a vault receipt, revision, recent item or undo entry.
+                return self.state()
             deleted = before['meta'].get(directory, {})
             project = None if action == 'forget' else (deleted.get('project') if action == 'restore' else self.studio._project_summary(self._project(directory), self.config.root))
             if project is None and action != 'forget':
@@ -410,16 +426,11 @@ class DesignWorkspace:
                     after['meta'][destination] = meta
                 else:
                     after['meta'][directory] = {**meta, 'deleted': True, 'trash': destination, 'project': project}
-            elif action == 'forget':
-                if not self.locations.is_external(directory):
-                    raise ValueError('只有外部工程可以从列表移除')
-                self.locations.remove(directory)
-                after['meta'].pop(directory, None)
             else:
                 raise ValueError('Unknown project management action')
             after.setdefault('receipts', {})[operation_id] = fingerprint
-            if action in ('open', 'forget'):
-                # Recents and external registration are navigation state, not undoable content.
+            if action == 'open':
+                # Vault recents are navigation state, not undoable content.
                 self._commit(before, after)
             else:
                 entry = self._entry(before, after, operation_id, action, move, reverse)
@@ -480,7 +491,9 @@ class DesignWorkspace:
             raise ValueError('请先启用编辑后再转换项目')
         else:
             entry, _ = self.studio._entry_for_project(self._project(key))
-        project = self.studio.websites.register(str(self.config.root), key, entry)
+        sites = self.studio.websites
+        open_preview = sites.preview_external if is_external_key(key) else sites.register
+        project = open_preview(str(self.config.root), key, entry)
         return self.studio.websites.create(str(self.config.root), entry, project['id'])
 
     def _copy(self, source, destination):
@@ -494,15 +507,17 @@ class DesignWorkspace:
         return dest
 
     def register_external(self, path):
-        """Register an already-authored project outside the vault as read-only."""
+        """Compatibility API: open a standalone, session-only project as read-only."""
         with self.config.lock, self.files.lock:
-            item = self.locations.register(path)
+            item = self.locations.open_external(path)
             directory = item['path']
-            summary = self.studio._project_summary(Path(directory), self.config.root)
-            if summary is None:
+            try:
+                summary = self.studio._project_summary(Path(directory), self.config.root)
+                if summary is None:
+                    raise ValueError('所选目录不是设计工程：缺少 Design/project-spec.json')
+            except Exception:
                 self.locations.remove(directory)
-                raise ValueError('所选目录不是设计工程：缺少 Design/project-spec.json')
-            self.files.changed(directory)
+                raise
             return {'ok': True, 'directory': directory, 'project': summary}
 
     @staticmethod
@@ -522,26 +537,25 @@ class DesignWorkspace:
                 atomic_write(spec_path, _bytes(spec))
 
     def enable_external(self, directory):
-        """Allow writes inside a registered external project and start its history."""
+        """Allow writes in this session only. Its local history is separate from the vault."""
         with self.config.lock, self.files.lock:
             item = self.locations.project(directory)
             if item is None:
                 raise ValueError('该目录不是已注册的外部工程')
             key = item['path']
             self.locations.set_writable(key, True)
-            self.install_runtime(key)
-            result = {'ok': True, 'directory': key,
-                      'project': self.studio._project_summary(self._project(key), self.config.root)}
-            if self._project_file(key, DOCUMENT_PATH).is_file():
-                try:
+            try:
+                if self._project_file(key, DOCUMENT_PATH).is_file():
+                    self.install_runtime(key)
+                result = {'ok': True, 'directory': key,
+                          'project': self.studio._project_summary(self._project(key), self.config.root)}
+                if self._project_file(key, DOCUMENT_PATH).is_file():
                     value = self.documents.read(key)
-                except ConflictError:
-                    # A copied folder shares its document ID; give this copy its own.
-                    self._reassign_identity(self._project(key))
-                    value = self.documents.read(key)
-                result.update(revision=value['revision'], history=value['history'])
-            self.files.changed(key)
-            return result
+                    result.update(revision=value['revision'], history=value['history'])
+                return result
+            except Exception:
+                self.locations.set_writable(key, item['writable'])
+                raise
 
     def copy_project(self, source, destination):
         with self.config.lock, self.files.lock:
@@ -797,6 +811,8 @@ class DesignWorkspace:
 
     def publish(self, directory, kind, item_id, expected_revision=None, operation_id=None):
         with self.config.lock, self.files.lock:
+            if self.locations.is_external(directory):
+                raise ValueError('Standalone projects do not share the vault library')
             before = self._load()
             operation_id = operation_id or uuid.uuid4().hex
             fingerprint = _digest({'directory': directory, 'kind': kind, 'item_id': item_id})
@@ -859,6 +875,8 @@ class DesignWorkspace:
 
     def import_library(self, directory, item_id, expected_revision, operation_id, version=None, *, include_document=True):
         with self.config.lock, self.files.lock:
+            if self.locations.is_external(directory):
+                raise ValueError('Standalone projects do not share the vault library')
             request_identity = {'type': 'library.import', 'item_id': item_id, 'version': version}
             replay = self.documents.replay(directory, operation_id, request_identity, include_document=include_document)
             if replay:
@@ -1009,7 +1027,7 @@ class DesignWorkspace:
             if summary is None:
                 raise ValueError('所选目录不是设计工程：缺少 Design/project-spec.json')
             files = self._validate_tree(project)
-            name = self._load()['meta'].get(key, {}).get('name') or summary['name']
+            name = (None if is_external_key(key) else self._load()['meta'].get(key, {}).get('name')) or summary['name']
             spec = json.loads(self.studio._find_spec_file(project).read_text(encoding='utf-8'))
             document_path = project / DOCUMENT_PATH
             document = None
@@ -1168,7 +1186,9 @@ class DesignWorkspace:
             from vault_rag.design_export_selection import select_export
             document, selection = select_export(document, page_ids)
         with self.config.lock, self.files.lock:
-            document['name'] = self._load()['meta'].get(self.locations.key(directory), {}).get('name') or document['name']
+            key = self.locations.key(directory)
+            if not is_external_key(key):
+                document['name'] = self._load()['meta'].get(key, {}).get('name') or document['name']
         if snapshot_dir is None:
             self.install_runtime(directory)
         project = self._project(directory)

@@ -37,11 +37,13 @@ def extensions_for(files):
     root = str(files.config.root)
     path = files.state_path('remote-attachments', 'settings.json')
     if path.is_file():
-        settings = json.loads(path.read_text(encoding='utf-8'))
+        settings = json.loads(path.read_text(encoding='utf-8-sig'))
         if not isinstance(settings, dict) or settings.get('root') != root:
             raise ValueError('Attachment storage settings belong to another folder')
     else:
         settings = files.config.data.get('remote_attachments', {})
+        if not isinstance(settings, dict):
+            raise ValueError('Invalid attachment settings')
         if settings.get('root') != root:
             settings = {}
     return tuple(normalize_extensions(settings.get('allowed_extensions', list(DEFAULT_EXTENSIONS))))
