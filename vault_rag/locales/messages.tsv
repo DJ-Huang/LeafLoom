@@ -2349,6 +2349,32 @@ ag.selectionChanged|所选附件已变化，请重新选择。|The selected atta
 ag.sourceInfo|来源资料|Source information|出典情報
 ag.sourceLink|查看来源页面|Open source page|出典ページを開く
 dl.title|下载|Downloads|ダウンロード
+dl.verified|已校验|Verified|検証済み
+dl.packed|打包完成|ZIP ready|ZIP 作成済み
+dl.overview|保存下载的附件和压缩包，查看 AI 交付的文件。|Save attachments and ZIP files, and check files delivered by AI.|添付ファイルや ZIP を保存し、AI が保存したファイルを確認できます。
+dl.transfers|下载任务|Download queue|ダウンロード一覧
+dl.browse|前往附件管理|Browse attachments|添付管理を開く
+dl.files|{done} / {total} 个文件|{done} / {total} files|{done} / {total} ファイル
+dl.copyPath|复制保存路径|Copy saved path|保存先のパスをコピー
+dl.copied|路径已复制|Path copied|パスをコピーしました
+dl.selectPath|请选择上方路径，手动复制。|Select the path above to copy it manually.|上のパスを選択して手動でコピーしてください。
+dl.loading|正在读取下载和交付记录…|Loading downloads and deliveries…|ダウンロードと保存履歴を読み込んでいます…
+dl.offline|暂时无法读取下载记录。请检查本地服务后重试。|Downloads could not be loaded. Check your local service and try again.|履歴を読み込めません。ローカルサービスを確認し、再試行してください。
+dl.stale|更新失败，当前显示上次读取的记录。|Refresh failed. Showing the most recent available records.|更新できないため、前回取得した履歴を表示しています。
+dl.actionError|操作未完成。请刷新，确认任务的最新状态。|The action did not complete. Refresh to check the latest task status.|処理できませんでした。更新して最新の状態を確認してください。
+dl.settingsError|暂时无法读取或保存下载设置。|Download settings could not be loaded or saved.|ダウンロード設定の読み込みまたは保存に失敗しました。
+dl.issue.auth|请在附件服务器设置中检查登录信息。|Check the sign-in details in Attachment servers.|添付サーバーのログイン情報を確認してください。
+dl.issue.offline|连接恢复后可重试。|Retry when the connection is restored.|接続が回復したら再試行できます。
+dl.issue.missing|服务器上找不到原件。请确认存储位置和备份。|The original is missing from the server. Check its location and backup.|サーバー上に原本がありません。保存先とバックアップを確認してください。
+dl.issue.disk|磁盘空间不足。保存后至少需要保留 5 GiB 可用空间。|Insufficient disk space. At least 5 GiB must remain free after saving.|容量が不足しています。保存後に 5 GiB 以上の空きが必要です。
+dl.issue.checksum|校验未通过，请核对服务器原件后重试。|Checksum mismatch. Check the server original before retrying.|チェックサムが一致しません。サーバーの原本を確認してから再試行してください。
+dl.issue.changed|来源或目标已变化。请刷新文件信息后重试。|The source or destination changed. Refresh the file details and retry.|元ファイルまたは保存先が変更されました。情報を更新して再試行してください。
+dl.issue.incomplete|服务器返回的文件长度或分段范围不正确。|The server returned an invalid file length or byte range.|サーバーが返したファイル長またはバイト範囲が正しくありません。
+dl.issue.redirect|服务器要求重定向，请核对附件服务器地址。|The server requested a redirect. Check the attachment server address.|リダイレクトが要求されました。添付サーバーのアドレスを確認してください。
+dl.issue.access|访问权限已变化，请重新确认授权。|Access changed. Check the current permissions.|アクセス権が変わりました。現在の権限を確認してください。
+dl.issue.delivery|请检查源文件、连接和交付目录。|Check the source file, connection and delivery directory.|元ファイル、接続、保存先を確認してください。
+dl.issue.interrupted|请重新发起下载。|Start a new download.|ダウンロードをやり直してください。
+dl.issue.download|请检查源文件和连接后重试。|Check the source file and connection before retrying.|元ファイルと接続を確認してから再試行してください。
 dl.help|集中管理附件下载和打包下载。下载暂存与预览缓存分开管理。|Manage attachment and archive downloads. Download staging is separate from the preview cache.|添付と ZIP のダウンロードを管理します。一時保存とプレビューキャッシュは別に管理されます。
 dl.download|下载附件|Download attachment|添付をダウンロード
 dl.save|保存到本机|Save to device|端末に保存
