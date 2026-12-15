@@ -232,7 +232,65 @@ async function settings({page, loc, goto, shot, mobile}) {
     const marker = '.settings-main .settings-page-heading';
     await loc(marker).waitFor();
     if (section === 'files') await loc('.attachment-verification').waitFor();
+    if (['connection','files','ai','history','trash'].includes(section)) {
+      assert.equal(await page.locator('.settings-footer').count(), 0);
+    }
+    if (section === 'ai') await loc('.skill-location summary').waitFor();
+    if (section === 'connection') await loc('#setting-mcp input[type=checkbox]').waitFor();
+    if (section === 'trash') await loc('#setting-trash .setting-empty').waitFor();
     await shot('settings-' + section, marker);
+    if (section === 'general' || section === 'templates') {
+      const [first, second] = section === 'general'
+        ? ['Connected folder','Start note'] : ['Template folder','Daily notes folder'];
+      const a = page.getByRole('textbox',{name:first,exact:true});
+      const b = page.getByRole('textbox',{name:second,exact:true});
+      const original = await a.inputValue();
+      await a.fill(original + '-draft');
+      await b.fill('Only a draft');
+      const undo = name => page.getByRole('button',{name:'Revert changes to '+name,exact:true});
+      await undo(first).press('Enter');
+      assert.equal(await a.inputValue(),original);
+      assert.equal(await b.inputValue(),'Only a draft');
+      assert.ok(await a.evaluate(field=>document.activeElement===field));
+      await undo(second).press('Enter');
+      assert.ok(await page.getByRole('button',{name:'Save settings',exact:true}).isDisabled());
+    }
+    if (section === 'connection') {
+      const permissions=page.locator('#setting-mcp .setting-row-control > input[type=checkbox]');
+      assert.ok(await permissions.count()>=2);
+      assert.ok(await permissions.evaluateAll(boxes=>boxes.every(box=>{
+        const caption=box.closest('.setting-row').querySelector('.setting-row-label');
+        const a=caption.getBoundingClientRect(), b=box.getBoundingClientRect();
+        return box.ariaLabel && a.right<=b.left && Math.abs(a.top-b.top)<6 && b.width>=24 && b.height>=24;
+      })), 'Keep permission switches adjacent to their explanations');
+      const checked = await permissions.first().isChecked();
+      await permissions.first().focus();
+      await page.keyboard.press('Tab');
+      assert.equal(await permissions.first().isChecked(),checked);
+    }
+    if (section === 'ai') {
+      const location=loc('.skill-location summary');
+      assert.equal(await location.innerText(),'Install location');
+      const target=loc('.skill-location code');
+      assert.ok(!await target.isVisible());
+      await location.press('Enter');
+      assert.ok(await target.isVisible());
+      await location.press('Enter');
+    }
+    if (section === 'history') {
+      await page.getByRole('button',{name:'Note versions',exact:true}).press('Enter');
+      const path=page.getByRole('textbox',{name:'History file path',exact:true});
+      await path.fill('Notes/not-a-real-version.md');
+      await path.press('Enter');
+      await page.getByText('No saved versions at this path',{exact:true}).waitFor();
+      const reset=page.getByRole('button',{name:'Clear filter',exact:true});
+      const allVersions=page.waitForResponse(r=>r.url().endsWith('/api/records?kind=history'));
+      await reset.press('Enter');
+      assert.ok((await allVersions).ok());
+      assert.equal(await path.inputValue(),'');
+      assert.ok(await path.evaluate(field=>document.activeElement===field));
+    }
+    if (section === 'trash') assert.equal(await loc('#setting-trash .danger-zone').count(),0);
     if (section === 'files') {
       const scope = page.locator('.attachment-verification');
       await scope.getByRole('button', {name: 'Fill from index', exact: false}).click();
@@ -264,6 +322,32 @@ async function settings({page, loc, goto, shot, mobile}) {
     }
     if (mobile) await loc('.settings-back').click();
   }
+  const writes=[];
+  page.on('request',r=>{if(r.method()==='POST'&&/\/api\/(restore|trash\/clear)$/.test(r.url()))writes.push(r.url());});
+  await page.route('**/api/records?kind=trash',route=>route.fulfill({json:[
+    {id:'demo',path:'Notes/Example.md',time:1738713600},
+  ]}));
+  await nav.nth(sections.indexOf('history')).click();
+  if (mobile) await loc('.settings-back').click();
+  await nav.nth(sections.indexOf('trash')).click();
+  for(const [control,title] of [['.record button','Restore record'],['.danger-zone button','Empty Trash']]){
+    await loc('#setting-trash '+control).click();
+    const dialog=page.getByRole('dialog',{name:title,exact:true});
+    await dialog.waitFor();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'hidden'});
+    await loc('#setting-trash .record').waitFor();
+  }
+  assert.deepEqual(writes,[]);
+  // A pending edit elsewhere must still expose the existing Save/Cancel bar.
+  if (mobile) await loc('.settings-back').click();
+  await nav.first().click();
+  await page.getByRole('textbox',{name:'Start note',exact:true}).fill('Notes/Only a draft.md');
+  if (mobile) await loc('.settings-back').click();
+  await nav.nth(sections.indexOf('ai')).click();
+  assert.ok(await page.getByRole('button',{name:'Save settings',exact:true}).isEnabled());
+  await page.getByRole('button',{name:'Cancel changes',exact:true}).click();
+  await page.locator('.settings-footer').waitFor({state:'detached'});
 }
 
 async function database({page, loc, goto, shot}) {

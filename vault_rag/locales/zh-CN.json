@@ -3403,5 +3403,8 @@
   "ui.indexPending": "检索索引待更新",
   "ui.connectTitle": "暂时连不上知识库",
   "ui.connectHelp": "请确认本机的 LeafLoom 服务正在运行，然后重试。无需重新选择目录。",
-  "ui.folderPath": "本地目录路径"
+  "ui.folderPath": "本地目录路径",
+  "ui.undoPath": "还原「{label}」的未保存更改",
+  "ui.installLocation": "安装路径",
+  "ui.noVersions": "此路径没有保存的版本"
 }

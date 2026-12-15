@@ -3403,5 +3403,8 @@
   "ui.indexPending": "検索インデックスは更新待ちです",
   "ui.connectTitle": "保管庫に接続できません",
   "ui.connectHelp": "この端末で LeafLoom が起動していることを確認して、もう一度お試しください。フォルダーを選び直す必要はありません。",
-  "ui.folderPath": "フォルダーのパス"
+  "ui.folderPath": "フォルダーのパス",
+  "ui.undoPath": "「{label}」の変更を取り消す",
+  "ui.installLocation": "インストール先",
+  "ui.noVersions": "このパスに保存済みのバージョンはありません"
 }

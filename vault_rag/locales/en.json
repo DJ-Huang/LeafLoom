@@ -3403,5 +3403,8 @@
   "ui.indexPending": "Search index pending",
   "ui.connectTitle": "Workspace unavailable",
   "ui.connectHelp": "Check that LeafLoom is running on this device, then try again. No need to select your folder again.",
-  "ui.folderPath": "Local folder path"
+  "ui.folderPath": "Local folder path",
+  "ui.undoPath": "Revert changes to {label}",
+  "ui.installLocation": "Install location",
+  "ui.noVersions": "No saved versions at this path"
 }

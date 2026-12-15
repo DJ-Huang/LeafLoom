@@ -65,6 +65,8 @@ Choose **Try the demo** to explore fictional notes in a separate folder. You may
 
 ![Welcome](../../assets/screenshots/en/01-welcome.png)
 
+In **Settings**, use the undo button beside a changed connected folder, start note, template or daily notes path to restore only that field. Other draft edits stay put. In **Skill**, expand **Install location** to see where the files would go; this does not install anything. In **History → Note versions**, use **Clear filter** to return to all versions. **Empty Trash** appears only for a nonempty Trash and still requires confirmation.
+
 ## Select what to search
 
 You can browse the entire connected folder. Knowledge search only uses the folders you explicitly select. Choose the whole folder or specific subfolders; exclude a child folder independently. Nothing is selected automatically. **Browse for now** leaves the knowledge corpus empty.

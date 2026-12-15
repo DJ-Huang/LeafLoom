@@ -229,3 +229,37 @@
   .settings-shell .as-jumps {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .settings-shell .as-jumps button {min-width:0;line-height:1.4;padding:6px;overflow-wrap:anywhere}
 }
+
+/* Draft paths, permissions and recovery actions have different hit areas. */
+.settings-shell .draft-path {
+  display:flex;align-items:center;gap:6px;width:100%;min-width:0;
+}
+.settings-shell .draft-path input {flex:1 1 auto;min-width:0;width:100%;font:inherit;font-size:13px;padding:8px 10px}
+.settings-shell .draft-path button {min-height:34px;min-width:34px;padding:6px;flex:none}
+.settings-shell .connected-folder-row {width:100%;align-items:center}
+.settings-shell .connected-folder-row .draft-path {flex:1 1 155px}
+.settings-shell #setting-mcp .setting-row {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start
+}
+.settings-shell #setting-mcp .setting-row-control {
+  min-width:0;width:auto;justify-content:flex-end;align-items:center
+}
+.settings-shell #setting-mcp input[type=checkbox] {
+  width:24px;height:24px;flex:none;margin:0;padding:0;accent-color:var(--accent);cursor:pointer
+}
+.settings-shell #setting-mcp input[type=checkbox]:disabled {cursor:not-allowed}
+.settings-shell .skill-location {color:var(--ink-secondary);font-size:13px}
+.settings-shell .skill-location summary {cursor:pointer;padding:9px 0;width:fit-content}
+.settings-shell .skill-location code, .settings-shell .setting-empty code {
+  display:block;max-width:100%;user-select:text;overflow-wrap:anywhere;white-space:pre-wrap;
+  font-size:12px;background:var(--settings-tint);border-radius:var(--radius);padding:10px
+}
+.settings-shell .record-filter input {min-width:0}
+.settings-shell .setting-empty p {font-size:15px;font-weight:600;color:var(--ink)}
+.settings-shell .setting-empty svg {color:var(--accent)}
+@media(max-width:520px){
+ .settings-shell .record-filter {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .settings-shell .record-filter input {grid-column:1/-1;width:100%}
+ .settings-shell .record-filter button:only-of-type {grid-column:1/-1}
+ .settings-shell .record-filter button {min-height:36px}
+}

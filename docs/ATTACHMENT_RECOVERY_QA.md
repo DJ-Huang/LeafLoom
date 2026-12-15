@@ -74,6 +74,7 @@ The small-original path can materialize files up to the smaller of the configure
 node tests/frontend_browser_entry.cjs
 node tests/frontend_render_audit.cjs
 node tests/frontend_workspace_tasks.cjs
+node tests/frontend_settings_tasks.cjs
 node tests/frontend_database_design.cjs
 node tests/frontend_database_view_order.cjs
 node tests/frontend_download_center.cjs
@@ -108,7 +109,7 @@ Windows/macOS installers, tray, native keychain, file pickers, actual multiple m
 
 ### What actually changed at each SPA entry
 
-The filename stem below matches `web/1440-<stem>.png` and `web/390-<stem>.png` in the audit output. **Task** means a change to that workflow or its controls in this PR. **Frame** means shared UI changes (including the parent tool or settings frame), not a rewrite of the underlying editor or data model. **Check** is a regression sample only. **Fixture** identifies a controlled session condition rather than a distinct feature.
+The separate settings task pass checks six states at English desktop and 320 px, Simplified Chinese 390 px and Japanese 390 px (24 captures). It does not save settings, install a Skill, grant permissions or restore or clear real records. The filename stem below matches `web/1440-<stem>.png` and `web/390-<stem>.png` in the audit output. **Task** means a change to that workflow or its controls in this PR. **Frame** means shared UI changes (including the parent tool or settings frame), not a rewrite of the underlying editor or data model. **Check** is a regression sample only. **Fixture** identifies a controlled session condition rather than a distinct feature.
 
 | Stem | Scope | Visible behavior or acceptance boundary |
 | --- | --- | --- |
@@ -128,15 +129,15 @@ The filename stem below matches `web/1440-<stem>.png` and `web/390-<stem>.png` i
 | `attachments-grid` | Task | Separate original verification counts and catalog status, expose filters and sorting on narrow screens. |
 | `attachments-list` | Task | Use the same source, sorting, view and progress controls with compact rows. |
 | `attachments-preview` | Task | Keep the narrow preview reachable. Original checks and durable video/PDF posters have separate drills. |
-| `settings-general` | Frame | Shared section, navigation, fields and focus treatment; folder switching behavior unchanged. |
-| `settings-connection` | Frame | Connection settings and density; no credential or provider changes. |
+| `settings-general` | Task | Revert only the mistaken folder or start note. Retain another draft and focus; no folder switch. |
+| `settings-connection` | Task | Keep the permission control beside its description, including on a phone. Check keyboard focus without changing credentials. |
 | `settings-files` | Task | Upload target and review first, specific blockers, independent opt-ins and retry. |
 | `verify-originals` | Task | Inspect original availability independently of local files; exercise empty and failed verification. |
-| `settings-templates` | Frame | Template directory and defaults retain their original controls. |
+| `settings-templates` | Task | Revert a template or daily folder without cancelling other draft paths. |
 | `settings-index` | Task | Distinguish pending or updated search index from original transfers on the sidebar and here. |
-| `settings-ai` | Frame | Skill setup panel, not the conversation or AI connection page. |
-| `settings-history` | Frame | Shared settings frame around the existing history and filters. |
-| `settings-trash` | Frame | Shared settings frame around the existing deleted-content controls. |
+| `settings-ai` | Task | Distinguish the Skill install target from installation status. Reveal the path with Enter; no installation. |
+| `settings-history` | Task | Show the specific path with no saved versions. Clear the filter and return focus to the input. |
+| `settings-trash` | Task | Do not present a permanent action in empty Trash. Cancel both confirmation dialogs on a synthetic nonempty list. |
 | `document` | Frame | Rich Markdown toolbar and surrounding panels. Content editing behavior retained. |
 | `document-source` | Check | Switch the Markdown document to its existing source editor. |
 | `document-text` | Check | Open plain text through the existing editor. |

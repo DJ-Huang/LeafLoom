@@ -5,7 +5,7 @@ import {t,useLocale} from './i18n';
 import './settings.css';
 import {LocalePicker} from './i18n';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {BookOpen,Settings,Files,FileText,Search,Sparkles,History,Trash2,ChevronLeft,X,ArrowUpRight} from 'lucide-react';
+import {BookOpen,Settings,Files,FileText,Search,Sparkles,History,Trash2,ChevronLeft,X,ArrowUpRight,Undo2} from 'lucide-react';
 import {api,Config} from './api';
 import {DirectoryTree,selectedPath} from './tree';
 import {Action,Modal} from './ui';
@@ -22,6 +22,17 @@ import {copyConfig,configChanged,searchSettings,settingsSections,SettingsLocatio
 
 const icons={general:Settings,connection:Sparkles,files:Files,templates:FileText,index:Search,ai:Sparkles,history:History,trash:Trash2};
 const within=(path:string,parent:string)=>!parent||path===parent||path.startsWith(parent+'/');
+
+// Keep other unsaved settings intact when a single destination was mistyped.
+function DraftPath({label,value,saved,onChange}:{label:string,value:string,saved:string,onChange:(value:string)=>void}){
+ const input=useRef<HTMLInputElement>(null);
+ const undo=t('ui.undoPath',{label});
+ return <div className="draft-path">
+  <input ref={input} aria-label={label} value={value} onChange={event=>onChange(event.target.value)}/>
+  {value!==saved&&<button type="button" aria-label={undo} title={undo}
+   onClick={()=>{onChange(saved);input.current?.focus();}}><Undo2 size={16} aria-hidden="true"/></button>}
+ </div>;
+}
 
 type SettingsProps={config:Config,location:SettingsLocation,folder:string,onSaved:(config:Config)=>void,onClose:()=>void,onOpen:(result:SettingsResult)=>void,onChanged:()=>void,notify:(message:string)=>void};
 export function ConnectedSettings({config,location,folder,onSaved,onClose,onOpen,onChanged,notify}:SettingsProps){
@@ -91,8 +102,13 @@ export function ConnectedSettings({config,location,folder,onSaved,onClose,onOpen
  const requestExit=(result?:SettingsResult)=>{if(busy)return;if(attachmentDirty){setSection('files');setQuery('');setTargetId('attachment-storage');setError(t('as.saveBeforeExit'));return;}if(dirty){setQuery('');setMobileContent(true);setExit({result});return;}completeExit(result);};
  const sectionInfo=settingsSections.find(item=>item.id===section)!,results=searchSettings(query);
  const select=(next:SettingsLocation)=>{if(attachmentDirty&&next.section!=='files'){setError(t('as.saveBeforeExit'));return;}setSection(next.section);setQuery('');setTargetId(next.targetId);setMobileContent(true);setError('');setMessage('');};
- const field=(key:'homepage'|'templates'|'daily_folder',label:string)=><input aria-label={label} value={draft[key]} onChange={event=>setDraft(value=>({...value,[key]:event.target.value}))}/>;
+ const field=(key:'homepage'|'templates'|'daily_folder',label:string)=><DraftPath label={label} value={draft[key]} saved={baseline[key]}
+  onChange={text=>setDraft(value=>({...value,[key]:text}))}/>;
  const scopeChange=(path:string,checked:boolean)=>setDraft(value=>({...value,include_roots:[...value.include_roots.filter(item=>!within(item,path)),...(checked?[path]:[])],exclude_roots:[...value.exclude_roots.filter(item=>!within(item,path)),...(!checked?[path]:[])]}));
+ // Connections, Skill and recovery have immediate actions, not a second
+ // application-level Save. Keep access to any draft from another section.
+ const showActions=dirty||!!exit||['general','templates','index'].includes(section)||
+  (busy&&section!=='connection'&&section!=='files');
  const blocked=rootChanged&&['files','index','history','trash','ai'].includes(section);
  return <Modal title={t("设置")} onClose={()=>requestExit()} className={'settings-modal'+(mobileContent?' showing-content':'')} hideHeader>
   <div className="settings-shell" data-page={section}>
@@ -110,7 +126,8 @@ export function ConnectedSettings({config,location,folder,onSaved,onClose,onOpen
      {section==='general'&&<><SettingGroup title={t("界面语言")}><LocalePicker/></SettingGroup><DesktopSettings/><LocalResolverSettings/></>}
      {section==='connection'&&<><McpSettings port={config.port}/><TunnelSettings/></>}
      {blocked?<StatusNotice>{t("关联目录尚未保存。请先保存设置或取消更改，再操作此知识库。")}</StatusNotice>:<>
-      {section==='general'&&<><SettingGroup id="root" title={t("关联目录")}><SettingRow label={t("知识库目录")} description={t("直接使用本机文件；网页可以浏览关联目录内的全部内容。")} stacked><div className="input-row"><input aria-label={t("关联目录")} value={draft.root||''} onChange={event=>setDraft(value=>({...value,root:event.target.value}))}/><button onClick={()=>void run(t("选择目录"),()=>chooseDirectory(),result=>{if(result.path)setDraft(value=>({...value,root:result.path}));})}>{t("选择目录")}</button></div></SettingRow>{rootChanged&&<StatusNotice>{t("保存后将切换知识库，并重新加载文件与检索范围。")}</StatusNotice>}</SettingGroup><SettingGroup id="homepage" title={t("开始页面")}><SettingRow label={t("知识库首页")} description={t("首页快捷入口指向的文件，相对于关联目录。")}>{field('homepage',t("知识库首页"))}</SettingRow></SettingGroup><div className="settings-local-note"><BookOpen size={18}/><p>{t("你的文件，你的知识。")}<br/><span>{t('as.localNote')}</span></p></div></>}
+      {section==='general'&&<><SettingGroup id="root" title={t("关联目录")}><SettingRow label={t("知识库目录")} description={t("直接使用本机文件；网页可以浏览关联目录内的全部内容。")} stacked><div className="input-row connected-folder-row"><DraftPath label={t("关联目录")} value={draft.root||''} saved={baseline.root||''}
+       onChange={text=>setDraft(value=>({...value,root:text || (baseline.root===null?null:'')}))}/><button onClick={()=>void run(t("选择目录"),()=>chooseDirectory(),result=>{if(result.path)setDraft(value=>({...value,root:result.path}));})}>{t("选择目录")}</button></div></SettingRow>{rootChanged&&<StatusNotice>{t("保存后将切换知识库，并重新加载文件与检索范围。")}</StatusNotice>}</SettingGroup><SettingGroup id="homepage" title={t("开始页面")}><SettingRow label={t("知识库首页")} description={t("首页快捷入口指向的文件，相对于关联目录。")}>{field('homepage',t("知识库首页"))}</SettingRow></SettingGroup><div className="settings-local-note"><BookOpen size={18}/><p>{t("你的文件，你的知识。")}<br/><span>{t('as.localNote')}</span></p></div></>}
       {section==='files'&&<><AttachmentStorageSettings key={config.root} root={config.root!} onUnsavedChange={setAttachmentDirty}/></>}
       {section==='templates'&&<><SettingGroup id="templates" title={t("模板与日记")}><SettingRow label={t("模板目录")} description={t("用于从模板新建笔记。")}>{field('templates',t("模板目录"))}</SettingRow><SettingRow label={t("日记目录")} description={t("今日笔记的默认保存位置。")}>{field('daily_folder',t("日记目录"))}</SettingRow></SettingGroup><SettingGroup id="write-targets" title={t("默认写入位置")} description={t("所有路径相对于知识库根目录。")}>{Object.entries({work_hub:'工作中枢',...draft.write_targets}).map(([key,value])=><SettingRow key={key} label={({notes:t("知识正文"),rules:t("规则"),navigation:t("主题导航"),estimation:t("工时资料"),work_hub:t('wh.folder')} as Record<string,string>)[key]||key}><input aria-label={t("写入位置 ")+key} value={value} onChange={event=>setDraft(draft=>({...draft,write_targets:{...draft.write_targets,[key]:event.target.value}}))}/></SettingRow>)}</SettingGroup></>}
       {section==='index'&&<><SettingGroup id="scope" title={t("进入知识检索的目录")} description={t("勾选目录及其内容，子目录可以单独取消。网页文件浏览不受影响。")}><div className="scope-tree"><label><input type="checkbox" checked={selectedPath('',draft.include_roots,draft.exclude_roots)} onChange={event=>scopeChange('',event.target.checked)}/> {" "}{t("整个关联目录")}</label><DirectoryTree key={config.root} dirsOnly onScope={scopeChange} include={draft.include_roots} exclude={draft.exclude_roots} onOpen={()=>{}} onFolder={()=>{}} selected="" refresh={0} manage={()=>{}}/></div><p className="setting-detail">{draft.include_roots.length?t("已选：")+draft.include_roots.map(path=>path||t("整个目录")).join('、'):t("未选择目录，知识检索不包含任何资料。")}</p>{!!draft.exclude_roots.length&&<p className="setting-detail">{t("排除：")}{draft.exclude_roots.join('、')} <button className="text-link" onClick={()=>setDraft(value=>({...value,exclude_roots:[]}))}>{t("清除排除项")}</button></p>}</SettingGroup><SettingGroup id="special-folders" title={t("专用目录")}>{(['rules_roots','wiki_roots','estimation_roots'] as const).map((key,index)=><SettingRow key={key} label={[t("规则目录"),t("Wiki 导航目录"),t("工时资料目录")][index]} description={t("每行填写一个相对路径。")}><textarea aria-label={[t("规则目录"),t("Wiki 导航目录"),t("工时资料目录")][index]} rows={2} value={draft[key].join('\n')} onChange={event=>setDraft(value=>({...value,[key]:event.target.value.split('\n')}))}/></SettingRow>)}</SettingGroup><SettingGroup id="model" title={t("本地检索模型")}><ModelPreparation status={status}/></SettingGroup><SettingGroup id="sync" title={t("同步与索引")}><SettingRow label={indexStatusLabel(status)} description={t("{p0} 篇检索资料 · {p1} 个文件",{p0:status?.num_files||0,p1:status?.catalog_files||0})}><button onClick={()=>void run(t("重新同步索引"),()=>api('reindex',{}),()=>setMessage(t("已安排更新索引")))}>{t("重新同步索引")}</button></SettingRow><SyncProgress status={status}/>{status?.last_error&&<StatusNotice kind="error">{<Diagnostic message={status.last_error}/>}</StatusNotice>}{status?.watch?.error&&<StatusNotice>{t("文件监听暂不可用，每 10 秒检查文件变化。")}</StatusNotice>}</SettingGroup></>}
@@ -120,7 +137,7 @@ export function ConnectedSettings({config,location,folder,onSaved,onClose,onOpen
      </>}
      </fieldset>}
     </div>
-    {section!=='connection'&&(section!=='files'||dirty||exit)&&<footer className="settings-footer">{exit?<div className="settings-exit" role="alert"><strong>{t("有尚未保存的设置")}</strong><p>{t("保存后离开，或放弃此次更改。")}</p><div><button disabled={busy} onClick={()=>setExit(undefined)}>{t("继续编辑")}</button><button disabled={busy} onClick={()=>{discard();completeExit(exit.result);}}>{t("放弃更改")}</button><button className="primary" disabled={busy||externalChange} onClick={async()=>{const result=exit.result,origin=config.root,next=await save();if(next){setExit(undefined);if(result&&next.root!==origin){setMessage(t("已切换知识库，请在新目录中重新选择文件。"));return;}completeExit(result);}}}>{t("保存并离开")}</button></div></div>:<><span role="status">{working?working+'…':(dirty||attachmentDirty)?t("有未保存的更改"):t("所有设置已保存")}</span><button disabled={!dirty||busy} onClick={discard}>{t("取消更改")}</button><button className="primary" disabled={!dirty||busy||externalChange} onClick={()=>void save()}>{t("保存设置")}</button></>}</footer>}
+    {showActions&&<footer className="settings-footer">{exit?<div className="settings-exit" role="alert"><strong>{t("有尚未保存的设置")}</strong><p>{t("保存后离开，或放弃此次更改。")}</p><div><button disabled={busy} onClick={()=>setExit(undefined)}>{t("继续编辑")}</button><button disabled={busy} onClick={()=>{discard();completeExit(exit.result);}}>{t("放弃更改")}</button><button className="primary" disabled={busy||externalChange} onClick={async()=>{const result=exit.result,origin=config.root,next=await save();if(next){setExit(undefined);if(result&&next.root!==origin){setMessage(t("已切换知识库，请在新目录中重新选择文件。"));return;}completeExit(result);}}}>{t("保存并离开")}</button></div></div>:<><span role="status">{working?working+'…':(dirty||attachmentDirty)?t("有未保存的更改"):t("所有设置已保存")}</span><button disabled={!dirty||busy} onClick={discard}>{t("取消更改")}</button><button className="primary" disabled={!dirty||busy||externalChange} onClick={()=>void save()}>{t("保存设置")}</button></>}</footer>}
    </div>
   </div>
  </Modal>;
