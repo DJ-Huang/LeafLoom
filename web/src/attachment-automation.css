@@ -1,0 +1,61 @@
+.ao-panel {
+  container: originals / inline-size;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.ao-panel p, .ao-panel dl, .ao-panel dd, .ao-panel ul { margin: 0; }
+.ao-panel .setting-detail { font-size: 12px; }
+.ao-panel :is(.ao-bar, .ao-number) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.ao-bar strong, .ao-panel button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.5;
+}
+.ao-bar span { color: var(--muted); font-size: 12px; }
+.ao-stack, .ao-review, .ao-queue { display: grid; gap: 10px; min-width: 0; }
+.ao-review, .ao-queue { padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.ao-panel :is(button, input, textarea, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.ao-panel textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  resize: vertical;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.ao-panel summary { cursor: pointer; }
+.ao-panel summary + textarea, .ao-panel summary + ul { margin-top: 9px; }
+.ao-panel .ao-check { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; }
+.ao-check input[type=checkbox] { width: 16px; height: 16px; margin: 2px 0 0; flex: 0 0 auto; }
+.ao-number input[type=number] { width: 6em; max-width: 100%; font-variant-numeric: tabular-nums; }
+.ao-queue dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr)); gap: 8px; }
+.ao-queue dl > div { padding: 8px 10px; border-radius: 7px; background: var(--hover); }
+.ao-queue dt, .ao-queue li span:last-child { color: var(--muted); font-size: 12px; }
+.ao-queue dd { font-size: 18px; font-variant-numeric: tabular-nums; }
+.ao-queue ul { padding: 0; max-height: 320px; overflow: auto; }
+.ao-queue li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr); gap: 12px; border-top: 1px solid var(--line); padding-block: 8px; }
+.ao-queue li span:last-child { text-align: end; }
+@container originals (max-width: 410px) {
+  .ao-queue li { grid-template-columns: 1fr; gap: 3px; }
+  .ao-queue li span:last-child { text-align: start; }
+  .ao-panel button { width: 100%; justify-content: center; }
+  .ao-review, .ao-queue { padding: 11px; }
+}

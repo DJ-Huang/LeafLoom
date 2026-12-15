@@ -11,6 +11,7 @@ const out=path.join(root,'.cache/render-audit/restore');
 fs.mkdirSync(out,{recursive:true});
 
 async function run(browser, scenario) {
+  const expected=scenario==='automatic'?'matched':scenario;
   const server=await fixture('attachment_restore','LEAFLOOM_ATTACHMENT_TEST_PORT',{LEAFLOOM_RESTORE_CASE:scenario});
   const context=await browser.newContext({baseURL:server.ui,viewport:{width:1360,height:930}});
   const page=await context.newPage();
@@ -56,7 +57,7 @@ async function run(browser, scenario) {
       const response=await media;
       assert.ok(response,'The original note link must load the actual media endpoint');
       mediaStatus=response.status();
-      if(scenario==='matched'){
+      if(expected==='matched'){
         assert.equal(mediaStatus,200);
         delivered=crypto.createHash('sha256').update(await response.body()).digest('hex');
         assert.equal(delivered,start.sha256);
@@ -75,14 +76,14 @@ async function run(browser, scenario) {
     const checked=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/attachments/storage/verify');
     await scope.getByRole('button',{name:'Read and check originals',exact:true}).click();
     const receipt=await (await checked).json();
-    assert.equal(receipt.status,scenario,JSON.stringify(receipt));
-    if(scenario==='matched')assert.equal(receipt.sha256,delivered);
-    await scope.locator('[data-result='+scenario+']').waitFor();
+    assert.equal(receipt.status,expected,JSON.stringify(receipt));
+    if(expected==='matched')assert.equal(receipt.sha256,delivered);
+    await scope.locator('[data-result='+expected+']').waitFor();
     await scope.locator('.av-receipts').scrollIntoViewIfNeeded();
     await screenshot('verification');
     const final=await facts();
     assert.ok(final.note_unchanged);
-    if(scenario!=='matched') assert.deepEqual([final.cache,final.ranges,final.alias_exists],[0,0,false]);
+    if(expected!=='matched') assert.deepEqual([final.cache,final.ranges,final.alias_exists],[0,0,false]);
     assert.deepEqual(errors,[]);
     return {scenario,cold,mediaStatus,delivered,verified:receipt.status,final};
   } catch(error) {
@@ -94,7 +95,7 @@ async function run(browser, scenario) {
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-proxy-server']});
   const report=[];
   try {
-    for(const scenario of ['matched','missing','mismatch']){
+    for(const scenario of ['automatic','matched','missing','mismatch']){
       report.push(await run(browser,scenario));
       console.log('Independent HTTP cold restore:',scenario);
     }

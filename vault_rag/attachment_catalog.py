@@ -120,6 +120,19 @@ class AttachmentCatalog:
                     "FROM manifest.jobs j,json_each(j.payload,'$.items') i "
                     "WHERE j.kind='migration' AND json_extract(i.value,'$.state')='released'"):
                 if indexed.get(path)==(size,mtime):indexed.pop(path,None)
+        # Managed originals are deliberately outside the evictable cache.
+        # Legacy manifests remain readable without opening a writer.
+        held = {}
+        if db.execute("SELECT 1 FROM manifest.sqlite_master WHERE type='table' AND name='managed_originals'").fetchone():
+            for asset, path, state, size, mtime in db.execute(
+                    "SELECT asset_id,path,state,json_extract(identity,'$[2]'),json_extract(identity,'$[3]') "
+                    "FROM manifest.managed_originals WHERE state IN ('retained','releasing','released') "
+                    "AND EXISTS (SELECT 1 FROM manifest.assets a WHERE a.id=asset_id AND a.state='ready')"):
+                if indexed.get(path) == (size, mtime):
+                    indexed.pop(path, None)
+                if state != 'released':
+                    held[asset] = path
+        db.create_function('catalog_held', 1, held.get, deterministic=True)
         virtual_prefix = files.config.data.get('attachment_folder', '_attachments') + '/_remote/'
         def exists(path):
             if not isinstance(path, str) or path.startswith(virtual_prefix):
@@ -163,7 +176,7 @@ class AttachmentCatalog:
                 catalog_path_key(catalog_basename(COALESCE(x.logical_path,a.path))) AS name_key,
                 a.size,a.mtime_ns,a.mime,a.id AS asset_id,a.source_id AS storage_id,
                 a.path AS remote_path,a.state,a.description,a.tags,a.category,a.metadata_revision,
-                CASE WHEN c.asset_id IS NOT NULL AND c.size=a.size
+                CASE WHEN catalog_held(a.id) IS NOT NULL THEN 'complete' WHEN c.asset_id IS NOT NULL AND c.size=a.size
                     AND (a.state='pending' OR (c.etag=a.etag AND c.mtime=a.mtime)) THEN 'complete' WHEN EXISTS (
                         SELECT 1 FROM manifest.ranges r WHERE r.asset_id=a.id
                             AND r.object_size=a.size AND r.etag=a.etag AND r.mtime=a.mtime

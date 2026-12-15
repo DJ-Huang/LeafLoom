@@ -21,6 +21,14 @@ from vault_rag.attachment_references import OPAQUE_RESOURCE_TYPES, discover_proj
 from vault_rag.remote_webdav import RemoteStorageError
 
 
+def remote_thumbnail(files, root, asset_id, etag, size, mtime, generation):
+    identity = [root, asset_id, etag, size, mtime]
+    if generation:
+        identity.append(generation)
+    key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+    return files.state_path('remote-attachment-thumbnails', key + '.webp')
+
+
 class AttachmentWorkspace:
     def __init__(self, runtime, migrations):
         self.runtime=runtime;self.config=runtime.config;self.migrations=migrations
@@ -108,13 +116,11 @@ class AttachmentWorkspace:
         if self.remote:
             try:item=self.remote.stat(root,path=path)
             except FileNotFoundError:item=None
-            if item and item.get('storage_id',item.get('source_id','local'))!='local':
+            if item and not item.get('managed_local_override') and item.get('storage_id',item.get('source_id','local'))!='local':
                 if item.get('state')=='missing':raise RemoteStorageError('remote_asset_missing','missing')
                 if item['size']>64*1024*1024:raise ValueError('Image is too large for a thumbnail')
-                identity=[root,item['asset_id'],item.get('etag'),item['size'],item.get('mtime')]
-                if item.get('content_generation',0):identity.append(item['content_generation'])
-                key=hashlib.sha256(json.dumps(identity).encode()).hexdigest()
-                target=files.state_path('remote-attachment-thumbnails',key+'.webp')
+                target=remote_thumbnail(files,root,item['asset_id'],item.get('etag'),item['size'],
+                                        item.get('mtime'),item.get('content_generation',0))
                 if target.is_file():
                     self.remote.queue_preview_check(root,item['asset_id'],item.get('last_verified',0))
                     self.migrations._guard(root);self.config.path_for(path)

@@ -24,7 +24,7 @@ from vault_rag.web_server import create_app
 
 
 def serve(case, port, static_dir):
-    if case not in {'matched', 'missing', 'mismatch'} or port == 18080:
+    if case not in {'matched', 'missing', 'mismatch', 'automatic'} or port == 18080:
         raise ValueError('Invalid disposable recovery fixture')
     fixture = LoopbackRestore()
     fixture.setUp()
@@ -43,9 +43,30 @@ def serve(case, port, static_dir):
         note = '# Recovery notebook\n\n[Open original](' + name + ')\n'
         (source / 'note.md').write_text(note, encoding='utf-8')
         old_id = previous.stat(str(source), name)['asset_id']
-        plan = previous.migration_plan(str(source), SOURCE, [name])
-        job = previous.migrate(str(source), plan['id'])
-        assert job['state'] == 'completed' and not original.exists(), job.get('error')
+        if case == 'automatic':
+            from vault_rag import attachment_automation as auto
+            with patch.object(auto, 'INTERVAL', 0), patch.object(auto, 'SETTLE', 0):
+                policy = previous.managed
+                review = policy.preview(str(source), [], SOURCE)
+                assert review['paths'] == [name]
+                policy.enable(str(source), review['token'], True, True, 30, 8)
+                policy.tick()
+                policy.tick()
+                assert policy.status(str(source))['counts'] == {'retained': 1}
+                assert hashlib.sha256(original.read_bytes()).hexdigest() == digest
+                item = previous.stat(str(source), name)
+                job = {'items': [item]}
+                # Expire only this fixture's retention clock. All remote readback,
+                # member/alias checks and thumbnail creation still run unmocked.
+                with patch.object(auto, 'DAY', 0):
+                    policy.tick()
+                assert policy.status(str(source))['counts'] == {'released': 1}, policy.status(str(source))
+                assert not original.exists()
+                assert list(previous._files().state_path('remote-attachment-thumbnails').glob('*.webp'))
+        else:
+            plan = previous.migration_plan(str(source), SOURCE, [name])
+            job = previous.migrate(str(source), plan['id'])
+            assert job['state'] == 'completed' and not original.exists(), job.get('error')
         previous.stop()
 
         # Archive the vault and the DAV tree. Neither the original state nor the

@@ -89,6 +89,7 @@ def create_app(config=None,runtime=None,*,start_background=True,static_dir=None,
     from vault_rag.attachment_storage_routes import attachment_storage_router, public_job
     from vault_rag.remote_webdav import RemoteStorageError
     remote_attachments=RemoteAttachments(config,runtime)
+    remote_attachments.managed.websites=websites
     def authorize_remote_owner(root,owner,revision):
         if str(config.root)!=root or config.data.get('revision')!=revision:return False
         if owner=='local':return True
@@ -226,6 +227,12 @@ def create_app(config=None,runtime=None,*,start_background=True,static_dir=None,
         except ValueError:local_mcp=False
         bearer=hmac.compare_digest(request.headers.get('authorization','').encode('utf-8'),('Bearer '+token).encode('utf-8'))
         session=hmac.compare_digest(request.cookies.get('vault_session','').encode('utf-8'),token.encode('utf-8'))
+        if path.rstrip('/') == '/api/attachments/storage/automation':
+            # This can consent to future writes and local release. The MCP
+            # bearer, skill, or tunnel can never grant that consent.
+            if (not session or request.headers.get(TUNNEL_AUTH_HEADER) or
+                    (request.method != 'GET' and not hmac.compare_digest(request.headers.get('x-vault-csrf',''),csrf))):
+                return json_response({'error':'Use the local settings screen'},403)
         if is_mcp:
             try:
                 who=mcp_access.principal(request.headers.get('authorization',''),token,loopback=local_mcp,
@@ -730,7 +737,7 @@ def create_app(config=None,runtime=None,*,start_background=True,static_dir=None,
         else:
             try:item=await asyncio.to_thread(remote_attachments.stat,str(config.root),path)
             except FileNotFoundError:item=None
-        if item and item.get('storage_id',item.get('source_id','local'))!='local':
+        if item and not item.get('managed_local_override') and item.get('storage_id',item.get('source_id','local'))!='local':
             from vault_rag.attachment_storage_routes import remote_media
             return await remote_media(remote_attachments,request,item,str(config.root),download)
         def response():

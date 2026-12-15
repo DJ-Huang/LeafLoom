@@ -2036,7 +2036,7 @@ as.description|配置通用 WebDAV 服务器。附件设置在此单独保存；
 as.storageFoot|笔记在本机，附件可连接服务器|Local notes, optional attachment servers|ノートはローカル、添付はサーバーにも対応
 as.localNote|笔记与历史保存在本机。附件服务器可选：未配置时，新附件保存在本机 _attachments；需要时再添加服务器。|Notes and history stay local. Attachment servers are optional: without one, new attachments stay in local _attachments; add a server when you need it.|ノートと履歴はローカルに保存されます。添付サーバーは任意で、未設定時は新しい添付をローカルの _attachments に保存します。必要になったらサーバーを追加できます。
 as.default|新附件保存位置|Save new attachments to|新しい添付の保存先
-as.defaultHelp|只影响后续新上传；已有本地与服务器附件仍可浏览。切换不会移动、删除、重新上传或自动下载已有原件；迁移需单独预览和执行。|Applies only to future uploads. Existing local and server attachments remain browsable. Switching does not move, delete, re-upload or download originals; migration requires a separate preview and execution.|今後のアップロード先のみ変更します。既存のローカル・サーバー添付は閲覧でき、原本の移動・削除・再送信・自動取得は行いません。移行は別途確認して実行します。
+as.defaultHelp|新附件保存位置只影响经过上传入口的新文件。手动复制或由脚本写入的文件、已有附件都不会因此上传。需要时请另行开启「自动上传原件」。|This destination applies to new uploads only. Files copied in, written by scripts or already on disk are not uploaded by changing it. Enable automatic original uploads separately.|新規添付の保存先は、アップロード操作で追加する新しいファイルだけに適用されます。コピー、スクリプトによる書き込み、既存ファイルの送信には原本の自動アップロードを別途有効にしてください。
 as.local|本地知识库|Local workspace|ローカルワークスペース
 as.unnamed|未命名服务器|Unnamed server|名称未設定のサーバー
 as.enabled|启用|Enabled|有効
@@ -2078,11 +2078,11 @@ as.clearCache|清理已下载缓存|Clear downloaded cache|ダウンロード済
 as.cacheCleared|可清理的下载缓存已清除（含知识库内登记的远程附件缓存副本）；服务器原件和待上传文件不受影响。|Eligible downloaded cache cleared (including vault-path remote attachment cache copies). Server originals and pending uploads are retained.|削除可能なダウンロードキャッシュ（保管庫パス上のリモート添付キャッシュを含む）を削除しました。サーバーの原本とアップロード待ちファイルは保持されます。
 as.saveBeforeExit|附件存储有未保存的更改，请先在此保存附件设置或取消更改。|Attachment storage has unsaved changes. Save attachment settings here or cancel the changes first.|添付ストレージに未保存の変更があります。ここで保存するか変更を取り消してください。
 as.tasks|服务器上传与迁移任务|Server upload and migration tasks|サーバーへのアップロードと移行タスク
-as.migrationHelp|预览本地附件目录中的文件（已注册 HTML 项目树及其依赖会排除，不参与服务器迁移）。核对后再执行；中断可 resume。上传并校验后，权威原件在服务器，本地同路径保留为版本匹配缓存，不会删除。若待迁移为 0 且全是排除项，是本机规则排除（展开排除项看原因），不是服务器已有。|Preview files in the local attachment directory (registered HTML project trees and their dependencies are excluded from server migration). Review before executing; interrupted jobs can be resumed. After upload and verification the server holds the authoritative original, and the local path is kept as a version-matched cache. If the plan shows 0 files and only exclusions, those are local rules—not “already on the server”; expand exclusions for the reason.|ローカル添付ディレクトリのファイルをプレビューします（登録済み HTML プロジェクトとその依存はサーバー移行対象外）。確認後に実行し、中断したタスクは再開できます。検証後はサーバーが原本、ローカル同パスは版一致キャッシュです。移行対象が 0 で除外のみの場合は端末側ルールによる除外であり、サーバー既存ではありません。除外を開いて理由を確認してください。
+as.migrationHelp|手动迁移不是双份备份。预览不改动原件；执行后会上传并校验，再移除本地完整原件。已注册 HTML 项目及依赖不参与，候选为 0 不代表服务器已有。要保留本地文件，请改用自动上传并关闭按期清理。|Manual migration is not a two-copy backup. Preview changes nothing. Execution verifies the upload and removes the full local original. Registered HTML projects and dependencies are excluded. Zero candidates does not prove a server copy exists. To keep local files, enable automatic uploads without timed removal.|手動移行は二重バックアップではありません。プレビューは変更を加えません。実行すると、送信を検証してローカル原本を削除します。登録済み HTML プロジェクトと依存ファイルは除外されます。対象が 0 件でもサーバーに原本があるとは限りません。端末に残す場合は、自動アップロードのみを有効にしてください。
 Already on the attachment server|已在附件服务器（本地为缓存副本）|Already on the attachment server (local path is a cache copy)|添付サーバーに既にあり（ローカルはキャッシュ）
 Attachment path not found|附件路径不存在|Attachment path not found|添付パスが見つかりません
 File type is not enabled for attachments|附件类型未启用|File type is not enabled for attachments|添付で許可されていない種類です
-as.remoteBatchHelp|外出经慢链路时：用服务器 Tailscale IP（如 http://100.x.x.x/…），每批约 50–200 个路径，失败只点「继续迁移」不要并行新开全量任务；电脑防休眠。在家优先局域网地址。|On a slow remote link: use the server Tailscale IP (e.g. http://100.x.x.x/…), batch about 50–200 paths, resume the same job instead of starting another full migration, and keep the PC awake. Prefer the LAN address at home.|低速な遠隔経路では、サーバーの Tailscale IP（例: http://100.x.x.x/…）を使い、1 回あたり約 50～200 パスに分割し、失敗時は同じジョブを再開してください。PC のスリープを防ぎ、自宅では LAN アドレスを優先します。
+as.remoteBatchHelp|慢速网络下请分小批迁移。若中断，请继续同一任务，不要并行启动全量迁移。|Use smaller batches on slow connections. Resume the same task after an interruption instead of starting a second full migration.|低速回線では少量ずつ移行してください。中断したときは、新しい一括移行を開始せず、同じタスクを再開してください。
 as.batchPaths|可选：每行一个知识库相对路径；留空则预览整个附件目录|Optional: one vault-relative path per line; leave empty to preview the whole attachment folder|任意: 保管庫相対パスを1行に1つ。空欄なら添付フォルダー全体をプレビュー
 as.batchPathsPlaceholder|留空 = 整个附件目录|Leave empty = whole attachment folder|空欄 = 添付フォルダー全体
 as.batchTooLarge|单批最多 10000 个路径，请拆成更小批次。|At most 10000 paths per batch; split into smaller batches.|1 バッチあたり最大 10000 パスです。より小さく分割してください。
@@ -3282,3 +3282,67 @@ av.before|迁移前的 SHA-256 清单。请在执行前复制并另存，恢复�
 av.manifest|已与输入清单比对|Compared with input list|入力した一覧と照合
 av.catalog|已与索引比对|Compared with index|索引と照合
 av.output|本次读取的 SHA-256（仅含可读且未发现冲突的文件，不代表备份完整）|SHA-256 from this run (readable files without conflicts only, not proof of a complete backup)|今回読み取った SHA-256（競合のない読み取り可能なファイルのみ。バックアップ全体の完全性は保証しません）
+ao.title|自动上传原件|Automatic original uploads|原本の自動アップロード
+ao.subtitle|只在本机运行。先预览，再决定是否上传旧附件和按期释放本地副本。|Runs on this device only. Review the scope before including existing files or releasing local copies.|この端末のみで実行します。対象を確認してから、既存ファイルの追加とローカルコピーの整理を個別に選べます。
+ao.on|自动上传已开启|Automatic uploads on|自動アップロード：オン
+ao.off|自动上传已关闭|Automatic uploads off|自動アップロード：オフ
+ao.stop|暂停并调整|Pause and edit|一時停止して編集
+ao.to|上传到：{server}|Destination: {server}|アップロード先：{server}
+ao.previous|先前的服务器，请重新核对|Previous server. Review required.|以前のサーバー。再確認してください。
+ao.settings|每分钟最多处理 {batch} 个文件。|Up to {batch} files per minute.|1 分あたり最大 {batch} ファイル。
+ao.days|闲置 {days} 天后，符合条件的图片只保留本地缩略图。|Eligible images keep only a local thumbnail after {days} idle days.|対象画像は未使用期間が {days} 日を過ぎると、端末にサムネイルのみを残します。
+ao.keep|保留本机的完整副本，不按时间清理。|Keep full copies on this device. No timed removal.|端末に完全なコピーを保持し、日数による削除は行いません。
+ao.linked|额外的笔记媒体目录（可选）|Additional note media folders (optional)|ノート用の追加メディアフォルダー（任意）
+ao.example|每行一个相对路径，例如：笔记/素材|One relative path per line, e.g. Notes/Media|1 行に相対パスを 1 つ入力。例：ノート/素材
+ao.scope|附件目录内仅上传允许的附件类型。额外目录最多 16 个，只上传 Markdown 笔记明确引用的图片、音视频和 PDF。跳过项目依赖、隐藏文件、链接和服务器缓存。|Only allowed attachment types in the managed folder. In up to 16 additional folders, only images, audio, video and PDFs explicitly linked from Markdown notes. Project dependencies, hidden files, symlinks and server caches are skipped.|管理フォルダーでは許可された添付形式のみが対象です。追加フォルダーは最大 16 件で、Markdown ノートが明示的に参照する画像、音声、動画、PDF のみを扱います。プロジェクト依存ファイル、隠しファイル、シンボリックリンク、サーバーキャッシュは除外します。
+ao.chooseServer|请先把已连接的服务器设为「新附件保存位置」，并保存凭据。仅更改位置不会上传已有的本地文件。|First select a connected server for new attachments and save its credentials. Changing the destination alone does not upload existing local files.|まず接続済みサーバーを新規添付の保存先に選び、認証情報を保存してください。保存先の変更だけでは既存ファイルは送信されません。
+ao.preview|预览本机上传范围|Preview local upload scope|端末の対象範囲を確認
+ao.summary|可新增 {count} 个文件，共 {bytes} 字节。另有 {mapped} 个已有服务器映射，不会重复加入。|{count} eligible files, {bytes} bytes. {mapped} already mapped to a server and not added again.|対象は {count} 件、計 {bytes} バイト。サーバーに関連付け済みの {mapped} 件は再追加しません。
+ao.show|查看全部候选路径|View all eligible paths|対象パスをすべて表示
+ao.include|同时上传上面列出的 {count} 个已有文件|Also upload the {count} existing files listed above|一覧にある既存の {count} 件もアップロードする
+ao.batch|每分钟最多处理的文件数（1–32）|Files per minute (1–32)|1 分間の上限（1～32 件）
+ao.cleanup|自动释放闲置图片的本地完整副本|Automatically release local originals of inactive images|長期間未使用の画像のローカル原本を自動整理する
+ao.ttl|闲置天数（1–3650）|Days of inactivity (1–3650)|未使用日数（1～3650 日）
+ao.releaseHelp|仅限本机队列管理的附件目录图片。按最近使用或写入的较晚时间计算，重新核验服务器原件与链接并生成独立缩略图后，才删除本机完整副本。再次查看原图需要联网；请另做服务器备份。|Only images in the managed folder tracked by this device. After the last access or write, whichever is later, LeafLoom rechecks the server original and link and creates a separate thumbnail before removing the full local copy. Reopening needs a connection. Back up the server separately.|この端末が管理する添付フォルダー内の画像のみ。最終アクセスと更新の遅い方を基準に、サーバー原本とリンクを再検証し、別のサムネイルを作成した後に端末の原本を削除します。再表示には接続が必要です。サーバーは別途バックアップしてください。
+ao.resume|启用后会持续检查新增文件，并继续同一目的地的已授权队列。暂停不会删除任何文件。|Enabling checks for new files and resumes previously approved work for the same destination. Pausing deletes nothing.|有効にすると新規ファイルを継続的に確認し、同じ保存先で承認済みのキューを再開します。一時停止してもファイルは削除されません。
+ao.enable|确认开启自动上传|Enable automatic uploads|自動アップロードを有効にする
+ao.enableRelease|确认开启自动上传和按期清理|Enable uploads and timed removal|自動アップロードと期限後の整理を有効にする
+ao.statusError|未能读取本机原件队列。|Could not read the local original queue.|端末の原本キューを読み込めません。
+ao.reload|重新加载|Reload|再読み込み
+ao.reviewAgain|位置、凭据或预览已变化，请重新预览后确认。|The destination, credentials or review changed. Preview again before confirming.|保存先、認証情報、または確認内容が変わりました。対象を再確認してください。
+ao.previewError|无法安全预览，请检查目录是否存在、项目依赖是否可读，以及默认服务器是否已连接。|Could not preview safely. Check that folders exist, project dependencies are readable and the default server is connected.|安全に確認できません。フォルダーの存在、プロジェクト依存ファイルの読み取り権限、既定サーバーの接続を確認してください。
+ao.actionError|操作未确认，请刷新队列后再试。|Action not confirmed. Refresh the queue before retrying.|操作を確認できませんでした。キューを更新してから再試行してください。
+ao.reviewing|正在检查本机路径，不上传文件…|Reviewing local paths without uploading…|アップロードせずに端末のパスを確認中…
+ao.saving|正在更新本机队列…|Updating the local queue…|端末のキューを更新中…
+ao.running|正在检查或传输原件…|Checking or transferring originals…|原本の確認または転送中…
+ao.checked|最近检查：{time}|Last checked: {time}|最終確認：{time}
+ao.next|等待首次检查|Waiting for the first check|初回確認待ち
+ao.check|检查新增附件|Check for new attachments|新しい添付を確認
+ao.issue.settings|默认服务器、权限或目录已变化。上传和清理已暂停，请核对后重新启用。|Server, permissions or scope changed. Transfers and removal are paused. Review and re-enable.|サーバー、権限、または範囲が変わりました。転送と整理を停止しました。確認後に再度有効にしてください。
+ao.issue.unavailable|无法连接服务器或验证凭据。保留本机文件，连接恢复后再试。|Server or credentials unavailable. Local files are kept and transfers will retry after reconnecting.|接続または認証に失敗しました。ローカルファイルを保持し、再接続後に再試行します。
+ao.issue.failed|检查未完成。请确认目录可读并重新检查。|Check incomplete. Verify folder access and try again.|確認が完了しませんでした。フォルダーの権限を確認し、再試行してください。
+ao.queue|本机原件队列|Local original queue|端末の原本キュー
+ao.details|查看队列详情（优先显示冲突和失败，最多 30 项）|Queue details (issues first, up to 30 items)|キュー詳細（問題を優先、最大 30 件）
+ao.state.pending|等待上传|Queued|アップロード待ち
+ao.state.uploading|正在上传|Uploading|アップロード中
+ao.state.retry|等待重试|Retry pending|再試行待ち
+ao.state.conflict|需核对|Review needed|要確認
+ao.state.retained|已上传，保留本地|Uploaded, kept locally|送信済み・端末にも保持
+ao.state.releasing|正在释放本地副本|Releasing local copy|端末のコピーを整理中
+ao.state.released|已保留缩略图|Thumbnail retained|サムネイルのみ保持
+ao.state.excluded|未授权的旧文件|Existing files not selected|対象外の既存ファイル
+ao.reason.scope|已移除或不再符合范围|Missing or outside the approved scope|ファイルがないか承認範囲外
+ao.reason.changed|文件或传输条件已变化|File or transfer conditions changed|ファイルまたは転送条件が変更済み
+ao.reason.collision|路径冲突，未覆盖|Path conflict, nothing overwritten|パスの競合、上書きなし
+ao.reason.unavailable|服务器暂时不可用|Server unavailable|サーバーに接続できません
+ao.reason.recent|正在使用、近期修改或过大|Active, recently changed or too large|使用中、最近更新、または容量超過
+ao.reason.protected|类型或引用不满足清理条件|File type or references prevent removal|形式または参照が整理条件に合いません
+ao.reason.unverified|未能核实原件或缩略图|Original or thumbnail could not be verified|原本またはサムネイルを検証できません
+sc.catalogReady|列表与资料已同步|Lists and metadata synced|一覧・メタデータ同期済み
+sc.scopeHelp|「立即同步」只更新附件列表和已配置的资料，不会上传本地原件。要上传笔记引用的本地文件，请在附件设置中预览并开启「自动上传原件」。|Sync now updates lists and configured metadata only. It does not upload local originals. Review and enable automatic original uploads in attachment settings to include local note media.|「今すぐ同期」は一覧と設定済みのメタデータを更新します。端末の原本はアップロードしません。ノートの添付を送信するには、添付設定で対象を確認し、原本の自動アップロードを有効にしてください。
+as.confirmRelease|我已备份，了解此次迁移核验后会移除本地完整原件。|I have a backup and understand that verified migration removes full local originals.|バックアップ済みです。移行の検証後にローカル原本が削除されることを理解しました。
+sc.metadataReady|资料已同步|Metadata synced|メタデータ同期済み
+ao.reviewTarget|确认范围：{folder} 和以上指定目录 → {server}|Review: {folder} and the selected folders → {server}|対象確認：{folder} と指定フォルダー → {server}
+ao.conflictHelp|冲突不会被自动覆盖。请先备份新旧文件，核对后给新文件改名并更新笔记链接。|Conflicts are never overwritten automatically. Back up both versions, then rename the new file and update its note link.|競合時は自動で上書きしません。両方をバックアップしてから、新しいファイルの名前とノートのリンクを変更してください。
+ao.folderLimit|额外目录最多 16 个。|Choose at most 16 additional folders.|追加フォルダーは 16 件までです。
+ao.progress|传输中或等待 {pending} · 待重试 {retry} · 冲突 {conflict} · 已完成 {done}|Pending or sending: {pending} · Retry: {retry} · Conflicts: {conflict} · Completed: {done}|待機・送信中 {pending} 件 · 再試行 {retry} 件 · 競合 {conflict} 件 · 完了 {done} 件

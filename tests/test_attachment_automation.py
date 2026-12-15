@@ -1,0 +1,533 @@
+"""Automatic original transfer policy on synthetic vaults and provider doubles.
+
+Real WebDAV and the isolated browser restore entry point run separately. Never
+use an existing vault, environment credential, or personal network location.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import time
+import unittest
+from unittest.mock import patch
+
+from PIL import Image
+from tests import test_attachment_recovery as recovery
+from tests.test_attachment_storage_api import CREDENTIAL_REVISION
+from tests.test_remote_attachments import SECRET, SOURCE
+from vault_rag import attachment_automation as auto
+from vault_rag.local_state import ConflictError
+from vault_rag.remote_attachments import RemoteAttachments
+from vault_rag.remote_webdav import RemoteStorageError
+
+URL = '/api/attachments/storage/automation'
+PATH = '_attachments/Coast.png'
+NOTE = 'Notebook/Brief.md'
+TEXT = '![Harbour](../_attachments/Coast.png)\n'
+
+
+def image():
+    data = io.BytesIO()
+    Image.new('RGB', (601, 389), (80, 130, 180)).save(data, 'PNG')
+    return data.getvalue()
+
+
+def originals(peer):
+    return {k: v for k, v in peer.dav.files.items() if k.endswith(('.png', '.pdf', '.mp4'))}
+
+
+class ManagedOriginalTests(unittest.TestCase):
+    client_for = recovery.RestoreTests.client_for
+
+    def setUp(self):
+        # Advance the scheduler explicitly without wall-clock sleeps.
+        for key in ('SETTLE', 'INTERVAL'):
+            guard = patch.object(auto, key, 0)
+            guard.start()
+            self.addCleanup(guard.stop)
+
+    def post(self, peer, action, *, expected=200, **values):
+        return peer.request('POST', URL, expected=expected, json={
+            'root': str(peer.root), 'action': action, **values,
+        }).json()
+
+    def status(self, peer):
+        return peer.request('GET', URL, params={'root': str(peer.root)}).json()
+
+    def preview(self, peer, folders=None):
+        return self.post(peer, 'preview', folders=folders or [], storage_id=SOURCE)
+
+    def enable(self, peer, *, folders=None, existing=True, cleanup=False, days=30, batch=8):
+        review = self.preview(peer, folders)
+        return self.post(peer, 'enable', token=review['token'], include_existing=existing,
+                         cleanup=cleanup, days=days, batch=batch, confirmed=True)
+
+    def expire(self, peer):
+        with peer.remote._db(str(peer.root)) as db:
+            db.execute('UPDATE managed_originals SET accessed=1,due=1')
+
+    def old(self, peer, name=PATH, data=None):
+        path = peer.put(name, data or image())
+        age = time.time() - 60 * auto.DAY
+        os.utime(path, (age, age))
+        return path
+
+    def test_policy_never_inferred_from_default_server_or_preview_or_bearer(self):
+        peer = self.client_for()
+        root = str(peer.root)
+        self.old(peer)
+        self.assertFalse(self.status(peer)['enabled'])
+        self.assertFalse(self.status(peer)['cleanup'])
+        item = self.preview(peer)
+        self.assertEqual((item['count'], item['bytes'], item['paths']), (1, len(image()), [PATH]))
+        self.assertNotIn(SECRET, str(item))
+        self.assertNotIn(root, str(item))
+        peer.remote.managed.tick()
+        self.assertEqual(peer.dav.calls, [])
+        options = dict(token=item['token'], include_existing=True, cleanup=False, days=30, batch=8, confirmed=True)
+        for change in ({'days': 0}, {'days': True}, {'batch': 33}, {'cleanup': 1}, {'confirmed': False},
+                       {'include_existing': 'false'}, {'unknown': True}):
+            self.post(peer, 'enable', expected=400, **{**options, **change})
+        peer.request('POST', URL, expected=403, headers={
+            'Authorization': 'Bearer ' + (peer.config.directory / 'auth-token').read_text().strip(),
+        }, json={'root': root, 'action': 'enable', **options})
+        self.post(peer, 'preview', expected=409, storage_id='b' * 32, folders=[])
+        peer.remote.set_credentials(SOURCE, 'fixture', 'changed', revision='new')
+        self.post(peer, 'enable', expected=409, **options)
+        peer.configure(default='local')
+        self.post(peer, 'preview', expected=400, storage_id=SOURCE, folders=[])
+        self.assertFalse(self.status(peer)['enabled'])
+        self.assertFalse(originals(peer))
+
+    def test_scope_managed_and_explicitly_reviewed_linked_media_only(self):
+        peer = self.client_for()
+        self.old(peer)
+        for name in ('Media/link.png', 'Media/blue sky.png', 'Media/unlinked.png', 'Media/code.png',
+                     'Media/unused.pdf', 'Media/archive.zip', 'Media/readme.md', 'Private/receipt.png',
+                     '_attachments/site/panel.png', '_attachments/project/logo.png', '_attachments/global.png',
+                     '_attachments/node_modules/third.png', '_attachments/.trash/hidden.png',
+                     '_attachments/_remote/server.png', '_attachments/cache/p.png', '_attachments/runtime.exe',
+                     '_attachments/draft.png.partial', '_attachments/local/assets.png', '_attachments/local/.git/test.png',
+                     '_attachments/DesignProject/banner.png', '_attachments/Registered/asset.png'):
+            peer.put(name, name)
+        peer.put('_attachments/site/index.html', '<img src="../global.png">')
+        peer.put('_attachments/project/package.json', '{}')
+        peer.put('_attachments/local/.git/HEAD', 'test')
+        peer.put('_attachments/DesignProject/design/studio/project.json', '{}')
+        peer.put(NOTE, TEXT + '![[Media/link.png|420]]\n![Sky](../Media/blue%20sky.png)\n'
+                 '[zip](../Media/archive.zip)\n[private](../Private/receipt.png)\n'
+                 '![bare](unlinked.png)\n~~~\n![example](../Media/code.png)\n~~~\n'
+                 '<!-- ![[Media/unused.pdf]] -->\n')
+        with patch.object(peer.remote.managed, 'websites') as registry:
+            registry.projects = [{'vault': str(peer.root), 'directory': '_attachments/Registered'}]
+            self.assertEqual(self.preview(peer)['paths'], [PATH])
+            self.assertEqual(set(self.preview(peer, ['Media'])['paths']), {PATH, 'Media/link.png', 'Media/blue sky.png'})
+            self.enable(peer, folders=['Media'])
+            peer.remote.managed.tick()
+            self.assertCountEqual(originals(peer).values(), [image(), b'Media/link.png', b'Media/blue sky.png'])
+        for folder in ('.', '..', '/', '*', 'missing', 'Media/../Private', '.cache', '_attachments/_remote'):
+            self.post(peer, 'preview', expected=400, folders=[folder], storage_id=SOURCE)
+
+    def test_legacy_manifest_cannot_grant_consent_on_another_device(self):
+        from contextlib import closing
+        import sqlite3
+        from vault_rag.attachment_state import _copy
+        peer = self.client_for()
+        self.old(peer)
+        self.enable(peer, cleanup=True)
+        path = peer.remote.manifest_path(str(peer.root))
+        target = peer.home / 'restored-manifest.sqlite'
+        _copy(path, target)
+        with closing(sqlite3.connect(target)) as db:
+            self.assertFalse(auto._policy(db)['enabled'])
+            self.assertEqual(db.execute('SELECT count(*) FROM managed_originals').fetchone()[0], 0)
+        self.assertTrue(self.status(peer)['enabled'])
+        self.assertFalse(originals(peer))
+
+    def test_no_symlink_hardlink_or_outside_files(self):
+        peer = self.client_for()
+        path = self.old(peer)
+        external = peer.home / 'unrelated.png'
+        external.write_bytes(b'not part of vault')
+        try:
+            (path.parent / 'external.png').symlink_to(external)
+            (path.parent / 'other').symlink_to(peer.home, target_is_directory=True)
+            os.link(external, path.parent / 'hard.png')
+        except OSError:
+            self.skipTest('Filesystem does not allow link fixtures')
+        self.assertEqual(self.preview(peer)['paths'], [PATH])
+        self.enable(peer)
+        path.unlink()
+        path.symlink_to(external)
+        peer.remote.managed.tick()
+        self.assertFalse(originals(peer))
+        self.assertEqual(external.read_bytes(), b'not part of vault')
+
+    def test_future_only_stability_pause_batch_rate_and_known_alias_exclusion(self):
+        peer = self.client_for()
+        self.old(peer)
+        self.assertEqual(self.enable(peer, existing=False, batch=1)['counts'], {'excluded': 1})
+        self.old(peer, '_attachments/a.png')
+        self.old(peer, '_attachments/b.png')
+        with patch.object(auto, 'SETTLE', 45):
+            peer.remote.managed.tick()
+            self.assertEqual(self.status(peer)['counts'], {'excluded': 1, 'pending': 2})
+            self.assertFalse(originals(peer))
+        self.expire(peer)
+        with patch.object(auto, 'INTERVAL', 60):
+            peer.remote.managed.tick()
+            state = self.status(peer)
+            self.assertEqual(len(originals(peer)), 1)
+            self.post(peer, 'check', revision=state['revision'])
+            peer.remote.managed.tick()
+            self.assertEqual(len(originals(peer)), 1)
+        self.post(peer, 'stop', revision=state['revision'])
+        self.post(peer, 'check', revision=state['revision'], expected=409)
+        peer.remote.managed.next_check.clear()
+        peer.remote.managed.tick()
+        self.assertEqual(len(originals(peer)), 1)
+        self.assertFalse(self.status(peer)['enabled'])
+        self.assertEqual(self.preview(peer)['paths'], [PATH])
+
+    def test_preview_cannot_authorize_files_that_appeared_before_confirmation(self):
+        peer = self.client_for()
+        self.old(peer)
+        review = self.preview(peer)
+        self.old(peer, '_attachments/Unexpected.png')
+        self.post(peer, 'enable', expected=409, token=review['token'], include_existing=False,
+                  cleanup=False, days=30, batch=8, confirmed=True)
+        self.assertFalse(self.status(peer)['enabled'])
+        self.assertFalse(originals(peer))
+
+    def test_partial_network_write_is_quarantined_across_retry_and_server_scans(self):
+        peer = self.client_for()
+        root = str(peer.root)
+        path = self.old(peer)
+        self.enable(peer)
+        peer.dav.interrupt_put = True
+        peer.remote.managed.tick()
+        self.assertEqual(self.status(peer)['counts'], {'retry': 1})
+        self.assertEqual(path.read_bytes(), image())
+        partial = next(iter(originals(peer)))
+        self.assertEqual(peer.dav.files[partial], image()[:3])
+        with peer.remote._db(root) as db:
+            interrupted = json.loads(db.execute('SELECT journal FROM managed_originals').fetchone()[0])
+            self.assertIn(partial, peer.remote._reserved_paths(db, SOURCE))
+        peer.request('POST', '/api/attachments/storage/test', json={'root':root, 'storage_id':SOURCE})
+        self.assertTrue(peer.remote.scan(root, SOURCE)['ok'])
+        peer.remote.managed.tick()
+        self.assertEqual(self.status(peer)['counts'], {'retained': 1})
+        current = peer.remote.stat(root, PATH)
+        self.assertEqual(current['asset_id'], interrupted['items'][0]['asset_id'])
+        self.assertNotEqual(current['remote_path'], partial)
+        self.assertEqual(peer.dav.files[current['remote_path']], image())
+        self.assertTrue(peer.remote.scan(root, SOURCE)['ok'])
+        with peer.remote._db(root) as db:
+            self.assertEqual(peer.remote._reserved_paths(db, SOURCE), {partial})
+            self.assertIsNone(db.execute('SELECT id FROM assets WHERE path=?', (partial,)).fetchone())
+        self.assertEqual(peer.dav.files[partial], image()[:3])
+        self.assertEqual(path.read_bytes(), image())
+        self.assertFalse(any(method == 'DELETE' for method, _ in peer.dav.calls))
+
+    def test_source_changes_deletions_and_name_collisions_do_not_overwrite(self):
+        peer = self.client_for()
+        first = self.old(peer)
+        second = self.old(peer, '_attachments/gone.png')
+        self.enable(peer)
+        first.write_bytes(b'changed locally before sending')
+        second.unlink()
+        peer.remote.managed.tick()
+        self.assertEqual(self.status(peer)['counts'], {'conflict': 2})
+        self.assertFalse(originals(peer))
+        self.assertEqual(first.read_bytes(), b'changed locally before sending')
+        self.assertFalse(second.exists())
+        peer.put('_attachments/one/Coast.png', b'one')
+        peer.put('_attachments/two/Coast.png', b'two')
+        peer.remote.managed.tick()
+        peer.remote.managed.tick()
+        self.assertCountEqual(originals(peer).values(), [b'one', b'two'])
+        self.assertEqual(len(set(originals(peer))), 2)
+        self.assertFalse(any(method == 'DELETE' for method, _ in peer.dav.calls))
+
+    def test_restart_after_metadata_failure_reuses_remote_path_and_original_id(self):
+        peer = self.client_for()
+        path = self.old(peer)
+        root = str(peer.root)
+        old = peer.remote.stat(root, PATH)
+        peer.remote.update_metadata(root, PATH, {'description': 'Study', 'tags': ['coast']})
+        self.enable(peer)
+        with patch('vault_rag.attachment_server_catalog.publish_member',
+                   side_effect=RemoteStorageError('provider_offline', 'unreachable')):
+            peer.remote.managed.tick()
+        self.assertEqual(self.status(peer)['counts'], {'retry': 1})
+        self.assertEqual(len(originals(peer)), 1)
+        self.assertEqual(path.read_bytes(), image())
+        with peer.remote._db(root) as db:
+            journal = json.loads(db.execute('SELECT journal FROM managed_originals').fetchone()[0])
+        item = journal['items'][0]
+        self.assertEqual(item['state'], 'mapped')
+        with patch.object(RemoteAttachments, '_loop', return_value=None):
+            fresh = RemoteAttachments(peer.config)
+        self.addCleanup(fresh.stop)
+        fresh.transports[SOURCE] = peer.transport
+        fresh.set_credentials(SOURCE, 'leafloom', SECRET, revision=CREDENTIAL_REVISION)
+        fresh.managed.tick()
+        self.assertEqual(fresh.managed.status(root)['counts'], {'retained': 1})
+        self.assertEqual(fresh.stat(root, PATH)['asset_id'], item['asset_id'])
+        restored = fresh.stat(root, asset_id=old['asset_id'])
+        self.assertEqual((restored['asset_id'], restored['description'], restored['tags']),
+                         (item['asset_id'], 'Study', ['coast']))
+        self.assertEqual([url for method, url in peer.dav.calls if method == 'PUT' and url.endswith('.png')],
+                         [recovery.fixtures.BASE_URL + item['remote_path']])
+        self.assertEqual(path.read_bytes(), image())
+
+    def test_offline_queue_keeps_local_version_and_never_changes_target_silently(self):
+        peer = self.client_for()
+        path = self.old(peer)
+        self.enable(peer)
+        peer.dav.offline = True
+        peer.remote.managed.tick()
+        self.assertEqual(self.status(peer)['counts'], {'retry': 1})
+        self.assertEqual(path.read_bytes(), image())
+        self.assertFalse(originals(peer))
+        peer.dav.offline = False
+        peer.configure(default='local')
+        peer.remote.managed.tick()
+        self.assertEqual(self.status(peer)['issue'], 'settings')
+        self.assertFalse(originals(peer))
+        peer.configure(default=SOURCE)
+        # A connection check, not a default-location toggle, clears provider backoff.
+        peer.remote.managed.tick()
+        self.assertEqual(self.status(peer)['counts'], {'retry': 1})
+        peer.request('POST', '/api/attachments/storage/test',
+                     json={'root': str(peer.root), 'storage_id': SOURCE})
+        peer.remote.managed.tick()
+        self.assertEqual(self.status(peer)['counts'], {'retained': 1})
+        self.assertEqual(list(originals(peer).values()), [image()])
+        self.assertEqual(path.read_bytes(), image())
+
+    def test_managed_retained_copy_is_not_a_second_local_asset_or_lru_cache(self):
+        peer = self.client_for()
+        path = self.old(peer)
+        peer.put(NOTE, TEXT)
+        peer.initialize()
+        root = str(peer.root)
+        self.enable(peer)
+        peer.remote.managed.tick()
+        self.expire(peer)
+        peer.remote.managed.tick()
+        peer.remote.clear_cache(root)
+        self.assertTrue(path.is_file())
+        item = peer.remote.stat(root, PATH)
+        self.assertEqual(item['storage_id'], SOURCE)
+        self.assertEqual(item['cache_state'], 'complete')
+        listed = peer.request('GET', '/api/attachments', params={'root': root}).json()
+        self.assertEqual([(v['path'], v['storage_id']) for v in listed['items']], [(PATH, SOURCE)])
+        peer.dav.offline = True
+        content = peer.request('GET', '/api/media', params={'root': root, 'path': PATH}).content
+        self.assertEqual(content, image())
+        self.assertEqual(self.status(peer)['counts'], {'retained': 1})
+        self.assertEqual((peer.root / NOTE).read_text(), TEXT)
+
+    def test_retained_original_stays_readable_without_claiming_a_missing_server_copy(self):
+        from vault_rag.attachment_verification import verify_original
+        peer = self.client_for()
+        root = str(peer.root)
+        path = self.old(peer)
+        peer.put(NOTE, TEXT)
+        peer.initialize()
+        self.enable(peer, cleanup=True)
+        peer.remote.managed.tick()
+        del peer.dav.files[next(iter(originals(peer)))]
+        self.assertTrue(peer.remote.scan(root, SOURCE, force_full=True)['ok'])
+        self.assertEqual(verify_original(peer.remote, root, SOURCE, PATH)['status'], 'missing')
+        self.assertEqual(peer.remote.stat(root, PATH)['state'], 'missing')
+        self.assertEqual(peer.request('GET', '/api/media', params={'root':root, 'path':PATH}).content, image())
+        local = peer.request('GET', '/api/attachments', params={'root':root, 'source':'local'}).json()
+        self.assertIn(PATH, [item['path'] for item in local['items']])
+        self.expire(peer)
+        peer.remote.managed.tick()
+        self.assertEqual(path.read_bytes(), image())
+        self.assertFalse(originals(peer))
+
+    def test_timed_release_keeps_thumbnail_then_reopens_original_by_unchanged_note_link(self):
+        for protocol in ('webdav', 'smb'):
+            with self.subTest(protocol=protocol):
+                peer = self.client_for(protocol)
+                root = str(peer.root)
+                path = self.old(peer)
+                peer.put(NOTE, TEXT)
+                self.enable(peer, cleanup=True)
+                peer.remote.managed.tick()
+                self.assertEqual(self.status(peer)['counts'], {'retained': 1})
+                asset = peer.remote.stat(root, PATH)['asset_id']
+                peer.remote.managed.tick()
+                self.assertTrue(path.is_file(), 'Recent transfers have a full grace period')
+                self.expire(peer)
+                peer.remote.managed.tick()
+                state = self.status(peer)
+                self.assertEqual(state['counts'], {'released': 1}, state)
+                self.assertFalse(path.exists())
+                params = {'root': root, 'path': PATH}
+                preview = peer.request('GET', '/api/attachments/thumbnail', params=params).content
+                self.assertNotEqual(preview, image())
+                with Image.open(io.BytesIO(preview)) as thumb:
+                    self.assertEqual(thumb.format, 'WEBP')
+                    self.assertEqual(max(thumb.size), 256)
+                self.assertFalse(path.exists(), 'Grid preview must not transfer the original')
+                self.assertEqual(peer.request('GET', '/api/resolve', params={
+                    'target': '../' + PATH, 'source': NOTE,
+                }).json()['candidates'], [PATH])
+                full = peer.request('GET', '/api/media', params=params).content
+                self.assertEqual(hashlib.sha256(full).digest(), hashlib.sha256(image()).digest())
+                self.assertEqual(peer.remote.stat(root, PATH)['asset_id'], asset)
+                self.assertEqual(path.read_bytes(), image())
+                self.assertEqual((peer.root / NOTE).read_text(), TEXT)
+                peer.remote.clear_cache(root)
+                peer.remote.managed.tick()
+                self.assertTrue(path.is_file())
+                self.assertEqual(self.status(peer)['counts'], {'retained': 1})
+                self.assertEqual(self.preview(peer)['count'], 0)
+
+    def test_cleanup_fails_closed_on_faults_changes_shared_and_active_or_recent_copies(self):
+        for fault in ('offline', 'missing', 'corrupt', 'catalog', 'reference', 'busy', 'shared', 'unlinked', 'unreadable', 'changed', 'recent', 'broken'):
+            with self.subTest(fault=fault):
+                peer = self.client_for()
+                path = self.old(peer, data=b'invalid-image' if fault == 'broken' else image())
+                peer.put(NOTE, TEXT)
+                root = str(peer.root)
+                self.enable(peer, cleanup=True)
+                peer.remote.managed.tick()
+                self.expire(peer)
+                asset = peer.remote.stat(root, PATH)['asset_id']
+                remote = next(iter(originals(peer)))
+                if fault == 'offline':
+                    peer.dav.offline = True
+                elif fault == 'missing':
+                    del peer.dav.files[remote]
+                elif fault == 'corrupt':
+                    peer.dav.files[remote] = b'!' * len(image())
+                elif fault == 'catalog':
+                    del peer.dav.files[next(k for k in peer.dav.files if '/members/' in k)]
+                elif fault == 'reference':
+                    del peer.dav.files[next(k for k in peer.dav.files if k.endswith('.json') and '/members/' not in k)]
+                elif fault == 'unreadable':
+                    peer.put('Notebook/Unknown.md', b'\xff\xfe')
+                elif fault == 'unlinked':
+                    (peer.root / NOTE).unlink()
+                elif fault == 'busy':
+                    self.addCleanup(peer.remote.acquire_cache_read(root, asset))
+                elif fault == 'shared':
+                    peer.put('Notebook/Other.md', TEXT)
+                elif fault == 'changed':
+                    path.write_bytes(b'replacement')
+                elif fault == 'recent':
+                    self.assertEqual(peer.request('GET', '/api/media',
+                                                 params={'root': root, 'path': PATH}).content, image())
+                before = path.read_bytes()
+                peer.remote.managed.tick()
+                self.assertEqual(path.read_bytes(), before)
+                self.assertNotIn('released', self.status(peer)['counts'])
+                self.assertFalse(any(method == 'DELETE' for method, _ in peer.dav.calls))
+
+    def test_restart_with_equal_length_and_restored_mtime_never_releases_the_replacement(self):
+        peer = self.client_for()
+        root = str(peer.root)
+        path = self.old(peer)
+        peer.put(NOTE, TEXT)
+        self.enable(peer, cleanup=True)
+        peer.remote.managed.tick()
+        self.assertEqual(self.status(peer)['counts'], {'retained': 1})
+        self.expire(peer)
+        original = path.stat()
+        replacement = image()[:-1] + bytes([image()[-1] ^ 1])
+        path.write_bytes(replacement)
+        os.utime(path, ns=(original.st_atime_ns, original.st_mtime_ns))
+        self.assertEqual((path.stat().st_size, path.stat().st_mtime_ns),
+                         (original.st_size, original.st_mtime_ns))
+        # Simulate a filesystem without a useful change stamp. Even here the
+        # full hash, rather than A's receipt or timestamps, must protect B.
+        from vault_rag.managed_attachment_scope import identity
+        with peer.remote._db(root) as db:
+            db.execute('UPDATE managed_originals SET identity=?', (auto._json(identity(path.stat())),))
+        with patch.object(RemoteAttachments, '_loop', return_value=None):
+            fresh = RemoteAttachments(peer.config)
+        self.addCleanup(fresh.stop)
+        fresh.transports[SOURCE] = peer.transport
+        fresh.set_credentials(SOURCE, 'leafloom', SECRET, revision=CREDENTIAL_REVISION)
+        fresh.managed.tick()
+        self.assertEqual(fresh.managed.status(root)['counts'], {'conflict': 1})
+        self.assertEqual(path.read_bytes(), replacement)
+        self.assertEqual(peer.request('GET', '/api/media', params={'root':root, 'path':PATH}).content, replacement)
+        self.assertEqual(list(originals(peer).values()), [image()])
+        self.assertEqual((peer.root / NOTE).read_text(), TEXT)
+
+    def test_stopping_during_verification_preserves_the_only_local_original(self):
+        peer = self.client_for()
+        path = self.old(peer)
+        peer.put(NOTE, TEXT)
+        revision = self.enable(peer, cleanup=True)['revision']
+        peer.remote.managed.tick()
+        self.expire(peer)
+        verify = peer.remote.managed._verify_link
+
+        def stop(*args):
+            current = verify(*args)
+            peer.remote.managed.action(str(peer.root), revision, 'stop')
+            return current
+
+        with patch.object(peer.remote.managed, '_verify_link', stop):
+            peer.remote.managed.tick()
+        self.assertFalse(self.status(peer)['enabled'])
+        self.assertEqual(path.read_bytes(), image())
+        self.assertFalse(any(path.parent.glob('.leafloom-retire-*')))
+
+    def test_application_upload_and_direct_copy_share_policy_without_a_second_put(self):
+        peer = self.client_for()
+        self.enable(peer)
+        root = str(peer.root)
+        response = peer.request('POST', '/api/upload', params={
+            'name': 'Editor.png', 'central': 'true', 'root': root,
+        }, content=image()).json()
+        peer.remote.process_pending()
+        target = peer.root / response['path']
+        peer.remote.clear_cache(root)
+        self.assertEqual(target.read_bytes(), image())
+        self.old(peer)
+        for _ in range(3):
+            peer.remote.managed.tick()
+        self.assertEqual(self.status(peer)['counts'], {'retained': 2})
+        self.assertEqual(len(originals(peer)), 2)
+        self.assertEqual(sum(m == 'PUT' and u.endswith('.png') for m, u in peer.dav.calls), 2)
+        self.assertEqual(peer.remote.stat(root, response['path'])['storage_id'], SOURCE)
+
+    def test_interrupted_release_claim_is_recovered_but_never_overwrites_a_new_file(self):
+        for replacement in (True, False):
+            with self.subTest(replacement=replacement):
+                peer = self.client_for()
+                path = self.old(peer)
+                self.enable(peer, cleanup=True)
+                peer.remote.managed.tick()
+                marker = 'a' * 32
+                claim = path.with_name('.leafloom-retire-' + marker)
+                with peer.remote._db(str(peer.root)) as db:
+                    db.execute("UPDATE managed_originals SET state='releasing',claim=?", (marker,))
+                path.rename(claim)
+                if replacement:
+                    path.write_bytes(b'different')
+                peer.remote.managed.tick()
+                if replacement:
+                    self.assertEqual(path.read_bytes(), b'different')
+                    self.assertEqual(claim.read_bytes(), image())
+                    self.assertEqual(self.status(peer)['counts'], {'conflict': 1})
+                else:
+                    self.assertEqual(path.read_bytes(), image())
+                    self.assertFalse(claim.exists())
+                    self.assertEqual(self.status(peer)['counts'], {'retained': 1})
+
+
+if __name__ == '__main__':
+    unittest.main()

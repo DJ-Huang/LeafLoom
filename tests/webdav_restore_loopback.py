@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 from wsgiref.simple_server import WSGIRequestHandler, make_server
@@ -136,6 +137,66 @@ class LoopbackRestore(unittest.TestCase):
             self.assertEqual((vault / prior['path']).read_bytes(), b'old local original')
             self.assertEqual(later.read_bytes(), b'direct copy')
             self.assertEqual((vault / 'capture.md').read_text(), note)
+
+    def test_background_worker_finds_direct_copy_and_skill_link_after_opt_in(self):
+        from starlette.testclient import TestClient
+        from vault_rag import attachment_automation as auto
+        from vault_rag.web_server import create_app
+        vault = self.home / 'automatic'
+        (vault / '_attachments').mkdir(parents=True)
+        (vault / 'Media').mkdir()
+        config = LocalConfig(self.home / 'automatic-state')
+        root = str(vault)
+        config.save({'root': root, 'include_roots': ['']})
+        old = vault / '_attachments' / 'Archive.png'
+        old.write_bytes(b'previously local')
+        (vault / 'Media' / 'Untouched.png').write_bytes(b'not an attachment')
+        # Only shorten the clock. Do not call process_pending, poll or tick.
+        with patch.object(auto, 'SETTLE', 0), patch.object(auto, 'INTERVAL', 1):
+            app = create_app(config, start_background=False)
+            remote = app.state.remote_attachments
+            self.addCleanup(remote.stop)
+            self.connect(remote, vault)
+            with TestClient(app, base_url=app.state.websites.ui_origin, client=('127.0.0.1', 2346)) as client:
+                client.get('/')
+                headers = {'X-Vault-CSRF': client.get('/api/session').json()['csrf']}
+                endpoint = '/api/attachments/storage/automation'
+                def action(kind, **values):
+                    response = client.post(endpoint, headers=headers, json={'root': root, 'action': kind, **values})
+                    self.assertEqual(response.status_code, 200, response.text)
+                    return response.json()
+                preview = action('preview', storage_id=SOURCE, folders=['Media'])
+                self.assertEqual(preview['paths'], ['_attachments/Archive.png'])
+                self.assertFalse(list(self.share.rglob('*.png')))
+                state = action('enable', token=preview['token'], include_existing=True, cleanup=False,
+                               batch=8, days=30, confirmed=True)
+                (vault / '_attachments' / 'New.png').write_bytes(b'new copy')
+                linked = vault / 'Media' / 'Picture.png'
+                linked.write_bytes(b'explicitly linked')
+                note = '# Capture\n\n![[_attachments/New.png]]\n\n![linked](Media/Picture.png)\n'
+                app.state.mcp_access.configure('local', enabled=True, write=True)
+                skill = {'Authorization':'Bearer ' + (config.directory / 'leafloom-skill-token').read_text().strip()}
+                created = client.post('http://127.0.0.1:' + str(config.data.get('port', 18080)) + '/api/leafloom/note-create',
+                                      headers=skill, json={'path':'capture.md', 'text':note,
+                                                           'workspace_revision':config.data['revision']})
+                self.assertEqual(created.status_code, 200, created.text)
+                deadline = time.monotonic() + 25
+                while time.monotonic() < deadline:
+                    current = client.get(endpoint, params={'root': root}).json()
+                    if current['counts'].get('retained') == 3:
+                        break
+                    time.sleep(.15)
+                self.assertEqual(current['counts'], {'retained': 3}, current)
+                self.assertCountEqual([p.read_bytes() for p in self.share.rglob('*.png')],
+                                      [old.read_bytes(), linked.read_bytes(), b'new copy'])
+                self.assertEqual((vault / 'capture.md').read_text(), note)
+                for name in ('_attachments/Archive.png', '_attachments/New.png', 'Media/Picture.png'):
+                    result = client.get('/api/media', params={'root':root, 'path':name})
+                    self.assertEqual(result.status_code, 200)
+                    self.assertEqual(result.content, (vault / name).read_bytes())
+                    self.assertEqual(remote.stat(root, name)['storage_id'], SOURCE)
+                action('stop', revision=state['revision'])
+                self.assertFalse(client.get(endpoint, params={'root':root}).json()['enabled'])
 
     def test_real_dav_range_on_either_side_of_the_materialization_cap(self):
         from starlette.testclient import TestClient

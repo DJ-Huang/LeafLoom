@@ -27,9 +27,7 @@ def _check(remote, root, source_id, directory, provider):
         raise ConflictError('Attachment reference namespace changed')
 
 
-def publish(remote, root, source_id, asset_id, provider, *, verified_directories=None):
-    directory = _directory(remote, root, source_id)
-    _check(remote, root, source_id, directory, provider)
+def _reference_payload(remote, root, source_id, asset_id):
     with remote.lock, remote._db(root) as db:
         row = db.execute('SELECT * FROM assets WHERE id=? AND source_id=?', (asset_id, source_id)).fetchone()
         if not row:
@@ -43,7 +41,13 @@ def publish(remote, root, source_id, asset_id, provider, *, verified_directories
         raise ValueError('Attachment reference record is too large')
     if len(aliases) > 512 or len(ids) > 512:
         raise ValueError('Too many attachment reference aliases')
-    key = hashlib.sha256(data).hexdigest()
+    return hashlib.sha256(data).hexdigest(), data
+
+
+def publish(remote, root, source_id, asset_id, provider, *, verified_directories=None):
+    directory = _directory(remote, root, source_id)
+    _check(remote, root, source_id, directory, provider)
+    key, data = _reference_payload(remote, root, source_id, asset_id)
     if verified_directories is None:
         provider.ensure_directory(directory)
     _check(remote, root, source_id, directory, provider)

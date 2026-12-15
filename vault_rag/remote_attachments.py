@@ -27,6 +27,8 @@ from vault_rag.platform_support import is_link, path_key, private_file_mode, mov
 from vault_rag.remote_webdav import RemoteStorageError, WebDAVSource, remote_path, validate_source
 from vault_rag.attachment_scan_policy import SCAN_INTERVAL, STARTUP_GRACE, retry_interval, in_scan_scope, register_scan_scope
 from vault_rag.remote_ignore import RemoteIgnore
+from vault_rag.attachment_automation import ManagedOriginals, SCHEMA as MANAGED_SCHEMA
+from vault_rag.managed_attachment_scope import identity as managed_identity
 from vault_rag.attachment_policy import AttachmentTypeError, DEFAULT_EXTENSIONS, allows, extensions_for, normalize_extensions, register_policy, require_allowed
 
 
@@ -98,6 +100,7 @@ class RemoteAttachments:
         # including after restart; neither a persisted owner nor a token is enough.
         self.authorize_owner=None
         self.stopped=threading.Event();self.wake=threading.Event()
+        self.managed=ManagedOriginals(self)
         self.thread=threading.Thread(target=self._loop,daemon=True,name='remote-attachment-outbox')
         self.thread.start()
 
@@ -153,6 +156,7 @@ class RemoteAttachments:
             identity=(path.stat().st_dev,path.stat().st_ino)
             prepare=self.schema_ready.get(str(path))!=identity or version!=1
             if prepare:
+                connection.executescript(MANAGED_SCHEMA)
                 connection.executescript('''
                     CREATE TABLE IF NOT EXISTS sync_checkpoints(source_id TEXT PRIMARY KEY, source_revision TEXT NOT NULL, last_success REAL NOT NULL);
                     CREATE TABLE IF NOT EXISTS discovery_changes(source_id TEXT NOT NULL,path TEXT NOT NULL,changed_at REAL NOT NULL,PRIMARY KEY(source_id,path));
@@ -636,8 +640,11 @@ class RemoteAttachments:
 
     @staticmethod
     def _reserved_paths(db,source_id):
-        reserved=set()
-        for record in db.execute('SELECT payload FROM jobs'):
+        reserved={row[0] for row in db.execute('SELECT path FROM managed_orphans WHERE source=?',(source_id,))}
+        # Background original transfers have a separate journal. Do not
+        # rediscover their half-written or quarantined bytes as new originals.
+        for record in db.execute('SELECT payload FROM jobs UNION ALL SELECT journal FROM managed_originals '
+                                 'WHERE source=? AND journal IS NOT NULL',(source_id,)):
             job=json.loads(record[0])
             if job.get('source_id')!=source_id:continue
             reserved.update(job.get('remote_orphans',[]))
@@ -1110,7 +1117,9 @@ class RemoteAttachments:
                 logical=relative(path)
                 has_remote=db.execute(
                     "SELECT 1 FROM aliases al JOIN assets a ON a.id=al.asset_id WHERE al.path=? AND a.source_id!='local' "
-                    "AND (a.state='pending' OR EXISTS (SELECT 1 FROM cache c WHERE c.asset_id=a.id AND c.file='vault:'||al.path))",
+                    "AND (a.state='pending' OR EXISTS (SELECT 1 FROM cache c WHERE c.asset_id=a.id AND c.file='vault:'||al.path) "
+                    "OR EXISTS (SELECT 1 FROM managed_originals m WHERE m.path=al.path AND m.asset_id=a.id "
+                    "AND m.state IN ('retained','releasing','conflict')))",
                     (logical,)).fetchone()
                 has_local=db.execute(
                     "SELECT 1 FROM assets WHERE source_id='local' AND path=? AND state!='redirected'",
@@ -1132,9 +1141,26 @@ class RemoteAttachments:
                     self._upsert(db,'local',{'path':row['path'],'size':info.st_size,'mtime':str(info.st_mtime_ns)})
                     row=self._resolve(db,asset_id=row['id'])
             cache=db.execute('SELECT verified FROM cache WHERE asset_id=?',(row['id'],)).fetchone()
+            local_override=False
+            if not cache and row['source_id']!='local':
+                held=db.execute("SELECT path,identity,state,sha256 FROM managed_originals "
+                                "WHERE asset_id=? AND state IN ('retained','conflict')", (row['id'],)).fetchone()
+                if held:
+                    try:
+                        info=self.config.path_for(held['path']).lstat()
+                        unchanged=(_json(managed_identity(info))==held['identity'] and row['sha256']==held['sha256'])
+                        if unchanged and held['state']=='retained' and row['state']=='ready':
+                            cache={'verified':row['updated']}
+                        elif path==held['path'] and not asset_id and not source_id and statlib.S_ISREG(info.st_mode):
+                            # An edited or sole remaining *original* is not a
+                            # disposable cache. Keep the note readable locally
+                            # without relabeling the remote object as healthy.
+                            local_override=True
+                    except OSError:pass
             partial=db.execute('SELECT MAX(verified) AS verified FROM ranges WHERE asset_id=?',(row['id'],)).fetchone()
             alias=db.execute('SELECT MIN(path) FROM aliases WHERE asset_id=?',(row['id'],)).fetchone()[0]
         result=self._public_asset(row,bool(cache),alias or '')
+        if local_override:result['managed_local_override']=True
         if cache:result.update(last_verified=cache['verified'],offline=self.connections.get(row['source_id'],{}).get('state') in {'unreachable','auth_required'})
         elif partial['verified'] is not None:result.update(cache_state='partial',last_verified=partial['verified'])
         return result
@@ -1319,6 +1345,8 @@ class RemoteAttachments:
     def _cached(self,root,row,*,cache_first=False):
         with self._db(root) as db:
             self._require_current(self._resolve(db,asset_id=row['id']),row)
+            held=self.managed.local_copy(db,root,row)
+            if held is not None:return held
             item=db.execute('SELECT * FROM cache WHERE asset_id=?',(row['id'],)).fetchone()
             path=None;verified=0
             if item:
@@ -1426,8 +1454,9 @@ class RemoteAttachments:
                     raise ConflictError('A local file appeared while caching the attachment') from None
                 finally:temporary.unlink(missing_ok=True)
                 private_file_mode(destination)
-                db.execute('INSERT OR REPLACE INTO cache(asset_id,file,size,sha256,etag,mtime,accessed,verified,identity) VALUES(?,?,?,?,?,?,?,?,?)',
-                           (row['id'],cache_key,row['size'],result['sha256'],row['etag'],row['mtime'],time.time(),time.time(),_json(_version(destination.stat()))))
+                if not (use_vault and self.managed.reopened(db,root,current,alias,destination,result['sha256'])):
+                    db.execute('INSERT OR REPLACE INTO cache(asset_id,file,size,sha256,etag,mtime,accessed,verified,identity) VALUES(?,?,?,?,?,?,?,?,?)',
+                               (row['id'],cache_key,row['size'],result['sha256'],row['etag'],row['mtime'],time.time(),time.time(),_json(_version(destination.stat()))))
                 db.execute('UPDATE assets SET sha256=?,updated=? WHERE id=?',(result['sha256'],time.time(),row['id']))
             with self.lock:self._evict(root,keep=row['id'])
             self._connection_ready(root,row['source_id'],context=provider.connection_context)
@@ -1563,6 +1592,9 @@ class RemoteAttachments:
         return sum(p.stat().st_size for p in directory.iterdir() if not is_link(p) and p.is_file())
 
     def _job_save(self,db,value):
+        if value['kind']=='managed':
+            self.managed.save_journal(db,value)
+            return
         # Explicit cancel removes the durable job; do not recreate it from an
         # in-flight worker that finishes after DELETE.
         if value['id'] in self.cancelled or value.get('state')=='cancelled':
@@ -1897,10 +1929,14 @@ class RemoteAttachments:
             value['state']='completed';value['verified']=True;value.pop('error',None)
             for field in ('retry_attempts','next_retry_at','retry_paused'):value.pop(field,None)
             self._job_save(db,value)
+            # A managed copy is a user-retained original, not an LRU entry.
+            # An interrupted/invalid policy must never authorize local deletion.
+            try:managed=self.managed.retain_upload(db,root,value)
+            except (ConflictError,OSError,ValueError,RemoteStorageError):managed=True
         # Staging under `_attachments` backs the pending note link. After promote,
         # keep note-sized images as vault cache so embeds stay local; drop larger
         # / non-image staging so the device keeps membership + thumbnails only.
-        self._drop_upload_staging(root,value)
+        if not managed:self._drop_upload_staging(root,value)
         staged.unlink(missing_ok=True)
         self._connection_ready(root,value['source_id'],context=provider.connection_context)
 
@@ -2019,6 +2055,7 @@ class RemoteAttachments:
                 self.poll_connections()
                 self.poll_scans()
                 self.process_pending()
+                self.managed.tick()
             except Exception:pass  # Persisted job states contain sanitized errors.
 
     def process_pending(self):
@@ -2306,6 +2343,12 @@ class RemoteAttachments:
 
     def _finish_release(self,value,item):
         """Authority is on the server; local originals are removed unless the user caches them."""
+        if value['kind']=='managed':
+            with self.lock,self._db(value['root']) as db:
+                self._check_job(value)
+                self._activate_redirects(db,item['asset_id'])
+                self.managed.keep(db,value,item)
+            return
         root=value['root'];self._root(root);item['state']='released';item.pop('release_file',None)
         with self.lock,self._db(root) as db:
             db.execute('UPDATE assets SET state=\'ready\',updated=? WHERE id=?',(time.time(),item['asset_id']))

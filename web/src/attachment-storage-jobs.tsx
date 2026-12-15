@@ -15,6 +15,7 @@ const jobKey=(job:Job)=>job.job_id||job.id;
 export function AttachmentStorageJobs({root,storages,disabled}:{root:string,storages:{storage_id:string,name:string,enabled:boolean}[],disabled:boolean}){
  useLocale();
  const enabled=storages.filter(item=>item.enabled);
+ const [acknowledged,acknowledge]=useState('');
  const speedMarks=useRef(new Map<string,SpeedMark>());
  const [jobs,setJobs]=useState<Job[]>([]),[target,setTarget]=useState(''),[pathsText,setPathsText]=useState(''),[busy,setBusy]=useState(false),[activity,setActivity]=useState<Activity>(''),[elapsed,setElapsed]=useState(0),[error,setError]=useState(''),[openDetails,setOpenDetails]=useState<Record<string,boolean>>({}),[dismissed,setDismissed]=useState<Record<string,boolean>>({});
  const decorate=(values:Job[])=>{
@@ -101,7 +102,11 @@ export function AttachmentStorageJobs({root,storages,disabled}:{root:string,stor
      {!!job.exclusions?.length&&<div className="attachment-storage-detail-block"><p className="setting-detail">{t('as.exclusions',{count:job.exclusions.length})}</p><ul>{job.exclusions.slice(0,200).map((item,index)=><li key={index}>{item.path}: <Diagnostic message={item.reason}/></li>)}</ul></div>}
      <p className="setting-detail">{t('as.previewLimit')}</p>
     </>}
-    <div className="attachment-storage-task-actions">{job.state==='planned'&&<button className="primary" disabled={busy||disabled} onClick={()=>void action(job,'execute')}>{t('as.executeMigration')}</button>}{['failed','interrupted','conflict','waiting_for_connection','waiting_for_auth','waiting_for_authorization'].includes(job.state)&&<button disabled={busy||disabled} onClick={()=>void action(job,'resume')}>{t('as.resumeMigration')}</button>}{(pending(job)||job.state==='planned')&&<button disabled={busy} onClick={()=>void action(job,'cancel')}>{t('取消')}</button>}</div>
+    {job.state==='planned'&&<label className="ao-check">
+     <input type="checkbox" checked={acknowledged===jobKey(job)} disabled={busy||disabled}
+      onChange={event=>acknowledge(event.target.checked?jobKey(job):'')}/>{t('as.confirmRelease')}
+    </label>}
+    <div className="attachment-storage-task-actions">{job.state==='planned'&&<button className="primary" disabled={busy||disabled||acknowledged!==jobKey(job)} onClick={()=>void action(job,'execute')}>{t('as.executeMigration')}</button>}{['failed','interrupted','conflict','waiting_for_connection','waiting_for_auth','waiting_for_authorization'].includes(job.state)&&<button disabled={busy||disabled} onClick={()=>void action(job,'resume')}>{t('as.resumeMigration')}</button>}{(pending(job)||job.state==='planned')&&<button disabled={busy} onClick={()=>void action(job,'cancel')}>{t('取消')}</button>}</div>
    </section>;})}{!visible.length&&!busy&&<p className="setting-detail">{t('as.noTasks')}</p>}
  </section>;
 }

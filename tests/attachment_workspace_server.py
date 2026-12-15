@@ -68,7 +68,15 @@ if os.environ.get('LEAFLOOM_TOOLS_DESIGN')=='1':
 port=int(os.environ['LEAFLOOM_ATTACHMENT_TEST_PORT'])
 if port==18080:raise ValueError('Do not use the user service port')
 config=LocalConfig(home/'state');config.save({'root':str(root),'port':port,'include_roots':['']})
-Preferences(config.directory).save({'locale':'en','guide':{'step':'done','dismissed':True}},root=root)
+if os.environ.get('LEAFLOOM_AUTO_UPLOAD_TEST') == '1':
+    from vault_rag import attachment_automation
+    attachment_automation.SETTLE = 0
+    attachment_automation.INTERVAL = 1
+    (root / '_attachments').mkdir(exist_ok=True)
+    preview = root / '_attachments' / 'Coast.png'
+    Image.new('RGB', (620, 420), '#17674e').save(preview)
+    (root / 'Notes' / 'Coast.md').write_text('![[_attachments/Coast.png]]', encoding='utf-8')
+Preferences(config.directory).save({'locale':os.environ.get('LEAFLOOM_TEST_LOCALE', 'en'),'guide':{'step':'done','dismissed':True}},root=root)
 runtime=Runtime(config);runtime.catalog.scan()
 def changed(*paths):
  runtime.catalog.apply(list(paths));runtime.publish('files',list(paths))
