@@ -21,7 +21,7 @@ After installation, reading, editing, graphs and keyword search are available.
 
 ## If it does not work
 
-Semantic search additionally requires BGE-M3. Source development needs Node 22+ and uv; see [development setup](../../DESKTOP.md#source-development).
+Semantic search additionally requires BGE-M3. Source development needs Node 22.13+ and uv; see [development setup](../../DESKTOP.md#source-development).
 
 ## Next steps
 

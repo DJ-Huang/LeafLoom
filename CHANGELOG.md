@@ -4,9 +4,10 @@
 
 ## Unreleased
 
-- Add a device-local, opt-in original upload queue for the managed folder and explicitly linked media in approved folders. Existing files require a preview and separate selection. Optional timed image removal rechecks the server bytes, mappings and local version first.
+- Add a device-local, opt-in original upload queue for the managed folder and explicitly linked media in approved folders. Existing files require a preview and separate selection.
+- Show verified files per batch, the active original and failed items separately from catalog sync. Recover a pending verification across restart without uploading the same bytes again.
+- Optionally release idle local images, playable videos and PDFs after checking the original, mapping, local version, activity and a separate preview. Unsupported or unverified files stay local.
 - Distinguish list and metadata sync from original transfers and manual migration. Refine the Downloads layout, settings, workspace status messages and narrow-screen controls.
-
 - Speed up quick search by scoring matches before building excerpts. Keep the same ranking, tie order and excerpts.
 - Save a SHA-256 list from the migration preview and check originals directly on the selected server. Missing mappings, missing files, conflicting checksums and unavailable servers have distinct results.
 - Revalidate interrupted migrations before releasing local originals. Keep changed vault files during cache cleanup and isolate queued uploads from subsequent edits.

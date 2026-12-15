@@ -4,7 +4,7 @@
 
 ## Run a safe copy
 
-Use Python 3.12, uv, Node 22+ (tested with Node 24), npm and a sandbox-capable Chromium browser. Run from the repository root. The following uses a POSIX shell; Windows users can set the same variables in PowerShell and use `.venv\Scripts\python.exe`. Use an empty, private directory and a drive with several GiB of free space for the upload fixtures.
+Use Python 3.12, uv, Node 22.13+ (tested with Node 24), npm and a sandbox-capable Chromium browser. Run from the repository root. The following uses a POSIX shell; Windows users can set the same variables in PowerShell and use `.venv\Scripts\python.exe`. Use an empty, private directory and a drive with several GiB of free space for the upload fixtures.
 
 ```sh
 uv sync --locked --python 3.12 --extra publish
@@ -39,9 +39,19 @@ For a manual web check, start `npm run dev --prefix web -- --host 127.0.0.1 --po
 "$LEAFLOOM_TEST_PYTHON" tests/webdav_restore_loopback.py -v
 node tests/frontend_restore_originals.cjs
 node tests/frontend_automation.cjs
+node tests/frontend_attachment_progress.cjs
+node tests/frontend_media_posters.cjs
+# Optional: use a Chromium build that can record and play H.264.
+LEAFLOOM_H264_TEST=1 node tests/frontend_media_posters.cjs
 ```
 
 The WebDAV integration covers Skill note creation/update and explicit MCP/editor uploads with automation off, background discovery after opt-in, an independent upload-and-restore round trip, and real HTTP reads around the 64 MiB threshold. A plain disk copy or a Skill-authored link is not an explicit upload. The background-worker case only shortens scheduling delays; it does **not** call the worker manually. Unit cases deliberately control time and inject faults, including an unchanged-size and unchanged-mtime replacement across restart, a partial PUT, lost publication, offline recovery, stale consent, collisions, removed sources, unsupported dependencies, shared references, active reads and conflicting claims.
+
+### Separate preview and original checks
+
+The media fixture uses an actual renderer to create a small video, a larger one padded above 64 MiB with a valid container element, and a PDF. It runs twice for VP8/WebM and H.264/MP4. Padding tests the storage boundary, not sustained decoding performance. A local, on-demand PDF.js worker renders the first page of PDFs up to 32 MiB. A supported video decoder must produce a visible frame. Only a local, approved session can claim a short-lived preview job. For both media types, the backend compares independent first and last range reads with local bytes as well as rereading the full remote hash. A blank or unsupported preview leaves the local file intact. The separate WebP must be associated with this original and survive a restart. Drawing the grid must not restore originals. A new browser profile and separately restored state must still resolve the original links, stream the larger video and reproduce all three original hashes.
+
+The progress fixture holds the first read-back and the second PUT of two differently sized ZIPs over loopback HTTP. Verify 0/2, then 1/2. A deliberate 503 on the second read-back must stay at 1/2 after a real backend restart. Retry from the UI must reach 2/2 with two total PUTs, matching server and local hashes and no unrelated files. The summary endpoint reads the queue and bounded batch, not the vault filesystem. Only automatic uploads use this denominator. Paused or disabled automation, conflict, discovery, pending retry and completed work are distinct from catalog sync.
 
 The small-original path can materialize files up to the smaller of the configured cache budget and 64 MiB. Larger cold WebDAV reads use bounded ranges and require the correct 206 and Content-Range. The loopback test checks one byte below and above 64 MiB. A proxy that ignores Range, an expired account, an inaccessible share or a missing mapping is not fixed by clearing the browser cache. Protect the last copy, check server access and validate against a separate manifest before any cleanup. SMB coverage here uses an in-process filesystem-backed protocol double, not a physical SMB appliance.
 
@@ -70,6 +80,8 @@ The audit scripts write PNGs and JSON reports below `.cache/render-audit/` (igno
 | Settings | General, AI connection, attachments, original verification, templates, index, Skill, history and trash | Includes empty and failed verification results, not real account or operating-system integration |
 | Databases | Table, gallery, list, timeline, sparse data and board | These and the preceding four SPA rows total 45 states × 2 widths = 90 |
 | Original queue | Chinese desktop and narrow, English desktop, Japanese narrow | 8 captures; real UI consent, keyboard activation, preview, default-off choices, limits, queue, pause and repeat preview against synthetic DAV |
+| Original progress | Off, verifying, sending, collapsed toolbar, offline/retry, restart and completion | 28 captures across Chinese desktop and narrow, English desktop and Japanese narrow; delayed HTTP requests and a restarted backend |
+| Video and PDF | Persistent preview grid and both cold video players, WebM and MP4 runs | 6 captures; independent PDF and video hash, bounded Range and playback checks using synthetic media |
 | Downloads | Transfers, AI deliveries, archive and settings; long titles, loading, empty and failed states, keyboard, retry, cancel and clear | 29 samples at 320, 390, 768, 1024 and 1440 px; synthetic responses and recorded actions, not all languages at every width |
 | Recovery | Automatic and manual originals, missing original, corrupt original | Isolated HTTP restore cases; 7 captures. Corrupt bytes are not deliberately rendered |
 | Electron | Start/error/retry in three locales; home, folder, document, calendar, knowledge, graph, Web, Design, Downloads, attachments, grid, eight settings pages and two audience states | 30 real BrowserWindow states with production preloads and simulated IPC, not an installed application |
@@ -96,5 +108,7 @@ Linux x86-64, Python 3.12.16, SQLite 3.55.0. Baseline → optimized → optimize
 | 20,480 | 115,068.33 → 40,917.07 | 89,780.40 → 14,008.62 | 1,979.09 → 411.63 | 1,633.26 → 594.11 | 391.90 → 26.41 | 20,483 / 20,481 → 163 / 161 |
 
 Cold pulls fetched each member once. Warm pulls performed no member GETs; they still listed and checked the catalog. The optional reference mode also writes one immutable identity record per member and checks representative old IDs. Do not compare a doubled record count to the member-only timings above. No large media bodies or WAN latency are part of this workload.
+
+A separate, unpaired run with 20,480 members and 20,480 identity records fetched all 40,960 metadata bodies in 90.86 s on the cold pull, then zero in 21.51 s on refresh. Manifest opens were 165 and 163. This measures the additional identity workload, not a speedup relative to the table.
 
 A separate 20,480-note search run (nine queries of each kind) measured title lookup 112.56 → 17.92 ms, English body 115.81 → 56.14 ms, Chinese body 103.06 → 13.44 ms and no match 70.80 → 53.36 ms. Ranking and excerpt behavior have separate regression tests. Full note indexing did **not** consistently improve: in the paired run, median scan was 7,950.73 → 8,520.55 ms. These local samples do not establish NAS throughput, startup speed or an across-the-board speedup.

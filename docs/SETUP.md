@@ -17,7 +17,7 @@
 
 ## 源码开发
 
-将仓库放到可写的本机目录，预装 **Node 22+（含 npm）和 uv**：
+将仓库放到可写的本机目录，预装 **Node 22.13+（含 npm）和 uv**：
 
 - **Windows：** 双击根目录 `Dev.cmd`。
 - **Mac：** 双击 `Dev.command`，或在仓库目录运行 `sh Dev.sh`。若复制或下载后丢失执行权限，先运行 `chmod +x Dev.command Dev.sh`。
