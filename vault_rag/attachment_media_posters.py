@@ -100,7 +100,10 @@ class MediaPosters:
         # The event carries no name, capability, server URL or credential.
         publish = getattr(self.remote.runtime, 'publish', None)
         if callable(publish):
-            publish('attachment-preview')
+            try:
+                publish('attachment-preview')
+            except Exception:
+                pass  # A disconnected view can claim its work on reconnect.
         return None
 
     def claim(self, root):

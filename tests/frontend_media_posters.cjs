@@ -7,7 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {root, fixture} = require('./render_fixture.cjs');
 const {chromium} = require('../desktop/node_modules/playwright-core');
-const out = path.join(root, '.cache/render-audit/media');
+const mp4 = process.env.LEAFLOOM_H264_TEST === '1';
+const out = path.join(root, mp4 ? '.cache/render-audit/media-mp4' : '.cache/render-audit/media');
 const labels = JSON.parse(fs.readFileSync(path.join(root,'vault_rag/locales/en.json'),'utf8'));
 fs.mkdirSync(out,{recursive:true});
 const report = {captures:[], originals:[]};
@@ -21,11 +22,11 @@ const read = async request => {
   assert.equal(response.status(),200,(await response.text()).slice(0,240));
   return response.json();
 };
-async function record() {
+async function record(mimeType) {
   const canvas = document.createElement('canvas');
   canvas.width=432;canvas.height=240;
   const paint = canvas.getContext('2d'), stream=canvas.captureStream(10);
-  const recorder = new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'});
+  const recorder = new MediaRecorder(stream,{mimeType});
   const chunks = [];
   recorder.ondataavailable = e=>chunks.push(e.data);
   const done = new Promise(resolve=>recorder.onstop=resolve);
@@ -55,7 +56,7 @@ async function main() {
     const headers={'X-Vault-CSRF':session.csrf};
     const post=(path, data)=>read(page.request.post('/api/media-fixture/'+path,{headers,data,timeout:60000}));
     const facts=()=>read(page.request.get('/api/media-fixture'));
-    const {names,sha256}=await post('seed', Buffer.from(await page.evaluate(record),'base64'));
+    const {names,sha256}=await post('seed', Buffer.from(await page.evaluate(record,mp4?'video/mp4;codecs=avc1.42E01E':'video/webm;codecs=vp8'),'base64'));
     await page.reload();
     await page.locator('.sidebar-tools button').first().click();
     await page.locator('.settings-nav nav button').nth(2).click();
@@ -128,7 +129,7 @@ async function main() {
       await link.click({modifiers:['Control']});
       assert.deepEqual((await (await resolution).json()).candidates,[name]);
       const media='/api/media?'+new URLSearchParams({root:current.config.root,path:name});
-      if(name.endsWith('.webm')){
+      if(!name.endsWith('.pdf')){
         await restored.waitForFunction(()=>document.querySelector('.media-view video')?.videoWidth===432);
         await restored.locator('.media-view video').evaluate(async el=>{await el.play();el.pause();});
         await shot(restored,title+'-original.png');

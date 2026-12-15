@@ -55,7 +55,9 @@ def serve(port, static_dir):
         vault = dav.home / 'vault'
         folder = vault / '_attachments'
         folder.mkdir(parents=True)
-        names = ['_attachments/Sunrise.webm', '_attachments/Lagoon.webm', '_attachments/Plan.pdf']
+        mp4 = os.environ.get('LEAFLOOM_H264_TEST') == '1'
+        ext = '.mp4' if mp4 else '.webm'
+        names = ['_attachments/Sunrise'+ext, '_attachments/Lagoon'+ext, '_attachments/Plan.pdf']
         note = '# Harbour\n\n' + '\n\n'.join(f'[{Path(name).stem}]({name})' for name in names) + '\n'
         (vault / 'note.md').write_text(note, encoding='utf-8')
         app, runtime, remote = service(dav, port, static_dir, vault)
@@ -66,14 +68,15 @@ def serve(port, static_dir):
         @app.post('/api/media-fixture/seed')
         async def seed(request: Request):
             data = await request.body()
-            if not data.startswith(b'\x1aE\xdf\xa3') or len(data) > 1024**2 or digests:
-                raise ValueError('Expected a small synthetic WebM')
+            matches = data[4:8] == b'ftyp' if mp4 else data.startswith(b'\x1aE\xdf\xa3')
+            if not matches or len(data) > 1024**2 or digests:
+                raise ValueError('Expected a small synthetic recording')
             (vault / names[0]).write_bytes(data)
             with (vault / names[1]).open('wb') as output:
                 output.write(data)
-                # EBML Void with a 64 MiB body; exercise streaming without a
+                # MP4 free or EBML Void with a 64 MiB body; exercise streaming without a
                 # minute of recording or a large binary checked into Git.
-                output.write(b'\xec\x14\x00\x00\x00')
+                output.write(b'\x04\x00\x00\x08free' if mp4 else b'\xec\x14\x00\x00\x00')
                 output.seek(64 * 1024**2 - 1, 1)
                 output.write(b'\0')
             image = Image.new('RGB', (480, 720), '#edf1ec')
@@ -109,7 +112,7 @@ def serve(port, static_dir):
             return {'posters': previews, 'cache': cache, 'ranges': ranges, 'counts': status['counts'],
                     'reasons': [i['reason'] for i in status['items']], 'issue': status['issue'],
                     'aliases': [(vault / name).is_file() for name in names],
-                    'server_ranges': [r for path, r in dav.gets if r and path.endswith(('.webm', '.pdf'))],
+                    'server_ranges': [r for path, r in dav.gets if r and path.endswith((ext, '.pdf'))],
                     'note_unchanged': (vault / 'note.md').read_text(encoding='utf-8') == note}
 
         @app.post('/api/media-fixture/restore')
@@ -140,7 +143,7 @@ def serve(port, static_dir):
                             'ranges': db.execute("SELECT COUNT(*) FROM ranges").fetchone()[0],
                             'posters': db.execute("SELECT COUNT(*) FROM managed_posters").fetchone()[0],
                             'mapping_preserved': same,
-                            'media_ranges': [r for path, r in target.gets if r and path.endswith('.webm')]}
+                            'media_ranges': [r for path, r in target.gets if r and path.endswith(ext)]}
 
             before = cold()
             assert before['mapping_preserved'] and not any(before['aliases'])
