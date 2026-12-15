@@ -1,12 +1,12 @@
 import {useEffect, useRef, useState} from 'react';
-import {CloudUpload, Pause, RefreshCw} from 'lucide-react';
+import {ArrowRight, CheckCircle2, CloudUpload, FolderOpen, Pause, RefreshCw, Server as ServerIcon} from 'lucide-react';
 import {api, invalidate} from './api';
 import {t, useLocale} from './i18n';
 import {SettingGroup, StatusNotice} from './settings-ui';
 import './attachment-automation.css';
 
-type Server = {storage_id: string; name: string; enabled: boolean; password_saved: boolean};
-type Review = {token: string; source: string; count: number; bytes: number; paths: string[]; existing: number; managed_folder: string};
+type Server = {storage_id: string; name: string; enabled: boolean; password_saved: boolean; connection?: {state?: string}};
+type Review = {token: string; source: string; count: number; bytes: number; paths: string[]; folders: string[]; existing: number; managed_folder: string};
 type Status = {
   enabled: boolean; revision: string; source: string; folders: string[]; cleanup: boolean; media?: boolean; days: number; batch: number;
   checked?: number; running: boolean; issue: string; counts: Record<string, number>;
@@ -28,12 +28,24 @@ export function AttachmentAutomation({root, server, disabled}: {
   const [days, setDays] = useState('30');
   const [batch, setBatch] = useState('8');
   const [error, setError] = useState('');
+  const [line, setLine] = useState<number>();
+  const [project, setProject] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  const [tested, setTested] = useState('');
+  const reviewTitle = useRef<HTMLHeadingElement>(null);
+  const issue = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState('');
   const [reload, setReload] = useState(0);
   const active = useRef<AbortController | null>(null);
   const version = useRef(0);
   const initial = useRef(true);
-  useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => () => {active.current?.abort(); active.current = null;}, []);
+  useEffect(() => {
+    const entry = error ? issue.current : review ? reviewTitle.current : null;
+    if (!entry) return;
+    entry.scrollIntoView({block:'nearest'});
+    entry.focus({preventScroll:true});
+  }, [error, review]);
   useEffect(() => {
     const controller = new AbortController();
     const {signal} = controller;
@@ -48,6 +60,7 @@ export function AttachmentAutomation({root, server, disabled}: {
         if (signal.aborted || started !== version.current) return;
         if (initial.current) {
           setFolders(result.folders.join('\n'));
+          setExpanded(!!result.folders.length);
           setBatch(String(result.batch));
           setDays(String(result.days));
           initial.current = false;
@@ -75,23 +88,53 @@ export function AttachmentAutomation({root, server, disabled}: {
     (!cleanup || (Number.isInteger(+days) && +days >= 1 && +days <= 3650));
   const locked = !!busy || disabled;
   const count = (value: number) => value.toLocaleString(locale);
-  async function run(action: 'preview' | 'enable' | 'stop' | 'check') {
-    if (active.current || !status || disabled || (action === 'enable' && (!review || !valid))) return;
+  const chosen = listFolders(folders);
+  const destination = status?.enabled && status.source !== server?.storage_id ?
+    t('ao.previous') : server?.name || t('as.local');
+  const revise = () => {
+    setReview(undefined);
+    setExisting(false);
+    setCleanup(false);
+    setLine(undefined);
+    setProject('');
+    setError('');
+  };
+  const jump = (id:string) => {
+    const entry = document.getElementById('setting-' + id);
+    entry?.scrollIntoView({block:'start'});
+    entry?.focus({preventScroll:true});
+  };
+
+  const manage = () => jump('attachment-storage');
+
+  async function run(action: 'preview' | 'enable' | 'stop' | 'check' | 'test', selected = chosen) {
+    if (active.current || !status || disabled || (action === 'enable' && (!review || !valid || !ready))) return;
     const controller = new AbortController();
     active.current = controller;
     version.current += 1;
     setBusy(action);
-    setError('');
+    if (action !== 'test') setError('');
     const {signal} = controller;
+    // Only read-only operations can time out on the client. Never abandon a
+    // confirmation then invite a repeat while the server may still commit it.
+    const timer = ['preview','test'].includes(action) ?
+      window.setTimeout(() => controller.abort(), 60000) : undefined;
     try {
-      if (action === 'preview') {
-        setReview(undefined);
-        setExisting(false);
-        setCleanup(false);
+      if (action === 'test') {
+        setTested('');
+        const result = await api<{state:string}>('attachments/storage/test',
+          {root, storage_id:server?.storage_id}, 'POST', {signal});
+        if (!signal.aborted) setTested(result.state === 'ready' ? 'ready' :
+          result.state === 'auth_required' ? 'auth_required' : 'unreachable');
+      } else if (action === 'preview') {
+        revise();
         const result = await api<Review>(endpoint, {
-          root, action, storage_id: server?.storage_id, folders: listFolders(folders),
+          root, action, storage_id: server?.storage_id, folders: selected,
         }, 'POST', {signal});
-        if (!signal.aborted && result.source === server?.storage_id) setReview(result);
+        if (!signal.aborted) {
+          if (result.source === server?.storage_id && result.token) setReview(result);
+          else setError('ao.error.target');
+        }
       } else {
         const options = action === 'enable' ? {
           token: review?.token, include_existing: existing, cleanup, media: cleanup, days: cleanup ? +days : 30,
@@ -100,40 +143,90 @@ export function AttachmentAutomation({root, server, disabled}: {
         const result = await api<Status>(endpoint, {root, action, ...options}, 'POST', {signal});
         if (!signal.aborted) {
           setStatus(result);
-          setReview(undefined);
-          setExisting(false);
-          setCleanup(false);
+          revise();
+          setTested('');
           invalidate();
           setReload(v => v + 1);
+          window.dispatchEvent(new Event('leafloom-original-progress'));
         }
       }
     } catch (reason) {
-      if (!signal.aborted) {
-        if (action === 'enable') setReview(undefined);
-        setError((reason as {status?: number}).status === 409 ? 'ao.reviewAgain' :
-          action === 'preview' ? 'ao.previewError' : 'ao.actionError');
-      }
+      if (active.current !== controller) return;
+      const {status:code, review:detail} = reason as {status?:number; review?:{kind?:string; line?:number; project?:string}};
+      const kind = detail?.kind;
+      if (action === 'enable') revise();
+      if (action === 'test') setTested('unreachable');
+      else if (signal.aborted) setError('ao.error.timeout');
+      else if (kind && ['target','vault','folder','folderLimit','credentials','access','project',
+        'managed','busy','limit','scan','changed','settings','types','excluded','timeout'].includes(kind)) {
+        setError('ao.error.'+kind);
+        if (kind === 'project' && typeof detail?.project === 'string') setProject(detail.project);
+        if (kind === 'folder' || kind === 'folderLimit') {
+          setLine(detail?.line);
+          setExpanded(true);
+        }
+      } else if (code === 409) setError('ao.reviewAgain');
+      else if (code === 403) setError('ao.error.session');
+      else setError(action === 'preview' ? 'ao.error.unknown' : 'ao.actionError');
     } finally {
-      if (!signal.aborted) {
+      window.clearTimeout(timer);
+      if (active.current === controller) {
         active.current = null;
         setBusy('');
       }
     }
   }
 
-  return <SettingGroup id="attachment-automation" title={t('ao.title')} description={t('ao.subtitle')}>
+  const blocked = !!tested && tested !== 'ready';
+  const resetFolders = () => { revise(); setFolders(''); setExpanded(false); };
+  const retryable = !status?.enabled && !!error && error !== 'ao.statusError' && ready;
+  return <SettingGroup id="attachment-automation" title={t('ao.title')}>
     <div className="ao-panel" aria-busy={!!busy}>
-      {error && <StatusNotice kind="error">{t(error)} {error === 'ao.statusError' &&
-        <button type="button" onClick={() => setReload(v => v + 1)}>{t('ao.reload')}</button>}</StatusNotice>}
       {!status && !error && <StatusNotice kind="busy">{t('attachments.checking')}</StatusNotice>}
-      {status && <>
+      {status && <div className="ao-hero">
         <div className="ao-bar">
-          <strong><CloudUpload size={17} aria-hidden="true"/>{t(status.enabled ? 'ao.on' : 'ao.off')}</strong>
-          {status.enabled && <button type="button" disabled={!!busy || disabled} onClick={() => void run('stop')}>
-            <Pause size={14} aria-hidden="true"/>{t('ao.stop')}</button>}
+          <div className="ao-target">
+            <span className="ao-symbol"><CloudUpload size={21} aria-hidden="true"/></span>
+            <div>
+              <strong className="ao-switch-state">{t(status.enabled ? 'ao.on' : 'ao.off')}</strong>
+              <p>{t('ao.to',{server:destination})}</p>
+            </div>
+          </div>
+          {status.enabled ?
+            <button type="button" disabled={locked} onClick={() => void run('stop')}>
+              <Pause size={14} aria-hidden="true"/>{t('ao.stop')}</button> :
+            !ready ? <button type="button" data-original-entry className="primary" disabled={locked} onClick={manage}>
+              <ServerIcon size={15}/>{t('ao.manage')}</button> :
+            !review && <button type="button" data-original-entry className="primary" disabled={locked || chosen.length > 16 || blocked}
+              onClick={() => void run('preview')}>{t('ao.preview')}<ArrowRight size={15} aria-hidden="true"/></button>}
         </div>
-        <p>{t('ao.to', {server: status.enabled && status.source !== server?.storage_id ?
-          t('ao.previous') : server?.name || t('as.local')})}</p>
+        {!status.enabled && !review && <p className="ao-intro">{t(ready ? 'ao.intro' : 'ao.chooseServer')}</p>}
+        {ready && <div className="ao-connection">
+          <span role="status" className={blocked?'ao-rejected':''}>{tested==='ready' ?
+            t('ao.tested') : blocked ? t('as.connectionState.'+tested) :
+            server?.connection?.state === 'ready' ? t('as.connectionState.ready') : t('ao.saved')}</span>
+          <button type="button" className="ao-text-link" disabled={locked} onClick={() => void run('test')}>
+            <RefreshCw size={13} aria-hidden="true"/>{t('as.test')}</button>
+          {blocked && <button disabled={locked} type="button" onClick={manage}>{t('ao.manage')}</button>}
+        </div>}
+      </div>}
+      {error && <div ref={issue} tabIndex={-1} className="ao-error">
+        <StatusNotice kind="error">
+          <strong>{t(error,{line:count(line||1)})}</strong>
+          {error==='ao.error.folder' && line && chosen[line-1] && <p dir="auto">{chosen[line-1]}</p>}
+          {error==='ao.error.project' && project && <p dir="auto">{project}</p>}
+          <div className="ao-actions">
+            {error === 'ao.statusError' && <button type="button" onClick={() => setReload(v => v + 1)}>{t('ao.reload')}</button>}
+            {retryable && <button type="button" disabled={locked || chosen.length > 16 || blocked}
+              onClick={() => void run('preview')}>{t('ao.retry')}</button>}
+            {retryable && chosen.length>0 && <button type="button" disabled={locked} onClick={resetFolders}>{t('ao.clear')}</button>}
+            {error==='ao.error.types' && <button type="button" onClick={()=>jump('attachment-types')}>{t('at.title')}</button>}
+            {['ao.error.target','ao.error.credentials','ao.error.settings'].includes(error) &&
+              <button type="button" disabled={locked} onClick={manage}>{t('ao.manage')}</button>}
+          </div>
+        </StatusNotice>
+      </div>}
+      {status && <>
         {status.enabled ? <>
           <p>{t('ao.settings', {batch: count(status.batch)})} {status.cleanup ?
             t(status.media ? 'ao.daysMedia' : 'ao.days', {days: count(status.days)}) : t('ao.keep')}</p>
@@ -145,20 +238,25 @@ export function AttachmentAutomation({root, server, disabled}: {
             <button type="button" disabled={locked || status.running} onClick={() => void run('check')}>
               <RefreshCw size={14} aria-hidden="true"/>{t('ao.check')}</button>
           </div>
-        </> : !ready ? <p className="setting-detail">{t('ao.chooseServer')}</p> : <>
-          <label className="ao-stack">{t('ao.linked')}
-            <textarea rows={2} disabled={locked} value={folders} placeholder={t('ao.example')}
-              onChange={event => { setFolders(event.target.value); setReview(undefined); }}/>
-          </label>
-          <p className="setting-detail">{t('ao.scope')}</p>
-          {listFolders(folders).length > 16 && <StatusNotice kind="error">{t('ao.folderLimit')}</StatusNotice>}
-          <div><button type="button" disabled={locked || listFolders(folders).length > 16}
-            onClick={() => void run('preview')}>{t('ao.preview')}</button></div>
+        </> : ready && <>
+          {!review && <details className="ao-folders" open={expanded} onToggle={event=>setExpanded(event.currentTarget.open)}>
+            <summary><FolderOpen size={15} aria-hidden="true"/>{t('ao.linked')}{chosen.length>0 && <span>{count(chosen.length)}</span>}</summary>
+            <label className="ao-stack"><span className="sr-only">{t('ao.linked')}</span>
+              <textarea rows={2} disabled={locked} value={folders} placeholder={t('ao.example')}
+                onChange={event => {setFolders(event.target.value);revise();}}/>
+            </label>
+            <p className="setting-detail">{t('ao.scope')}</p>
+            {chosen.length > 16 && <StatusNotice kind="error">{t('ao.folderLimit')}</StatusNotice>}
+            {chosen.length>0 && !error && <button type="button" disabled={locked} onClick={resetFolders}>{t('ao.clear')}</button>}
+          </details>}
           {review && <div className="ao-review">
+            <h4 ref={reviewTitle} tabIndex={-1}><CheckCircle2 size={17} aria-hidden="true"/>{t('ao.confirmScope')}</h4>
             <strong>{t('ao.reviewTarget', {folder: review.managed_folder, server: server?.name || t('as.unnamed')})}</strong>
-            <p role="status">{t('ao.summary', {
-              count: count(review.count), bytes: count(review.bytes), mapped: count(review.existing),
-            })}</p>
+            {review.folders?.length>0 && <p>{t('ao.linked')}: {review.folders.join(' · ')}</p>}
+            <p role="status">{review.count ? t('ao.summary', {
+              count: count(review.count), bytes: count(review.bytes),
+            }) : t('ao.empty')}</p>
+            {review.existing > 0 && <p className="setting-detail">{t('ao.mapped',{mapped:count(review.existing)})}</p>}
             {review.count > 0 && <>
               <details>
                 <summary>{t('ao.show')}</summary>
@@ -175,11 +273,14 @@ export function AttachmentAutomation({root, server, disabled}: {
               value={days} disabled={locked} onChange={event => setDays(event.target.value)}/></label>}
             <p>{t(cleanup ? 'ao.releaseHelp' : 'ao.keep')}</p>
             <p className="setting-detail">{t('ao.resume')}</p>
-            <div><button type="button" className="primary" disabled={locked || !valid || !ready}
-              onClick={() => void run('enable')}>{t(cleanup ? 'ao.enableRelease' : 'ao.enable')}</button></div>
+            <div className="ao-actions">
+              <button type="button" className="primary" disabled={locked || !valid || !ready || blocked}
+                onClick={() => void run('enable')}>{t(cleanup ? 'ao.enableRelease' : 'ao.enable')}</button>
+              <button type="button" disabled={locked} onClick={revise}>{t('ao.back')}</button>
+            </div>
           </div>}
         </>}
-        {busy && <StatusNotice kind="busy">{t(busy === 'preview' ? 'ao.reviewing' : 'ao.saving')}</StatusNotice>}
+        {busy && <StatusNotice kind="busy">{t(busy === 'preview' ? 'ao.reviewing' : busy === 'test' ? 'as.connecting' : 'ao.saving')}</StatusNotice>}
         {Object.keys(status.counts).length > 0 && <div className="ao-queue">
           <strong>{t('ao.queue')}</strong>
           <dl>{phases.filter(name => status.counts[name]).map(name => <div key={name}>

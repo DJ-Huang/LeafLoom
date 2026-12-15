@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 import {
-  AlertCircle, Check, CheckCircle2, CircleDashed, Copy, Download, FileArchive, FileDown,
+  AlertCircle, Check, CheckCircle2, CircleDashed, CloudUpload, Copy, Download, FileArchive, FileDown,
   FolderCheck, Layers3, Package, RefreshCw, RotateCcw, Settings, Trash2,
 } from 'lucide-react';
 import {api} from './api';
@@ -220,13 +220,13 @@ function StagingSettings({root}: {root: string}) {
   </section>;
 }
 
-export function AttachmentDownloads({root, active = true}: {root: string; active?: boolean}) {
+export function AttachmentDownloads({root, active = true, onStorage}: {root: string; active?: boolean; onStorage:()=>void}) {
   // Remount on workspace switches. A response from the previous vault must
   // never populate another vault's listing, handles, saved paths or settings.
-  return <DownloadCenter key={root} root={root} active={active}/>;
+  return <DownloadCenter key={root} root={root} active={active} onStorage={onStorage}/>;
 }
 
-function DownloadCenter({root, active}: {root: string; active: boolean}) {
+function DownloadCenter({root, active, onStorage}: {root: string; active: boolean; onStorage:()=>void}) {
   useLocale();
   const [data, setData] = useState<Listing>();
   const [busy, setBusy] = useState(false);
@@ -281,6 +281,7 @@ function DownloadCenter({root, active}: {root: string; active: boolean}) {
     <div className="dl-canvas">
       <WorkspaceHeading className="dl-heading" titleId="dl-title" title={t('dl.title')} description={t('dl.overview')}>
         <div className="dl-actions">
+          <button type="button" className="dl-originals" onClick={onStorage}><CloudUpload size={15}/>{t('dl.originals')}</button>
           <button onClick={retry}><RefreshCw size={15}/>{t('刷新')}</button>
           <button aria-controls="dl-settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(v => !v)}>
             <Settings size={15}/>{t('dl.settings')}</button>

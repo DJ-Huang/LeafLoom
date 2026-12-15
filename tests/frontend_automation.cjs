@@ -58,6 +58,8 @@ async function run(browser, locale, width, rows) {
     await page.locator('.sidebar-tools button').first().click();
     await page.locator('.settings-nav nav button').nth(2).click();
     await action('ao.preview').waitFor();
+    assert.equal(await panel.locator('.ao-stack textarea').isVisible(),false);
+    await panel.locator('.ao-folders summary').click();
     await panel.locator('.ao-stack textarea').fill('Campaign');
     await action('ao.preview').focus();
     await page.keyboard.press('Enter');

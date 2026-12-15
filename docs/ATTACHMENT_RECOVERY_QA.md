@@ -39,6 +39,7 @@ For a manual web check, start `npm run dev --prefix web -- --host 127.0.0.1 --po
 "$LEAFLOOM_TEST_PYTHON" tests/webdav_restore_loopback.py -v
 node tests/frontend_restore_originals.cjs
 node tests/frontend_automation.cjs
+node tests/frontend_upload_setup.cjs
 node tests/frontend_attachment_progress.cjs
 node tests/frontend_media_posters.cjs
 # Optional: use a Chromium build that can record and play H.264.
@@ -46,6 +47,18 @@ LEAFLOOM_H264_TEST=1 node tests/frontend_media_posters.cjs
 ```
 
 The WebDAV integration covers Skill note creation/update and explicit MCP/editor uploads with automation off, background discovery after opt-in, an independent upload-and-restore round trip, and real HTTP reads around the 64 MiB threshold. A plain disk copy or a Skill-authored link is not an explicit upload. The background-worker case only shortens scheduling delays; it does **not** call the worker manually. Unit cases deliberately control time and inject faults, including an unchanged-size and unchanged-mtime replacement across restart, a partial PUT, lost publication, offline recovery, stale consent, collisions, removed sources, unsupported dependencies, shared references, unresolved basename links, CSS URLs, possible plain-text and database references, active reads and conflicting claims. Conservative checks during local release do not expand permission to upload.
+
+### Setting up without transferring anything
+
+With a saved synthetic target, leave the optional folders empty. On the original screen, bad folders, missing credentials and review limits shared a generic error; another message combined project and vault changes. An online badge does not certify the local review, and zero candidates is not itself an error. The fixture uses a functioning server double and the real browser/HTTP settings entry path, not a physical NAS or installed profile. A successful first click returns only a 15-minute review. No server object or consent is created on failures. A retry invalidates any previous preview; even a late result cannot overwrite a newer decision.
+
+| Scenario | What to verify |
+| --- | --- |
+| Empty optional list, empty managed folder (including a new vault without this folder) | Destination and setup action above the fold. Zero backlog can be confirmed for new files. |
+| One old managed file | No automatic upload until confirmation; old-file and release options start off. A new settled file is eventually verified. |
+| Invalid second folder, unreadable project source | Show the bad entry or first vault-relative source only. Correct or clear the extra folders, fix the source, retry. Never return the provider URL, absolute path, exception text or credentials as a diagnostic. |
+| Folder occupied by a file or excluded, unsupported extension list, no credentials, stale root, review limit, missing read access, interrupted scan | Typed errors keep uploads off. Do not bypass dependency checks; restore permissions or correct the setting first. Skipped server cache files do not consume the review budget. |
+| Navigation | Keyboard activation from Downloads opens the same setting as the original-progress panel in Attachments. Confirming enables new-file checks; stopping never deletes a file. |
 
 ### Separate preview and original checks
 
@@ -79,6 +92,7 @@ The audit scripts write PNGs and JSON reports below `.cache/render-audit/` (igno
 | Workspaces | Calendar, knowledge and estimation, graph, Web, Design Studio, Downloads, attachment setup, grid, preview and list | Actual built SPA; page visibility, layout, selected interactions and unexpected network, console and page exceptions |
 | Settings | General, AI connection, attachments, original verification, templates, index, Skill, history and trash | Includes empty and failed verification results, not real account or operating-system integration |
 | Databases | Table, gallery, list, timeline, sparse data and board | These and the preceding four SPA rows total 45 states × 2 widths = 90 |
+| Upload setup | Chinese 1440/390, English 1280, Japanese 390 | 20 captures: top action, invalid folder, project blocker, confirmation, enabled. Clear and retry, keyboard entry, separate consent and no-backlog flows. |
 | Original queue | Chinese desktop and narrow, English desktop, Japanese narrow | 8 captures; real UI consent, keyboard activation, preview, default-off choices, limits, queue, pause and repeat preview against synthetic DAV |
 | Original progress | Off, verifying, sending, collapsed toolbar, offline/retry, restart and completion | 28 captures across Chinese desktop and narrow, English desktop and Japanese narrow; delayed HTTP requests and a restarted backend |
 | Video and PDF | Persistent preview grid and both cold video players, WebM and MP4 runs | 6 captures; independent PDF and video hash, bounded Range and playback checks using synthetic media |

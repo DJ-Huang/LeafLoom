@@ -2536,7 +2536,7 @@ aw.authPaused|请更新账号或密码以恢复同步|Update your account or pas
 aw.autoSyncHelp|启动使用已有列表。上传目录约每 2 小时检查，稳定归档逐步延至最长一周；空闲资料／分组拉取最长 6 小时，重启保留计划。完整核对立即绕过目录缓存；原件按需下载。 暂停只停止目录发现，完整核对仅检查所选范围。|Startup uses the saved list. Upload directories check about every 2 hours; stable archives back off up to one week, idle metadata/groups up to six hours. Schedules survive restart. Check all directories bypasses cache immediately; originals download on demand. Pausing stops directory discovery; full checks stay within the selected scope.|起動時は保存済み一覧を使用します。アップロード先は約2時間ごと、安定したアーカイブは最長1週間、資料・グループは最長6時間まで間隔を延ばし、再起動後も保持します。全確認はキャッシュをすぐに無視し、原本は必要時に取得します。 一時停止はディレクトリ検出のみを止め、全確認は選択範囲に限定します。
 aw.listUpdated|列表已更新，查看最新内容|List updated — show latest|一覧が更新されました。最新を表示
 as.simpleTitle|附件服务器|Attachment servers|添付サーバー
-as.simpleHelp|填写服务器地址和账号后可同步目录和元数据。要自动上传本地原件，请在下方预览并确认范围。|Server sync updates the list and metadata. To upload local originals automatically, review and confirm the scope below.|サーバー同期は一覧とメタデータを更新します。ローカル原本の自動送信には、下で対象を確認してください。
+as.simpleHelp|管理本机原件上传、服务器连接与文件保留方式。|Manage original uploads, server connections and local copies.|原本の自動送信、サーバー接続、端末のコピーを管理します。
 as.simpleAddressHelp|支持 WebDAV 地址或 smb://主机/共享目录，也可粘贴 Windows 共享路径。|Use a WebDAV address, smb://host/share, or a Windows shared-folder path.|WebDAV アドレス、smb://host/share、Windows 共有パスに対応します。
 as.connected|已连接，目录将在后台自动同步。|Connected. Directories will sync in the background.|接続しました。一覧はバックグラウンドで同期されます。
 as.latencyMs|往返约 {ms} ms|About {ms} ms round-trip|往復約 {ms} ms
@@ -3296,8 +3296,8 @@ ao.linked|额外的笔记媒体目录（可选）|Additional note media folders 
 ao.example|每行一个相对路径，例如：笔记/素材|One relative path per line, e.g. Notes/Media|1 行に相対パスを 1 つ入力。例：ノート/素材
 ao.scope|附件目录内仅上传允许的附件类型。额外目录最多 16 个，只上传 Markdown 笔记明确引用的图片、音视频和 PDF。跳过项目依赖、隐藏文件、链接和服务器缓存。|Only allowed attachment types in the managed folder. In up to 16 additional folders, only images, audio, video and PDFs explicitly linked from Markdown notes. Project dependencies, hidden files, symlinks and server caches are skipped.|管理フォルダーでは許可された添付形式のみが対象です。追加フォルダーは最大 16 件で、Markdown ノートが明示的に参照する画像、音声、動画、PDF のみを扱います。プロジェクト依存ファイル、隠しファイル、シンボリックリンク、サーバーキャッシュは除外します。
 ao.chooseServer|请先把已连接的服务器设为「新附件保存位置」，并保存凭据。仅更改位置不会上传已有的本地文件。|First select a connected server for new attachments and save its credentials. Changing the destination alone does not upload existing local files.|まず接続済みサーバーを新規添付の保存先に選び、認証情報を保存してください。保存先の変更だけでは既存ファイルは送信されません。
-ao.preview|预览本机上传范围|Preview local upload scope|端末の対象範囲を確認
-ao.summary|可新增 {count} 个文件，共 {bytes} 字节。另有 {mapped} 个已有服务器映射，不会重复加入。|{count} eligible files, {bytes} bytes. {mapped} already mapped to a server and not added again.|対象は {count} 件、計 {bytes} バイト。サーバーに関連付け済みの {mapped} 件は再追加しません。
+ao.preview|开启自动上传|Set up auto-upload|自動送信を設定
+ao.summary|有 {count} 个已有文件可补传，共 {bytes} 字节。|{count} existing files can be added ({bytes} bytes).|追加できる既存ファイルは {count} 件、計 {bytes} バイトです。
 ao.show|查看全部候选路径|View all eligible paths|対象パスをすべて表示
 ao.include|同时上传上面列出的 {count} 个已有文件|Also upload the {count} existing files listed above|一覧にある既存の {count} 件もアップロードする
 ao.batch|每分钟最多处理的文件数（1–32）|Files per minute (1–32)|1 分間の上限（1～32 件）
@@ -3305,12 +3305,11 @@ ao.cleanup|自动释放闲置图片、视频和 PDF 的本地完整副本|Automa
 ao.ttl|闲置天数（1–3650）|Days of inactivity (1–3650)|未使用日数（1～3650 日）
 ao.releaseHelp|仅限受管目录中有一处笔记引用的文件。闲置时间从最近核验、使用或写入中最晚的一次算起。重新核验远端原件和链接并保存独立缩略图后，才删除本地完整副本。视频需能解码，PDF 最大 32 MiB，两者都须支持分段读取；预览失败则保留原件。再次打开需联网，请另做服务器备份。|Only files in the managed folder with one note reference qualify. The clock starts at the latest verification, use or write. Full local copies are removed only after checking the server original and link again and saving a separate thumbnail. Video decoding and PDF first pages (up to 32 MiB) require a supported viewer and byte ranges. Failed previews keep the local file. Reopening requires a connection. Back up the server separately.|管理フォルダー内でノートから 1 か所だけ参照されるファイルが対象です。検証・使用・更新のうち最も新しい時点から数えます。サーバー原本とリンクを再検証し、別のサムネイルを保存してから端末上の原本を削除します。動画と PDF（32 MiB 以下）はデコードと範囲読み取りが必要です。プレビューできない場合は原本を保持します。再表示には接続が必要です。サーバーも別途バックアップしてください。
 ao.resume|启用后会持续检查新增文件，并继续同一目的地的已授权队列。暂停不会删除任何文件。|Enabling checks for new files and resumes previously approved work for the same destination. Pausing deletes nothing.|有効にすると新規ファイルを継続的に確認し、同じ保存先で承認済みのキューを再開します。一時停止してもファイルは削除されません。
-ao.enable|确认开启自动上传|Enable automatic uploads|自動アップロードを有効にする
+ao.enable|确认开启自动上传|Confirm auto-upload|確定して自動送信を開始
 ao.enableRelease|确认开启自动上传和按期清理|Enable uploads and timed removal|自動アップロードと期限後の整理を有効にする
 ao.statusError|未能读取本机原件队列。|Could not read the local original queue.|端末の原本キューを読み込めません。
 ao.reload|重新加载|Reload|再読み込み
 ao.reviewAgain|位置、凭据或预览已变化，请重新预览后确认。|The destination, credentials or review changed. Preview again before confirming.|保存先、認証情報、または確認内容が変わりました。対象を再確認してください。
-ao.previewError|无法安全预览，请检查目录是否存在、项目依赖是否可读，以及默认服务器是否已连接。|Could not preview safely. Check that folders exist, project dependencies are readable and the default server is connected.|安全に確認できません。フォルダーの存在、プロジェクト依存ファイルの読み取り権限、既定サーバーの接続を確認してください。
 ao.actionError|操作未确认，请刷新队列后再试。|Action not confirmed. Refresh the queue before retrying.|操作を確認できませんでした。キューを更新してから再試行してください。
 ao.reviewing|正在检查本机路径，不上传文件…|Reviewing local paths without uploading…|アップロードせずに端末のパスを確認中…
 ao.saving|正在更新本机队列…|Updating the local queue…|端末のキューを更新中…
@@ -3342,7 +3341,7 @@ sc.catalogReady|列表与资料已同步|Lists and metadata synced|一覧・メ�
 sc.scopeHelp|「立即同步」只更新附件列表和已配置的资料，不会上传本地原件。要上传笔记引用的本地文件，请在附件设置中预览并开启「自动上传原件」。|Sync now updates lists and configured metadata only. It does not upload local originals. Review and enable automatic original uploads in attachment settings to include local note media.|「今すぐ同期」は一覧と設定済みのメタデータを更新します。端末の原本はアップロードしません。ノートの添付を送信するには、添付設定で対象を確認し、原本の自動アップロードを有効にしてください。
 as.confirmRelease|我已备份，了解此次迁移核验后会移除本地完整原件。|I have a backup and understand that verified migration removes full local originals.|バックアップ済みです。移行の検証後にローカル原本が削除されることを理解しました。
 sc.metadataReady|资料已同步|Metadata synced|メタデータ同期済み
-ao.reviewTarget|确认范围：{folder} 和以上指定目录 → {server}|Review: {folder} and the selected folders → {server}|対象確認：{folder} と指定フォルダー → {server}
+ao.reviewTarget|受管目录：{folder} → {server}|Managed folder: {folder} → {server}|管理フォルダー：{folder} → {server}
 ao.conflictHelp|冲突不会被自动覆盖。请先备份新旧文件，核对后给新文件改名并更新笔记链接。|Conflicts are never overwritten automatically. Back up both versions, then rename the new file and update its note link.|競合時は自動で上書きしません。両方をバックアップしてから、新しいファイルの名前とノートのリンクを変更してください。
 ao.folderLimit|额外目录最多 16 个。|Choose at most 16 additional folders.|追加フォルダーは 16 件までです。
 ao.progress|传输中或等待 {pending} · 待重试 {retry} · 冲突 {conflict} · 已完成 {done}|Pending or sending: {pending} · Retry: {retry} · Conflicts: {conflict} · Completed: {done}|待機・送信中 {pending} 件 · 再試行 {retry} 件 · 競合 {conflict} 件 · 完了 {done} 件
@@ -3377,3 +3376,33 @@ op.retryFailed|重试未启动，请检查服务器和上传设置。|Retry coul
 op.history|本机记录：保留完整副本 {held} · 仅保留缩略图 {released} · 未纳入旧文件 {excluded}|Device history: {held} full copies · {released} thumbnails only · {excluded} existing files not selected|端末の記録：原本保持 {held} 件・サムネイルのみ {released} 件・既存ファイル対象外 {excluded} 件
 op.catalog|目录与资料：{state}|List and metadata: {state}|一覧とメタデータ：{state}
 op.scope|进度按本批文件数计算，原件回读核验并保存链接后才计入。下方「立即同步」仅更新目录与资料。|Files count only after server readback and link registration. Sync now below updates only the list and metadata.|サーバーからの読み戻しとリンク登録が完了した原本だけを数えます。下の「今すぐ同期」は一覧とメタデータのみを更新します。
+ao.intro|下一步先确认范围。默认只上传之后新增的附件，不补传旧件，也不清理本地原件。|Review the scope first. By default only new files upload. Existing files and local copies stay untouched.|次の画面で範囲を確認します。初期設定では今後追加するファイルだけを送信し、既存分も端末の原本もそのまま残します。
+ao.confirmScope|确认上传范围|Confirm upload scope|送信範囲の確認
+ao.manage|管理服务器|Manage servers|サーバーを管理
+ao.tested|刚刚测试通过|Connection verified|接続を確認しました
+ao.saved|已保存服务器|Server saved|サーバー保存済み
+ao.empty|目前没有待补传的文件。确认后会自动检查新增附件。|No existing files to add. Confirm to watch for new attachments.|追加できる既存ファイルはありません。確定すると新しい添付ファイルを確認します。
+ao.retry|重新检查范围|Check scope again|範囲を再確認
+ao.back|返回修改|Back to setup|設定に戻る
+ao.clear|清除额外目录|Clear extra folders|追加フォルダーをクリア
+ao.error.folder|第 {line} 个额外目录无效。请使用知识库内已存在的相对目录，或清除后只检查受管目录。|Extra folder {line} is invalid. Use an existing relative folder in this vault or clear the extra folders.|追加フォルダーの {line} 番目が無効です。保管庫内の既存の相対パスを指定するか、追加フォルダーをクリアしてください。
+ao.error.folderLimit|最多添加 16 个额外目录，请减少后重试。|Keep at most 16 extra folders and try again.|追加フォルダーを 16 個以下に減らしてください。
+ao.error.managed|受管附件目录不可用。请检查是否有同名文件、链接或不可访问的上级目录。|The managed attachment folder is unavailable. Check for a file in its place, a link or an inaccessible parent.|管理フォルダーを使用できません。同名のファイル、リンク、親フォルダーのアクセス権を確認してください。
+ao.error.project|无法安全检查项目依赖。请确认以下源文件可读、编码为 UTF-8、大小不超过 10 MiB。|Project check blocked. Verify the source is readable, encoded as UTF-8 and no larger than 10 MiB.|プロジェクトの依存関係を確認できません。ソースが読み取り可能な UTF-8 で、10 MiB 以下か確認してください。
+ao.error.credentials|本机缺少有效凭据。请在服务器连接中重新保存账号和密码，再测试连接。|Local credentials are missing or changed. Save your sign-in details under Server connections and test again.|端末の認証情報がないか変更されました。サーバー接続で再保存して接続を確認してください。
+ao.error.target|默认上传目标已变更或不可用。请在服务器连接中选定默认服务器。|The destination changed or is unavailable. Choose a default server under Server connections.|送信先が変更されたか使用できません。サーバー接続で既定のサーバーを選択してください。
+ao.error.vault|当前知识库已切换。请关闭设置，再从要使用的知识库打开。|The vault changed. Close settings and reopen them in the intended vault.|保管庫が切り替わりました。設定を閉じ、対象の保管庫から開き直してください。
+ao.error.limit|本机检查超过 100,000 个文件的安全上限，未启用自动上传。请检查知识库是否包含大型项目或依赖目录。|The local review exceeded 100,000 files. Auto-upload is still off. Check the vault for large projects or dependency trees.|端末の確認対象が 100,000 ファイルを超えました。自動送信はオフのままです。大きなプロジェクトや依存フォルダーを確認してください。
+ao.error.access|本机无法读取某个目录或文件。请先检查知识库的读取权限，未开启自动上传。|A local folder or file could not be read. Check vault read permissions. Auto-upload is still off.|端末で読み取れないファイルやフォルダーがあります。保管庫の読み取り権限を確認してください。自動送信はオフのままです。
+ao.error.session|当前窗口无权修改上传设置。请从本机 LeafLoom 主窗口重新打开设置。|This window cannot manage uploads. Open settings in the local LeafLoom window.|この画面には送信の設定権限がありません。端末の LeafLoom メイン画面から設定を開いてください。
+ao.error.timeout|检查用时过长，未开启自动上传。请确认本机目录可访问后重试。|Review timed out. Auto-upload is still off. Check local folder access and try again.|確認がタイムアウトしました。自動送信はオフのままです。端末のフォルダーを確認して再試行してください。
+ao.error.busy|本机目录或队列暂时繁忙。请等当前操作结束后重试。|The local catalog or queue is busy. Try again when the current operation finishes.|ローカル一覧またはキューを処理中です。処理が終わってから再試行してください。
+ao.error.scan|检查期间本机路径不可读或已消失。请确认目录仍在本机，再重试。|A local path became unreadable or disappeared during review. Check the folder and retry.|確認中にパスが消えたか読み取れなくなりました。フォルダーを確認して再試行してください。
+ao.error.changed|预览已过期，或文件、目标、凭据有变化。请重新核对上传范围。|The review expired or files, credentials or the destination changed. Review the scope again.|確認期限が切れたか、ファイル、認証情報、送信先が変わりました。範囲を再確認してください。
+ao.error.settings|无法读取已保存的附件设置。请检查默认服务器和附件类型并保存。|Saved attachment settings are invalid. Check the default server and file types, then save.|保存された設定が無効です。既定のサーバーとファイル形式を確認して保存してください。
+ao.error.unknown|未收到完整检查结果，自动上传仍关闭。请检查本机服务是否运行，再试一次。|The local service did not finish the review. Auto-upload is off. Check the service and retry.|ローカルサービスの確認が完了しませんでした。自動送信はオフです。サービスを確認して再試行してください。
+dl.originals|原件上传设置|Original upload settings|原本の送信設定
+ao.jumps|附件设置导航|Attachment settings sections|添付設定の項目
+ao.mapped|{mapped} 个文件已关联服务器，不重复加入。|{mapped} files already have a server mapping and will not be added again.|サーバーに関連付け済みの {mapped} 件は再追加しません。
+ao.error.excluded|受管附件目录已被明确排除。请在「检索与索引」中核对目录范围，确认可纳入后再重试。|The managed folder was explicitly excluded. Check the folder scope in Search & indexing before trying again.|管理フォルダーが除外されています。「検索とインデックス」でフォルダーの範囲を確認してから、もう一度お試しください。
+ao.error.types|当前附件后缀中没有可自动上传的类型。请检查并保存「附件文件类型」。|None of the saved file types can be uploaded automatically. Review and save Attachment file types.|保存した種類に自動アップロードできるものがありません。「添付ファイルの種類」を確認して保存してください。

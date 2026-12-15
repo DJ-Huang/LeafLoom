@@ -139,6 +139,13 @@ if os.environ.get('LEAFLOOM_ATTACHMENT_MODE_TEST')=='1':
         preview_path='_attachments/_remote/'+SOURCE+'/Incoming/Server preview.png'
         remote.materialize(current,preview_path);remote.cache_ttl=0
         return {'fixture':True,'storage_id':SOURCE,'remote_path':'_attachments/_remote/'+SOURCE+'/Incoming/Server specimen.bin','preview_path':preview_path}
+    if os.environ.get('LEAFLOOM_SCOPE_REVIEW_TEST') == '1':
+        @app.post('/api/attachment-fixture/dependency/{mode}')
+        async def fixture_dependency(mode: str):
+            target = root / 'Demo' / 'index.html'
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(b'\xff\xfe' if mode == 'bad' else b'<p>Example</p>')
+            return {'fixture':True}
     @app.post('/api/attachment-fixture/preview-block')
     async def block_preview_check():
         preview_check.clear()

@@ -43,7 +43,26 @@ export function ConnectedSettings({config,location,folder,onSaved,onClose,onOpen
  useEffect(()=>{setRecordPath(location.path);setSection(location.section);setTargetId(location.targetId);setQuery('');setMobileContent(!!location.targetId||!!location.path||location.section!=='general');},[location]);
  useEffect(()=>{if(previousRoot.current!==config.root){previousRoot.current=config.root;setRecordPath(undefined);setSection('general');setTargetId(undefined);setQuery('');setExit(undefined);}},[config.root]);
  useEffect(()=>{if(!dirty)return;const leave=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',leave);return()=>window.removeEventListener('beforeunload',leave);},[dirty]);
- useEffect(()=>{content.current?.scrollTo(0,0);if(!targetId)return;const timer=setTimeout(()=>{const element=content.current?.querySelector<HTMLElement>('#setting-'+targetId);element?.scrollIntoView({block:'center'});element?.focus({preventScroll:true});},80);return()=>clearTimeout(timer);},[section,targetId,query]);
+ useEffect(()=>{
+  const area=content.current;
+  area?.scrollTo(0,0);
+  if(!area||!targetId||query)return;
+  // Server settings arrive asynchronously. Follow the requested target when
+  // mounted instead of guessing a network delay or leaving focus in the menu.
+  const focus=()=>{
+   const element=area.querySelector<HTMLElement>('#setting-'+targetId);
+   if(!element)return false;
+   const control=targetId==='attachment-automation'?element.querySelector<HTMLElement>('[data-original-entry],.ao-bar button'):null;
+   if(targetId==='attachment-automation'&&!control&&!element.querySelector('[role="alert"]'))return false;
+   element.scrollIntoView({block:'start'});
+   (control||element).focus({preventScroll:true});
+   return true;
+  };
+  if(focus())return;
+  const observer=new MutationObserver(()=>{if(focus())observer.disconnect();});
+  observer.observe(area,{childList:true,subtree:true});
+  return()=>observer.disconnect();
+ },[section,targetId,query]);
  const run:RunAction=useCallback(async(label,work,done)=>{
   const snapshot=scope.current,root=snapshot.root,serial=++snapshot.serial;
   const valid=()=>scope.current.alive&&scope.current.root===root&&scope.current.serial===serial;
@@ -76,7 +95,7 @@ export function ConnectedSettings({config,location,folder,onSaved,onClose,onOpen
  const scopeChange=(path:string,checked:boolean)=>setDraft(value=>({...value,include_roots:[...value.include_roots.filter(item=>!within(item,path)),...(checked?[path]:[])],exclude_roots:[...value.exclude_roots.filter(item=>!within(item,path)),...(!checked?[path]:[])]}));
  const blocked=rootChanged&&['files','index','history','trash','ai'].includes(section);
  return <Modal title={t("设置")} onClose={()=>requestExit()} className={'settings-modal'+(mobileContent?' showing-content':'')} hideHeader>
-  <div className="settings-shell">
+  <div className="settings-shell" data-page={section}>
    <aside className="settings-nav" aria-label={t("设置分类")}><div className="settings-nav-heading"><div className="brand-mark small"><BookOpen size={17}/></div><strong>{t("知识库设置")}</strong><Action title={t("关闭设置")} onClick={()=>requestExit()}><X size={17}/></Action></div>
     <div className="settings-search"><Search size={15}/><input aria-label={t("搜索设置")} placeholder={t("搜索设置…")} value={query} disabled={busy} onChange={event=>{setQuery(event.target.value);setMobileContent(false);}}/>{query&&<button className="icon-button" aria-label={t("清除设置搜索")} onClick={()=>setQuery('')}><X size={13}/></button>}</div>
     <nav><p className="settings-nav-label">{t("知识库")}</p>{settingsSections.map((item,index)=>{const Icon=icons[item.id];return <React.Fragment key={item.id}>{item.id==='history'&&<p className="settings-nav-label">{t("浏览与恢复")}</p>}<button disabled={busy} className={section===item.id&&!query?'active':''} aria-current={section===item.id&&!query?'page':undefined} onClick={()=>select({section:item.id})}><Icon size={16}/>{item.title}</button></React.Fragment>;})}</nav>

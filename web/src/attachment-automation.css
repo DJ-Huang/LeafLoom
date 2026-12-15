@@ -59,3 +59,52 @@
   .ao-panel button { width: 100%; justify-content: center; }
   .ao-review, .ao-queue { padding: 11px; }
 }
+
+/* Put decisions next to the saved destination. Extra scope is always opt-in. */
+#setting-attachment-automation .setting-group-heading {border:0; padding-bottom:0}
+.ao-hero {display:grid; gap:12px; padding:16px; background:color-mix(in srgb,var(--accent) 5%,var(--paper)); border:1px solid color-mix(in srgb,var(--accent) 18%,var(--line)); border-radius:12px}
+.ao-target {display:flex; gap:12px; min-width:0; align-items:center; flex:1 1 210px}
+.ao-target > div {min-width:0; overflow-wrap:anywhere}
+.ao-target .ao-switch-state {display:block; font-size:15px; line-height:1.45}
+.ao-target p {color:var(--muted); font-size:12px; margin-top:2px}
+.ao-panel .ao-symbol {display:grid; place-items:center; color:var(--accent); background:var(--paper); border:1px solid var(--line); border-radius:11px; width:40px; height:40px; flex-shrink:0}
+.ao-panel button {justify-content:center; min-height:32px; padding:6px 12px}
+.ao-panel .primary {min-height:37px; padding-inline:16px; font-weight:600}
+.ao-panel .ao-actions,.ao-panel .ao-connection {display:flex; gap:6px 12px; align-items:center; flex-wrap:wrap}
+.ao-panel .ao-connection {border-top:1px solid var(--line); padding-top:9px; justify-content:space-between; color:var(--muted); font-size:12px}
+.ao-panel .ao-connection .ao-text-link {background:none; padding:2px 4px; border:0; color:var(--accent); min-height:24px}
+.ao-panel .ao-text-link:hover {text-decoration:underline}
+.ao-panel .ao-rejected {color:var(--danger, #bd4935)}
+.ao-panel .ao-folders {margin:0; border:1px solid var(--line); border-radius:10px; padding:0 14px}
+.ao-panel .ao-folders[open] {padding-bottom:14px}
+.ao-panel .ao-folders summary {display:flex; align-items:center; gap:8px; padding:12px 0; line-height:1.45; font-weight:500}
+.ao-folders summary::marker {content:''}
+.ao-panel .ao-folders summary::after {content:''; display:block; flex-shrink:0; width:7px; height:7px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; margin-inline-start:auto; transform:rotate(45deg) translate(-2px,-2px)}
+.ao-panel .ao-folders[open] summary::after {transform:rotate(-135deg) translate(-1px,-1px)}
+.ao-folders summary > span {border:1px solid var(--line); padding:0 5px; border-radius:6px; color:var(--muted); font-variant-numeric:tabular-nums}
+.ao-panel .ao-folders p {margin:9px 0 4px}
+.ao-panel .ao-review {border-color:color-mix(in srgb,var(--accent) 44%,var(--line)); padding:16px; gap:11px}
+.ao-review h4 {display:flex; gap:8px; align-items:center; margin:0; font-size:15px; color:var(--accent); scroll-margin-top:18px}
+.ao-review > strong {display:block; font-weight:500; overflow-wrap:anywhere}
+.ao-review .ao-check,.ao-review .ao-number,.ao-review .ao-actions {border-top:1px solid var(--line); padding-top:12px}
+.ao-review .ao-check {font-weight:500}
+.ao-review input[type=checkbox] {accent-color:var(--accent)}
+.ao-review .ao-actions {gap:6px}
+.ao-panel .ao-error .status-notice {margin:0}
+.ao-panel .ao-error .ao-actions:not(:empty){margin-top:10px}
+.ao-panel .ao-error .status-notice strong {font-weight:500}
+.ao-panel .ao-error p {margin-top:6px; font-family:var(--mono,monospace)}
+.as-jumps {display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:18px}
+.as-jumps button {font-size:12px; font-weight:500; min-height:30px; white-space:normal; background:var(--paper)}
+.as-jumps button:hover,.as-jumps button:focus-visible {border-color:var(--accent);color:var(--accent)}
+.as-net-hint {color:var(--muted); font-size:12px;margin-top:2px}
+.as-net-hint summary {cursor:pointer}
+@container originals (max-width:410px) {
+  .ao-panel .ao-hero,.ao-panel .ao-review {padding:12px;gap:10px}
+  .ao-panel .ao-target {flex-basis:100%}
+  .ao-panel .ao-connection button {width:auto}
+  .ao-panel .ao-check {align-items:flex-start}
+  .ao-panel .ao-check input[type=checkbox] {flex-shrink:0}
+}
+
+.ao-review h4:focus-visible, .ao-error:focus-visible {outline:2px solid var(--accent); outline-offset:4px; border-radius:5px}
