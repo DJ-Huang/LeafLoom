@@ -23,6 +23,7 @@ SCHEMA = 'leafloom.attachment-member.v1'
 MAX_RECORD = 128 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
 MAX_MEMBERS = 200000
+APPLY_BATCH = 128
 
 
 def _members_directory(remote, root, source_id):
@@ -80,10 +81,10 @@ def publish_member(remote, root, source_id, asset_id, provider, *, verified_dire
     return digest
 
 
-def _apply_member(remote, root, source_id, value, db):
+def _apply_member(remote, source_id, value, db, metadata_directory):
     physical = remote_path(value['path'], allow_empty=False)
-    directory = _members_directory(remote, root, source_id)
-    if physical == directory or physical.startswith(directory + '/'):
+    if (physical != value['path'] or physical == metadata_directory or
+            physical.startswith(metadata_directory + '/')):
         raise ValueError('Catalog members cannot address their metadata')
     asset_id = value['asset_id']
     if not isinstance(asset_id, str) or not re.fullmatch('[0-9a-f]{32}', asset_id):
@@ -95,33 +96,33 @@ def _apply_member(remote, root, source_id, value, db):
         if not isinstance(alias, str) or len(alias) > 4096 or not relative(alias) or relative(alias) != alias:
             raise ValueError('Invalid catalog alias')
         remote.config.path_for(alias)
+    sha256 = value['sha256']
+    if (type(value['size']) is not int or not 0 <= value['size'] <= 2**63 - 1 or
+            not isinstance(sha256, str) or (sha256 and not re.fullmatch('[0-9a-f]{64}', sha256))):
+        raise ValueError('Invalid attachment catalog size or checksum')
     item = {
         'path': physical,
-        'size': int(value.get('size') or 0),
+        'size': value['size'],
         'mtime': str(value.get('mtime') or ''),
         'etag': str(value.get('etag') or ''),
         'mime': str(value.get('mime') or mimetypes.guess_type(physical)[0] or 'application/octet-stream'),
     }
-    sha256 = str(value.get('sha256') or '')
     existing = db.execute('SELECT * FROM assets WHERE source_id=? AND path=?', (source_id, physical)).fetchone()
     if existing and existing['state'] in {'pending', 'migration_pending'}:
         return existing['id']
     by_id = db.execute('SELECT * FROM assets WHERE id=?', (asset_id,)).fetchone()
-    if by_id and by_id['source_id'] != source_id:
-        raise ConflictError('Catalog attachment identity conflicts with another storage')
+    if by_id and (by_id['source_id'] != source_id or by_id['path'] != physical):
+        raise ConflictError('Catalog attachment identity conflicts with another object')
     key = remote._upsert(db, source_id, item, asset_id=asset_id if not existing else existing['id'],
-                         sha256=sha256 or (existing['sha256'] if existing else ''), state='ready')
-    if existing and existing['id'] != key:
-        key = existing['id']
+                         sha256=sha256, state='ready')
     for alias in aliases:
         current = db.execute('SELECT a.id,a.source_id FROM aliases x JOIN assets a ON a.id=x.asset_id WHERE x.path=?',
                              (alias,)).fetchone()
-        if current and current['id'] != key:
-            if current['source_id'] != 'local':
+        if current:
+            if current['id'] != key and current['source_id'] != 'local':
                 raise ConflictError('Catalog alias conflicts with another storage')
             continue
-        db.execute('INSERT INTO aliases VALUES(?,?) ON CONFLICT(path) DO UPDATE SET asset_id=excluded.asset_id '
-                   'WHERE aliases.asset_id!=excluded.asset_id', (alias, key))
+        db.execute('INSERT INTO aliases VALUES(?,?)', (alias, key))
     return key
 
 
@@ -146,18 +147,34 @@ def pull_members(remote, root, source_id, provider):
             cached.update((row[0], bytes(row[1])) for row in db.execute(
                 'SELECT digest,data FROM reference_records WHERE digest IN (' + ','.join('?' for _ in batch) + ')',
                 batch))
-    accepted = {}
+    # Keep network I/O outside the writer lock. A failed batch rolls back
+    # both its projection and receipts. Earlier batches remain reusable; never
+    # mark a pull complete until all records have been verified and projected.
+    batch = []
+    metadata_directory = remote._source(source_id, root)['metadata_directory']
+
+    def flush():
+        with remote.lock, remote._db(root) as db:
+            _check(remote, root, source_id, directory, provider)
+            for digest, data, value in batch:
+                if data is not None:
+                    db.execute('INSERT OR REPLACE INTO reference_records VALUES(?,?)', (digest, data))
+                _apply_member(remote, source_id, value, db, metadata_directory)
+            _check(remote, root, source_id, directory, provider)
+        batch.clear()
+
     total = 0
-    applied = 0
     for item in records:
-        _check(remote, root, source_id, directory, provider)
+        if not batch:
+            _check(remote, root, source_id, directory, provider)
         name = item['path'].removeprefix(directory + '/')
         if not re.fullmatch(r'[0-9a-f]{64}\.json', name):
             raise ValueError('Unsupported attachment catalog record')
         if item['size'] > MAX_RECORD or total + item['size'] > MAX_TOTAL:
             raise ValueError('Attachment catalog exceeds the size limit')
         data = cached.get(name[:-5])
-        if data is None or hashlib.sha256(data).hexdigest() != name[:-5]:
+        reusable = data is not None and hashlib.sha256(data).hexdigest() == name[:-5]
+        if not reusable:
             data = provider.read_bytes(item['path'], max_bytes=MAX_RECORD)
         total += len(data)
         if len(data) > MAX_RECORD or total > MAX_TOTAL or hashlib.sha256(data).hexdigest() != name[:-5]:
@@ -167,14 +184,13 @@ def pull_members(remote, root, source_id, provider):
         if (not isinstance(value, dict) or not required.issubset(value) or value['schema'] != SCHEMA or
                 not isinstance(value['path'], str)):
             raise ValueError('Invalid attachment catalog record')
-        accepted[name[:-5]] = data
-        with remote.lock, remote._db(root) as db:
-            _check(remote, root, source_id, directory, provider)
-            db.execute('INSERT INTO reference_records VALUES(?,?) ON CONFLICT(digest) DO UPDATE SET data=excluded.data '
-                       'WHERE reference_records.data!=excluded.data', (name[:-5], data))
-            _apply_member(remote, root, source_id, value, db)
-            applied += 1
-    return {'members': applied}
+        batch.append((name[:-5], None if reusable else data, value))
+        if len(batch) >= APPLY_BATCH:
+            flush()
+    if batch:
+        flush()
+    _check(remote, root, source_id, directory, provider)
+    return {'members': len(records)}
 
 
 def publish_ready_members(remote, root, source_id, provider, *, asset_ids=None):
@@ -190,12 +206,10 @@ def publish_ready_members(remote, root, source_id, provider, *, asset_ids=None):
         return 0
 
     def batch(batch_keys):
-        worker = remote._provider(source_id, root)
-
-        def check():
-            _check(remote, root, source_id, directory, worker)
-
-        worker.guard = check
+        # Keep each worker's original authorization guard. Calling _check
+        # on the same worker from its own guard recurses before the first PUT.
+        worker = remote._provider(source_id, root, guard=lambda: _check(
+            remote, root, source_id, directory, provider))
         with worker.session():
             directories = set()
             for key in batch_keys:
@@ -219,6 +233,10 @@ def sync_catalog(remote, root, source_id, *, guard=None, publish_local=True):
         if publish_local:
             published = publish_ready_members(remote, root, source_id, provider)
         pulled = pull_members(remote, root, source_id, provider)
+        # Membership carries current IDs. Only the companion references
+        # contain pre-migration IDs used by older notes and clients.
+        from vault_rag.attachment_server_references import pull
+        pull(remote, root, source_id, provider)
     return {'published': published, **pulled}
 
 

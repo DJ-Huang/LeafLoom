@@ -153,3 +153,12 @@
 .work-hub-platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .work-hub-choice { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; font-size: 13px; }
 .setting-row-control .work-hub-choice input { flex: none; width: 16px; height: 16px; padding: 0; margin: 0; }
+
+.attachment-verification,.av-manifest{display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}
+.attachment-verification textarea,.av-manifest textarea{display:block;box-sizing:border-box;width:100%;max-width:100%;font:13px/1.5 monospace;resize:vertical}
+.attachment-verification label textarea,.av-manifest textarea{margin-top:6px}
+.attachment-verification select{min-width:0;max-width:100%}
+.av-receipts{list-style:none;padding:0;margin:0;max-height:18rem;overflow:auto}
+.av-receipts li{padding:9px 0;border-top:1px solid var(--line)}
+.av-receipts li:not([data-result=matched]) strong{color:var(--danger)}
+.av-receipts code{font-size:12px}

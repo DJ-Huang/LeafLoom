@@ -1,0 +1,145 @@
+import {useEffect, useRef, useState} from 'react';
+import {api} from './api';
+import {t, useLocale} from './i18n';
+import {SettingGroup, StatusNotice} from './settings-ui';
+
+type Server = {storage_id: string; name: string; enabled: boolean; upload_directory: string; metadata_directory?: string};
+type Entry = {path: string; sha256?: string};
+type Inventory = {ready: number; missing: number; pending: number; items: Entry[]; next: string};
+type Receipt = Entry & {asset_id?: string; status: string; reference?: 'manifest' | 'catalog' | 'none'};
+
+const manifest = (entries: Entry[]) => entries.map(({path, sha256}) =>
+  sha256 ? sha256 + '  ' + path : path).join('\n');
+
+function parseEntries(input: string): Entry[] {
+  return input.split(/\r?\n/).filter(line => line.trim()).map(line => {
+    const match = /^([0-9a-f]{64})  (.+)$/i.exec(line);
+    return match ? {path: match[2], sha256: match[1]} : {path: line};
+  });
+}
+
+export function AttachmentVerification({root, servers, disabled}: {
+  root: string; servers: Server[]; disabled: boolean;
+}) {
+  useLocale();
+  const [selected, select] = useState('');
+  const server = servers.find(item => item.enabled && item.storage_id === selected) || servers.find(item => item.enabled);
+  if (!servers.length) return null;
+  return <SettingGroup id="attachment-verification" title={t('av.title')} description={t('av.backup')}>
+    {servers.filter(item => !item.enabled).map(item => <p className="setting-detail" key={item.storage_id}>
+      {item.name || t('as.unnamed')} · {t('as.disabled')} · {t('av.locations', {
+        originals: item.upload_directory || '/', metadata: item.metadata_directory || 'Incoming/LeafLoomCatalog/v1',
+      })}
+    </p>)}
+    {server && <VerificationForm key={root + ':' + server.storage_id} root={root} server={server} servers={servers}
+      onSelect={select} disabled={disabled}/>}
+  </SettingGroup>;
+}
+
+function VerificationForm({root, server, servers, onSelect, disabled}: {
+  root: string; server: Server; servers: Server[]; onSelect: (id: string) => void; disabled: boolean;
+}) {
+  const [input, setInput] = useState('');
+  const [inventory, setInventory] = useState<Inventory>();
+  const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [action, setAction] = useState<'load' | 'verify' | ''>('');
+  const [notice, setNotice] = useState('');
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
+  const storage_id = server.storage_id;
+  const entries = parseEntries(input);
+  const invalid = entries.length > 100 || entries.some(item => item.path.length > 4096);
+  const busy = action !== '';
+  const readable = receipts.filter(item => item.sha256);
+
+  async function run(task: 'load' | 'verify', after = '') {
+    if (active.current || disabled) return;
+    const controller = new AbortController();
+    const {signal} = controller;
+    active.current = controller;
+    setAction(task);
+    setNotice('');
+    setReceipts([]);
+    try {
+      if (task === 'load') {
+        const page = await api<Inventory>('attachments/storage/inventory?' +
+          new URLSearchParams({root, storage_id, after}), undefined, 'GET', {signal, force: true});
+        if (!signal.aborted) {
+          setInventory(page);
+          // Index data must not masquerade as an independent user manifest.
+          setInput(page.items.map(item => item.path).join('\n'));
+        }
+        return;
+      }
+      for (const item of entries) {
+        if (signal.aborted) break;
+        let receipt: Receipt;
+        try {
+          receipt = await api<Receipt>('attachments/storage/verify', {root, storage_id, ...item}, 'POST', {signal});
+        } catch (error) {
+          if (signal.aborted) break;
+          const status = (error as {status?: number}).status === 400 ? 'invalid' : 'unavailable';
+          receipt = {path: item.path, status};
+        }
+        if (!signal.aborted) setReceipts(current => [...current, receipt]);
+        // Do not issue a whole queue of retries against an unreachable server.
+        if (['auth_required', 'unavailable', 'cancelled'].includes(receipt.status)) break;
+      }
+    } catch {
+      if (!signal.aborted) setNotice('av.loadFailed');
+    } finally {
+      if (active.current === controller) {
+        active.current = null;
+        setAction('');
+      }
+    }
+  }
+
+  return <div className="attachment-verification">
+    <div className="attachment-storage-actions">
+      <select aria-label={t('av.server')} value={storage_id} disabled={disabled || busy}
+        onChange={event => onSelect(event.target.value)}>
+        {servers.filter(item => item.enabled).map(item => <option key={item.storage_id} value={item.storage_id}>
+          {item.name || t('as.unnamed')}
+        </option>)}
+      </select>
+      <button type="button" disabled={disabled || busy} onClick={() => void run('load')}>{t('av.load')}</button>
+      {inventory?.next && <button type="button" disabled={disabled || busy}
+        onClick={() => void run('load', inventory.next)}>{t('av.next')}</button>}
+    </div>
+    <p className="setting-detail">{t('av.locations', {
+      originals: server.upload_directory || '/', metadata: server.metadata_directory || 'Incoming/LeafLoomCatalog/v1',
+    })}</p>
+    {inventory && <p role="status">{t('av.counts', {
+      ready: inventory.ready, missing: inventory.missing, pending: inventory.pending,
+    })}</p>}
+    <label htmlFor="attachment-verification-input">{t('av.input')}</label>
+    <textarea id="attachment-verification-input" rows={4} value={input} spellCheck={false} disabled={disabled || busy}
+      placeholder="_attachments/example.png"
+      onChange={event => {setInput(event.target.value); setReceipts([]); setNotice('');}}/>
+    <p className="setting-detail">{t('av.read')}</p>
+    {invalid && <StatusNotice kind="error">{t('av.limit')}</StatusNotice>}
+    <div className="attachment-storage-actions">
+      <button type="button" className="primary" disabled={disabled || busy || invalid || !entries.length}
+        onClick={() => void run('verify')}>{t('av.start')}</button>
+      {busy && <button type="button" onClick={() => {
+        active.current?.abort();
+        setNotice('av.status.cancelled');
+      }}>{t('av.stop')}</button>}
+      {(action === 'verify' || !!receipts.length) &&
+        <span role="status">{t('av.progress', {count: receipts.length, total: entries.length})}</span>}
+    </div>
+    {notice && <StatusNotice kind={notice === 'av.loadFailed' ? 'error' : 'info'}>{t(notice)}</StatusNotice>}
+    {!!receipts.length && <ul className="av-receipts">
+      {receipts.map((item, index) => <li key={index} data-result={item.status}>
+        <strong>{t('av.status.' + item.status)}</strong>
+        {item.status === 'matched' && ' · ' + t(item.reference === 'manifest' ? 'av.manifest' : 'av.catalog')}
+        <div>{item.path}</div>{item.asset_id && <code>ID: {item.asset_id}</code>}
+      </li>)}
+    </ul>}
+    {!!readable.length && <label>{t('av.output')}
+      <textarea rows={Math.min(5, readable.length + 1)} readOnly spellCheck={false} value={manifest(readable)}
+        onFocus={event => event.target.select()}/>
+    </label>}
+  </div>;
+}

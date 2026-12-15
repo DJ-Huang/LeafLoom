@@ -339,14 +339,34 @@ class Catalog:
         return self.files.resolve(target,source)
     def search(self,query,limit=40):
         terms=tokens(query)
-        if not terms:return []
-        out=[]
+        if not terms or limit==0:return []
+        # tokens() contains no whitespace. Search each field separately and
+        # lowercase the body only for a case-sensitive token not found up top.
+        queries=[(term,term.islower()) for term in terms]
+        buckets=defaultdict(list)
         for entry in self.entries.values():
-            text=(entry['path']+' '+entry['title']+' '+entry['body']).lower();weight=sum(1 for t in terms if t in text)+sum(3 for t in terms if t in entry['title'].lower())
-            if weight:
-                at=min((text.find(t) for t in terms if t in text),default=0)
-                out.append({'path':entry['path'],'title':entry['title'],'score':weight,'excerpt':entry['body'][max(0,at-80):at+200],'directory':False})
-        return sorted(out,key=lambda x:-x['score'])[:limit]
+            title=entry['title'].lower();path=entry['path'].lower()
+            body=entry['body'];folded=None;weight=0
+            for term,cased in queries:
+                if term in title:weight+=4
+                elif term in path:weight+=1
+                elif cased:
+                    if folded is None:folded=body.lower()
+                    if term in folded:weight+=1
+                elif term in body:weight+=1
+            if weight and (limit is None or limit<0 or len(buckets[weight])<limit):
+                buckets[weight].append(entry)
+        # Equal scores retain catalog order. Compute excerpts only for the
+        # returned rows, without caching a second copy of every note's body.
+        out=[]
+        for weight in sorted(buckets,reverse=True):
+            for entry in buckets[weight]:
+                text=(entry['path']+' '+entry['title']+' '+entry['body']).lower()
+                at=min((pos for t in terms if (pos:=text.find(t))>=0),default=0)
+                out.append({'path':entry['path'],'title':entry['title'],'score':weight,
+                            'excerpt':entry['body'][max(0,at-80):at+200],'directory':False})
+                if limit is not None and len(out)==limit:return out
+        return out[:limit]
     def graph(self,path=None):
         links=self.links
         paths=set(self.entries)

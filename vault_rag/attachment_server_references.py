@@ -60,10 +60,11 @@ def pull(remote, root, source_id, provider):
         if error.code == 'remote_not_found':
             return 0
         raise
-    records = provider.scan(directory, max_files=10000, max_depth=1, prune_reserved=False, read_ignore=False)
-    # Membership records live in a child namespace and are not references.
-    records = [item for item in records
-               if '/' not in item['path'].removeprefix(directory + '/')]
+    # Do not descend into members/: large catalogs used to exhaust the
+    # reference limit before we could filter the unrelated child records.
+    records = [item for item in provider.list_directory(directory) if not item['is_dir']]
+    if len(records) > 10000:
+        raise RemoteStorageError('directory_count_limit')
     digests = [item['path'].rsplit('/', 1)[-1][:-5] for item in records]
     with remote.lock, remote._db(root) as db:
         cached = {}

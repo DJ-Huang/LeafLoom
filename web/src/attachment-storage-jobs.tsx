@@ -4,7 +4,7 @@ import {Diagnostic,t,useLocale} from './i18n';
 import {StatusNotice} from './settings-ui';
 
 type Progress={done:number,total:number,bytes_done?:number,bytes_total?:number,speed_bps?:number,file_bytes_done?:number,file_bytes_total?:number,phase?:string};
-type Job={id:string,job_id?:string,kind:string,state:string,storage_id?:string,items?:{path:string,size:number,state?:string}[],exclusions?:{path:string,reason:string}[],summary?:{files:number,bytes:number},progress?:Progress,error?:string};
+type Job={id:string,job_id?:string,kind:string,state:string,storage_id?:string,items?:{path:string,size:number,state?:string,sha256?:string}[],exclusions?:{path:string,reason:string}[],summary?:{files:number,bytes:number},progress?:Progress,error?:string};
 type Activity=''|'preview'|'task'|'cancel';
 type SpeedMark={t:number,b:number,speed:number};
 const pending=(job:Job)=>['queued','waiting_for_connection','waiting_for_auth','waiting_for_authorization','running','uploading','verifying'].includes(job.state);
@@ -93,6 +93,10 @@ export function AttachmentStorageJobs({root,storages,disabled}:{root:string,stor
     {showProgress&&pending(job)&&statusLine&&<p className="attachment-storage-progress-meta">{statusLine}</p>}
     {job.error&&<p className="error"><Diagnostic message={job.error}/></p>}
     {detailsOpen&&<>
+     {job.kind==='migration'&&!!job.items?.length&&job.items.every(item=>item.sha256)&&<label className="av-manifest">
+      {t('av.before')}<textarea readOnly rows={3} spellCheck={false} onFocus={event=>event.target.select()}
+       value={job.items.map(item=>item.sha256+'  '+item.path).join('\n')}/>
+     </label>}
      {!!job.items?.length&&<div className="attachment-storage-detail-block"><p className="setting-detail">{t('as.migrationFiles',{count:job.items.length})}</p><ul>{job.items.slice(0,200).map(item=><li key={item.path}>{item.path}{item.state==='uploading'?' · '+t('as.job.uploading'):''}</li>)}</ul></div>}
      {!!job.exclusions?.length&&<div className="attachment-storage-detail-block"><p className="setting-detail">{t('as.exclusions',{count:job.exclusions.length})}</p><ul>{job.exclusions.slice(0,200).map((item,index)=><li key={index}>{item.path}: <Diagnostic message={item.reason}/></li>)}</ul></div>}
      <p className="setting-detail">{t('as.previewLimit')}</p>

@@ -65,6 +65,18 @@ Edit a server in **Settings → Attachment servers** and set **Server scan direc
 
 The sync dialog separates saved-cache processing, actual server directory reads, missing-file verification, references and metadata work. It shows the current directory and metadata progress. **Pause directory checks** persists across restarts and keeps completed directory receipts; **Resume directory checks** continues discovery. Existing attachments, downloads and queued metadata remain usable. **Check all directories** bypasses cache only within the configured scope. Changes made outside LeafLoom may take until the next check to appear.
 
+### Check a restore without trusting the cache
+
+The following check is available in this source revision, not the 0.1.11 installer. It reads files, not backups. It does not create, delete or repair originals.
+
+1. **Before migrating**, make an independent copy of the vault and its local originals. Open **Settings → Attachment servers → Preview local attachment migration → Details**. Save the SHA-256 list separately. Keep the underlying files too. A planned job is not a backup.
+2. Complete pending transfers. If a transfer cannot finish, keep the original device and its outbox intact. Snapshot the vault including hidden state, and back up **every server**: its upload folder, any other folders containing discovered originals, and the complete configured metadata folder, including membership, aliases and product records. Keep the directory structure. A vault copy alone is incomplete.
+3. Restore the copies to an isolated location and use a new device profile with no cached files. Reconnect to the restored server, enter credentials, and use **Sync status → Sync now**. Do not start a migration or import to fix missing metadata. Check the attachment list and metadata sync results separately.
+4. Under **Check server originals**, select that server. Paste up to 100 lines from the saved list, or enter a vault-relative path per line, e.g. `_attachments/photo.png`. **Fill from index** lists only indexed mappings. It cannot find entries absent from that index. **Read and check originals** streams each full server file, even for large videos. Stop to cancel the remaining queue; a network read already in flight may take time to finish.
+5. A **SHA-256 match** against your independent list is stronger evidence than a catalog match. **Readable, no reference hash** is not an integrity result. Open the same link in the original note and compare the downloaded original (not its preview) before retiring the old copy.
+
+**If a check fails:** no mapping means recheck the selected server, metadata tree, path and sync. A missing original needs its server-side backup. A changed size or mismatched digest means keep both copies and compare snapshots. Credentials or connection failures leave the remaining files unchecked. Never clear an old device’s cache or outbox just to simulate a new device.
+
 ## What to expect
 
 Background discovery preserves browsing filters, selection, scroll and metadata drafts. An expired pagination snapshot offers **List updated — show latest** instead of silently moving to page one. Originals remain local or on their existing server. The overview reports originals separately from preview caches; unprepared local totals are unknown rather than zero.

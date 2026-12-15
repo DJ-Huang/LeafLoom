@@ -3224,3 +3224,32 @@ calendar.migrationFailed|旧日历数据核对未通过，已保留原数据，�
 确认|Confirm|確認
 导出工程包|Export project package|プロジェクトパッケージを書き出す
 只读|Read-only|読み取り専用
+av.title|核验服务器原件|Check server originals|サーバー上の原本を確認
+av.backup|仅复制知识库不能备份服务器原件。请分别备份本地笔记和原件、未完成的上传，以及每台服务器上的原件和元数据。缩略图与缓存不能代替原件。|A vault copy omits server originals. Back up local notes and originals, pending uploads, and the originals and metadata on every server. Thumbnails and caches are not substitutes.|保管庫のコピーだけではサーバー上の原本は残りません。ローカルのノートと原本、未完了のアップロード、各サーバーの原本とメタデータを別々にバックアップしてください。サムネイルやキャッシュは原本の代わりになりません。
+av.server|待核验的服务器|Server to check|確認するサーバー
+av.locations|上传目录：{originals}；元数据目录：{metadata}。从其他目录发现的原件也需要单独备份。|Upload folder: {originals}. Metadata: {metadata}. Include originals discovered in other folders too.|アップロード先：{originals}。メタデータ：{metadata}。ほかのフォルダーで検出した原本も対象に含めてください。
+av.load|从索引填入前 100 条|Fill from index (first 100)|索引から先頭の 100 件を入力
+av.next|填入下一页|Fill next page|次のページを入力
+av.counts|当前服务器索引：已登记 {ready}，缺失 {missing}，待完成 {pending}。索引不代表服务器上的全部文件。|Server index: {ready} listed, {missing} missing, {pending} pending. Other files may exist on the server.|現在のサーバー索引：登録 {ready} 件、不明 {missing} 件、処理待ち {pending} 件。サーバー上の全ファイルを示すものではありません。
+av.input|每行一个相对路径。也可粘贴迁移前的 SHA-256 清单（校验值、两个空格、路径）。|One relative path per line, or paste a pre-migration SHA-256 list (hash, two spaces, path).|相対パスを 1 行ずつ入力するか、移行前の SHA-256 一覧（ハッシュ、半角スペース 2 個、パス）を貼り付けてください。
+av.read|逐个读取服务器上的完整文件，可能消耗大量流量。不会读取本地缓存，也不会创建备份或改写原件。|Reads each entire file directly from the server. This may use significant bandwidth. It bypasses the local cache and does not create backups or modify originals.|各ファイルをサーバーから直接全量読み取るため、通信量が多くなることがあります。ローカルキャッシュは使用せず、バックアップの作成や原本の変更も行いません。
+av.limit|每次最多核验 100 条路径，每条不超过 4096 个字符。|Check up to 100 paths at once, each at most 4,096 characters.|一度に 100 件まで、各パスは 4,096 文字以内で指定してください。
+av.loadFailed|未能读取索引。请检查服务器设置后重试。|Could not read the index. Check server settings and retry.|索引を読み取れません。サーバー設定を確認してやり直してください。
+av.start|读取原件并核验|Read and check originals|原本を読み取って確認
+av.stop|停止核验|Stop checking|確認を停止
+av.progress|已处理 {count}/{total}|Processed {count}/{total}|処理済み {count}/{total}
+av.status.matched|SHA-256 一致|SHA-256 matches|SHA-256 が一致
+av.status.unverified|原件可读，但没有可比对的校验值|Readable, no reference hash|読み取り可能、比較用のハッシュなし
+av.status.missing|服务器上找不到原件，请从备份恢复|Original missing on server. Restore it from backup.|サーバーに原本がありません。バックアップから復元してください。
+av.status.unmapped|找不到映射，请检查所选服务器并同步元数据|No mapping. Check the selected server and sync metadata.|対応情報がありません。サーバーを確認し、メタデータを同期してください。
+av.status.mismatch|SHA-256 不一致，请保留现有副本|SHA-256 mismatch. Keep your existing copies.|SHA-256 が一致しません。既存のコピーを保管してください。
+av.status.changed|文件大小或记录已变化，请重新同步后核验|Size or record changed. Sync and check again.|サイズまたは記録が変わりました。同期して再度確認してください。
+av.status.not_ready|尚未就绪，请先完成上传或同步|Not ready. Finish uploading or syncing first.|準備中です。先にアップロードまたは同期を完了してください。
+av.status.auth_required|请检查凭据后重试，剩余文件未核验|Check credentials and retry. Remaining files were not checked.|認証情報を確認して再試行してください。残りのファイルは未確認です。
+av.status.unavailable|未能完整读取原件，请检查连接后重试。剩余文件未核验。|Could not read the entire original. Check the connection and retry. Remaining files were not checked.|原本を最後まで読み取れませんでした。接続を確認して再試行してください。残りのファイルは未確認です。
+av.status.cancelled|已停止，未核验剩余文件|Stopped. Remaining files were not checked.|停止しました。残りのファイルは未確認です。
+av.status.invalid|路径或校验值格式有误|Invalid path or checksum|パスまたはハッシュの形式が正しくありません
+av.before|迁移前的 SHA-256 清单。请在执行前复制并另存，恢复后分批核验。|Pre-migration SHA-256 list. Copy and save separately before proceeding. Check in batches after restoring.|移行前の SHA-256 一覧です。実行前にコピーして別途保管し、復元後に分けて確認してください。
+av.manifest|已与输入清单比对|Compared with input list|入力した一覧と照合
+av.catalog|已与索引比对|Compared with index|索引と照合
+av.output|本次读取的 SHA-256（仅含可读且未发现冲突的文件，不代表备份完整）|SHA-256 from this run (readable files without conflicts only, not proof of a complete backup)|今回読み取った SHA-256（競合のない読み取り可能なファイルのみ。バックアップ全体の完全性は保証しません）

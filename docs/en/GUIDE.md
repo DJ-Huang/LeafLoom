@@ -219,6 +219,8 @@ Dev and the installed app use the same MCP address and access settings (normally
 
 ## Attachment manager
 
+**Before moving files to a server:** keep the vault, any pending uploads and a separate copy of the server originals **and** metadata. A copied vault can still show working links and previews while the original is missing. In builds with **Settings → Attachment servers → Check server originals**, save the SHA-256 list from the migration preview’s **Details** before executing. On a fresh device, sync the restored server and check the original paths against that saved list. See [cold restore and failure cases](help/attachments.md).
+
 ### Attachment servers and automatic sync
 
 Open **Sync status** in Attachments and select **Sync now** to update the attachment list for enabled servers and sync the connected product catalog in one step. Each shows its own progress, result and last successful sync time. The toolbar also updates during background work.

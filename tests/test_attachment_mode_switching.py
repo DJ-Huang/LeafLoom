@@ -232,12 +232,13 @@ class ModeSwitchingTests(unittest.TestCase):
             db.execute('INSERT INTO aliases VALUES(?,?)',('_attachments/photo.png',old_id))
         plan=self.manager.migration_plan(str(self.root),fixtures.SOURCE,['_attachments/photo.png'])
         self.assertEqual(self.manager.migrate(str(self.root),plan['id'])['state'],'completed')
-        self.assertTrue(original.exists())  # Kept as version-matched vault-path cache.
+        self.assertFalse(original.exists())  # Explicit migration releases the owner's original.
+        self.assertEqual(self.manager.stat(str(self.root),'_attachments/photo.png')['cache_state'],'none')
         self.assertEqual(self.manager.stat(str(self.root),'_attachments/photo.png')['storage_id'],fixtures.SOURCE)
         self.assertTrue(peer.scan(str(peer_root),fixtures.SOURCE)['ok'])
         peer_file=peer_root/'_attachments/photo.png';self.assertEqual(peer_file.read_bytes(),b'original')
         self.assertEqual(peer.stat(str(peer_root),asset_id=old_id)['storage_id'],'local')
-        peer_file.unlink()  # Simulate peer removing its local copy while owner keeps cache.
+        peer_file.unlink()  # Simulate the folder sync deletion reaching the second device.
         self.assertEqual(peer.stat(str(peer_root),asset_id=old_id)['storage_id'],fixtures.SOURCE)
         self.assertEqual(peer.stat(str(peer_root),'_attachments/photo.png')['storage_id'],fixtures.SOURCE)
 
@@ -286,6 +287,11 @@ class ModeSwitchingApiTests(unittest.TestCase):
         another=upload(b'local-third');self.assertNotEqual(local['path'],another['path'])
         self.assertEqual((self.root/local['path']).read_bytes(),b'local-first')
         self.assertEqual((self.root/another['path']).read_bytes(),b'local-third')
+        # Unlike explicit migration, a newly pasted small image stays as
+        # cache until clearing it; neither independent local original is cache.
+        self.assertEqual((self.root/queued['path']).read_bytes(),b'server-second')
+        self.assertEqual(remote.stat(root,queued['path'])['cache_state'],'complete')
+        remote.clear_cache(root)
         self.assertFalse((self.root/queued['path']).exists())
         for path,data in [(local['path'],b'local-first'),(queued['path'],b'server-second'),(another['path'],b'local-third')]:
             opened=self.client.get('/api/media',params={'root':root,'path':path})

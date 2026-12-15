@@ -590,8 +590,8 @@ class RemoteAttachmentTests(unittest.TestCase):
         recovered=self.manager.migrate(root,plan['id'])
         self.assertEqual(recovered['state'],'completed',recovered)
         original=failed['items'][0]['remote_path']
-        self.assertFalse(any(method in {'PUT','GET'} and url.endswith('/'+original)
-                             for method,url in self.dav.calls))
+        self.assertFalse(any(method=='PUT' and url.endswith('/'+original) for method,url in self.dav.calls))
+        self.assertTrue(any(method=='GET' and url.endswith('/'+original) for method,url in self.dav.calls))
 
     def test_releasing_migration_recovers_missing_cache_without_reupload(self):
         source=self.put('_attachments/photo.png',b'original-image')
@@ -604,7 +604,8 @@ class RemoteAttachmentTests(unittest.TestCase):
         source.unlink();self.dav.calls.clear()
         recovered=self.manager.migrate(root,plan['id'])
         self.assertEqual(recovered['state'],'completed',recovered)
-        self.assertFalse(self.dav.calls)
+        self.assertTrue(any(method=='GET' for method,_ in self.dav.calls))
+        self.assertFalse(any(method in {'PUT','DELETE'} for method,_ in self.dav.calls))
         self.assertEqual(self.manager.stat(root,'_attachments/photo.png')['state'],'ready')
         redirected=self.manager.stat(root,asset_id=old['asset_id'])
         self.assertEqual(redirected['asset_id'],recovered['items'][0]['asset_id'])

@@ -167,11 +167,15 @@ class _CacheReadResponse(Response):
 
 
 async def remote_media(remote, request, item, root, download=False):
-    if download:return await _remote_media(remote,request,item,root,download=True)
-    release=await asyncio.to_thread(remote.acquire_cache_read,root,item['asset_id'])
-    try:return _CacheReadResponse(await _remote_media(remote,request,item,root),release)
-    except BaseException:
-        release()
+    try:
+        if download:return await _remote_media(remote,request,item,root,download=True)
+        release=await asyncio.to_thread(remote.acquire_cache_read,root,item['asset_id'])
+        try:return _CacheReadResponse(await _remote_media(remote,request,item,root),release)
+        except BaseException:
+            release()
+            raise
+    except RemoteStorageError as error:
+        if error.code=='remote_not_found':raise RemoteStorageError('remote_asset_missing','missing') from None
         raise
 
 
@@ -283,6 +287,30 @@ def attachment_storage_router(remote, runtime, workspace):
         force_full=body.get('force_full',False)
         if type(force_full)is not bool:raise ValueError('Invalid attachment scan mode')
         return await asyncio.to_thread(remote.start_scan,body['root'],storage_id(body['storage_id']),force_full=force_full)
+
+    @router.get('/api/attachments/storage/inventory')
+    async def inventory_page(root:str, storage_id:str, after:str=''):
+        from vault_rag.attachment_verification import inventory
+        return await asyncio.to_thread(inventory,remote,root,storage_id,after)
+
+    @router.post('/api/attachments/storage/verify')
+    async def verify(request:Request):
+        from vault_rag.attachment_verification import verify_original
+        body=await request.json()
+        if not isinstance(body,dict) or set(body)-{'root','storage_id','path','sha256'}:
+            raise ValueError('Invalid attachment verification request')
+        cancel=threading.Event()
+        task=asyncio.create_task(asyncio.to_thread(
+            verify_original,remote,body.get('root'),storage_id(body.get('storage_id')),
+            body.get('path'),body.get('sha256',''),cancelled=cancel))
+        try:
+            while not task.done():
+                await asyncio.wait({task},timeout=.2)
+                if not task.done() and await request.is_disconnected():
+                    cancel.set()
+            return await task
+        finally:
+            cancel.set()
 
     @router.post('/api/attachments/storage/references')
     async def sync_references(request:Request):

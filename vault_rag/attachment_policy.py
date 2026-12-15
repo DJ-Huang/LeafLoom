@@ -61,4 +61,8 @@ def require_allowed(files, path):
 
 
 def register_policy(db, extensions):
-    db.create_function('attachment_allowed', 1, lambda path: int(allows(path, extensions)), deterministic=True)
+    # Indexed rows are normalized filenames. Avoid constructing a Path and
+    # rebuilding the suffix tuple for every row of every facet query.
+    suffixes = tuple(extensions)
+    db.create_function('attachment_allowed', 1,
+                       lambda path: int(path.rsplit('/', 1)[-1].lower().endswith(suffixes)), deterministic=True)

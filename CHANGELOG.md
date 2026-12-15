@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) · [中文](docs/zh-CN/CHANGELOG.md) · [日本語](docs/ja/CHANGELOG.md)
 
+## Unreleased
+
+- Speed up quick search by scoring matches before building excerpts. Keep the same ranking, tie order and excerpts.
+- Save a SHA-256 list from the migration preview and check originals directly on the selected server. Missing mappings, missing files, conflicting checksums and unavailable servers have distinct results.
+- Revalidate interrupted migrations before releasing local originals. Keep changed vault files during cache cleanup and isolate queued uploads from subsequent edits.
+- Apply server attachment catalog records in bounded batches and restore older link identities. Handle weak WebDAV ETags without sending an invalid strong precondition.
+
 ## 0.1.11 - 2026-12-03
 
 - Embed MP4 files as playable videos when dropped into a note.

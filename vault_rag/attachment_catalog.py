@@ -103,7 +103,8 @@ class AttachmentCatalog:
         register_policy(db, extensions_for(files))
         register_scan_scope(db, [])
         db.create_function('catalog_path_key', 1, path_key, deterministic=True)
-        db.create_function('catalog_basename', 1, lambda p: PurePosixPath(p).name, deterministic=True)
+        # Catalog keys are normalized POSIX file paths, not OS paths.
+        db.create_function('catalog_basename', 1, lambda p: p.rsplit('/', 1)[-1], deterministic=True)
         # Trust the local filename index. Stating every path made large or
         # networked vaults exceed the client's timeout and replace the page
         # with a retry. Virtual `_remote/` names are catalog aliases, not
@@ -482,7 +483,6 @@ class AttachmentCatalog:
                     where.append('EXISTS (SELECT 1 FROM json_each(catalog.tags) WHERE value=?)')
                     args.append(tag)
                 predicate = ' AND '.join(where)
-                total = db.execute(cte + 'SELECT COUNT(*) FROM catalog WHERE ' + predicate, args).fetchone()[0]
                 # Keep type facets independent of the selected kind/search,
                 # while scoping all counts and bytes to the selected origin.
                 stats = db.execute(cte + "SELECT CASE WHEN storage_id='local' THEN 'local' ELSE 'remote' END," +
@@ -494,19 +494,26 @@ class AttachmentCatalog:
                     summary['kinds'][file_kind] = summary['kinds'].get(file_kind, 0) + count
                     summary['by_source'][origin]['files'] += count
                     summary['by_source'][origin]['bytes'] += size
+                # The two summaries already count every matching row. Reuse
+                # their totals before applying the page cursor, rather than
+                # evaluating the same union and alias resolution up to 4 times.
                 result_summary = None
-                if presentation:
-                    if light_group and kind == 'all':
+                if where == origins:
+                    total = summary['files']
+                    if presentation:
                         result_summary = summary
-                    else:
-                        matched = db.execute(cte + "SELECT CASE WHEN storage_id='local' THEN 'local' ELSE 'remote' END," +
-                            _KIND_SQL + ',COUNT(*),COALESCE(SUM(size),0) FROM catalog WHERE ' + predicate + ' GROUP BY 1,2', args).fetchall()
-                        result_summary = {'files': sum(r[2] for r in matched), 'bytes': sum(r[3] for r in matched), 'kinds': {},
-                            'by_source': {'local': {'files': 0, 'bytes': 0}, 'remote': {'files': 0, 'bytes': 0}}}
-                        for origin, file_kind, count, size in matched:
-                            result_summary['kinds'][file_kind] = result_summary['kinds'].get(file_kind, 0) + count
-                            result_summary['by_source'][origin]['files'] += count
-                            result_summary['by_source'][origin]['bytes'] += size
+                elif presentation:
+                    matched = db.execute(cte + "SELECT CASE WHEN storage_id='local' THEN 'local' ELSE 'remote' END," +
+                        _KIND_SQL + ',COUNT(*),COALESCE(SUM(size),0) FROM catalog WHERE ' + predicate + ' GROUP BY 1,2', args).fetchall()
+                    result_summary = {'files': sum(r[2] for r in matched), 'bytes': sum(r[3] for r in matched), 'kinds': {},
+                        'by_source': {'local': {'files': 0, 'bytes': 0}, 'remote': {'files': 0, 'bytes': 0}}}
+                    for origin, file_kind, count, size in matched:
+                        result_summary['kinds'][file_kind] = result_summary['kinds'].get(file_kind, 0) + count
+                        result_summary['by_source'][origin]['files'] += count
+                        result_summary['by_source'][origin]['bytes'] += size
+                    total = result_summary['files']
+                else:
+                    total = db.execute(cte + 'SELECT COUNT(*) FROM catalog WHERE ' + predicate, args).fetchone()[0]
                 field = _SORTS[sort]
                 direction, sign = ('ASC', '>') if order == 'asc' else ('DESC', '<')
                 if cursor:
