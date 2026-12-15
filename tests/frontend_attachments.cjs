@@ -9,7 +9,7 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 (async()=>{
  const port=await new Promise(resolve=>{const socket=net.createServer();socket.listen(0,'127.0.0.1',()=>{const p=socket.address().port;socket.close(()=>resolve(p));});});
  const python=process.env.LEAFLOOM_TEST_PYTHON||path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
- server=spawn(python,['-u',path.join(root,'tests/attachment_workspace_server.py'),path.join(root,'vault_rag/static')],{cwd:root,env:{...process.env,LEAFLOOM_ATTACHMENT_TEST_PORT:String(port)},stdio:['ignore','pipe','pipe']});
+ server=spawn(python,['-u',path.join(root,'tests/attachment_workspace_server.py'),path.join(root,'vault_rag/static')],{cwd:root,env:{...process.env,LEAFLOOM_ATTACHMENT_TEST_PORT:String(port),LEAFLOOM_HTML_ATTACHMENT_TEST:'1'},stdio:['ignore','pipe','pipe']});
  server.stdout.on('data',data=>{logs+=data;});server.stderr.on('data',data=>{logs+=data;});
  let info;
  for(let i=0;i<150;i++){
@@ -98,9 +98,9 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  await page.locator('input[type=file]').setInputFiles([payload,payload]);
  await page.waitForFunction(()=>document.querySelectorAll('.aw-upload-row>svg').length>=2);
  await page.locator('.aw-tasks').getByRole('button',{name:'Close',exact:true}).click();await search.fill('Uploaded image');await card('Uploaded image (2).png').waitFor();assert.equal(await page.locator('.aw-card').count(),2);
- await page.getByRole('checkbox',{name:'Select this page',exact:true}).check();await page.locator('.aw-batch-actions').getByRole('button',{name:'Download',exact:true}).click();await page.getByRole('link',{name:'Download ZIP',exact:true}).waitFor();
- const downloaded=page.waitForEvent('download');await page.getByRole('link',{name:'Download ZIP',exact:true}).click();assert.match((await downloaded).suggestedFilename(),/\.zip$/);
- await page.locator('.aw-tasks').getByRole('button',{name:'Close',exact:true}).click();
+ await page.getByRole('checkbox',{name:'Select this page',exact:true}).check();await page.locator('.aw-batch-actions').getByRole('button',{name:'Download',exact:true}).click();const zip=page.locator('.attachment-downloads').getByRole('link',{name:'Save to device',exact:true});
+ await zip.waitFor();const downloaded=page.waitForEvent('download');await zip.click();assert.match((await downloaded).suggestedFilename(),/\.zip$/);
+ await page.locator('.sidebar-shortcuts').getByRole('button',{name:'Attachments',exact:true}).click();
  // A playable video fixture produced in the browser; no external media is loaded.
  const video=await page.evaluate(async()=>{const canvas=document.createElement('canvas');canvas.width=160;canvas.height=100;const ctx=canvas.getContext('2d');ctx.fillStyle='#748d7e';ctx.fillRect(0,0,160,100);const stream=canvas.captureStream(5),recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'}),chunks=[];recorder.ondataavailable=event=>chunks.push(event.data);const done=new Promise(resolve=>recorder.onstop=resolve);recorder.start();await new Promise(resolve=>setTimeout(resolve,400));recorder.stop();await done;stream.getTracks().forEach(track=>track.stop());const bytes=new Uint8Array(await new Blob(chunks).arrayBuffer());return btoa(String.fromCharCode(...bytes));});
  await page.locator('input[type=file]').setInputFiles({name:'Motion sample.webm',mimeType:'video/webm',buffer:Buffer.from(video,'base64')});
@@ -125,5 +125,6 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  await page.locator('.sidebar-shortcuts').getByRole('button',{name:'添付ファイル',exact:true}).click();
  await page.locator('.aw-onboarding').waitFor();assert.equal(await page.locator('.aw-card,.aw-preview img').count(),0);
  assert.equal((await page.request.get('/api/media?'+new URLSearchParams({root:oldRoot,path:'Campaign/Autumn study.png'}))).status(),409);
+ await page.unrouteAll({behavior:'wait'});
  assert.deepEqual(errors,[]);console.log('Attachment workspace passed: one-click setup, unknown progress, pagination, previews, protected resources, rename/link repair, referenced recycle/restore, unique upload, ZIP, media cleanup, and desktop/mobile visuals.');
 })().catch(async error=>{if(browser){const page=browser.contexts()[0]?.pages()[0];await page?.screenshot({path:path.join(output,'failure.png'),fullPage:true}).catch(()=>{});}console.error(error);console.error(logs.slice(-1800));process.exitCode=1;}).finally(async()=>{await browser?.close();server?.kill('SIGINT');});

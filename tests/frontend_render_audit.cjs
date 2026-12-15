@@ -1,0 +1,257 @@
+// Exercise the production bundle via user-facing routes and controls at two widths.
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {root, fixture} = require('./render_fixture.cjs');
+const {chromium} = require('../desktop/node_modules/playwright-core');
+const output = path.join(root, '.cache', 'render-audit', 'web');
+fs.mkdirSync(output, {recursive: true});
+const viewports = [{width: 1440, height: 960}, {width: 390, height: 844}];
+const checks = [];
+const failures = [];
+const types = process.argv.slice(2);
+const clean = text => String(text).split('\n')[0].replace(/https?:\/\/\S+/g, '[fixture]').slice(0, 220);
+
+async function audit(browser, backend, viewport, run) {
+  const mobile = viewport.width < 600;
+  const page = await browser.newPage({baseURL: backend.ui, viewport, deviceScaleFactor: 1});
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on('pageerror', error => errors.push('exception: ' + clean(error.message)));
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push('console: ' + clean(message.text()));
+  });
+  page.on('response', response => {
+    if (response.status() >= 400) errors.push(response.status() + ' ' + new URL(response.url()).pathname);
+  });
+  const loc = query => page.locator(query).first();
+  const goto = async (route, query) => {
+    await page.goto('/' + route, {waitUntil: 'domcontentloaded'});
+    await loc(query).waitFor();
+  };
+  const shot = async (name, query, {injectedError = false} = {}) => {
+    const marker = loc(query);
+    await marker.waitFor();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    await page.waitForTimeout(150);
+    const data = await marker.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      const controls = [...document.querySelectorAll('dialog[open],.settings-main,.attachment-verification')];
+      return {
+        overflow: Math.max(0, document.documentElement.scrollWidth - innerWidth),
+        visible: box.width > 0 && box.height > 0 && box.right > 0 && box.left < innerWidth &&
+          box.bottom > 0 && box.top < innerHeight && getComputedStyle(element).visibility !== 'hidden',
+        clipped: controls.filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 2)
+          .map(el => el.className || el.tagName),
+        text: document.body.innerText.trim().length,
+      };
+    });
+    const file = viewport.width + '-' + name + '.png';
+    await page.screenshot({path: path.join(output, file), animations: 'disabled'});
+    const events = errors.splice(0);
+    const expected = injectedError ? events.filter(item =>
+      /^503 \/api\/session$/.test(item) || /^console: Failed to load resource:.*503/.test(item)) : [];
+    const unexpected = events.filter(item => !expected.includes(item));
+    const record = {file, ...data, unexpected, expected};
+    checks.push(record);
+    if (!data.visible || data.overflow > 1 || data.clipped.length || !data.text || unexpected.length) {
+      failures.push(record);
+    }
+  };
+  try {
+    await run({page, loc, mobile, shot, goto});
+    await page.waitForTimeout(100);
+    if (errors.length) failures.push({width: viewport.width, page: run.name, errors});
+  } catch (error) {
+    const file = viewport.width + '-failed-' + run.name + '.png';
+    await page.screenshot({path: path.join(output, file)}).catch(() => {});
+    failures.push({file, error: clean(error.message), line: error.stack.split('\n')
+      .find(line => line.includes('frontend_render_audit.cjs'))?.split('frontend_render_audit.cjs:')[1], errors});
+  } finally {
+    await page.close();
+  }
+}
+
+async function shells({page, goto, shot, loc}) {
+  let release;
+  const pending = new Promise(resolve => release = resolve);
+  await page.route('**/api/session', async route => {
+    await pending;
+    await route.fulfill({status: 503, json: {error: 'Synthetic offline service'}});
+  });
+  await goto('', '.app[aria-busy=true] .dashboard .skeleton');
+  await shot('loading-injected', '.dashboard [role=status]');
+  release();
+  await shot('offline-injected', '.dashboard button', {injectedError: true});
+  await page.unrouteAll({behavior: 'wait'});
+  await loc('.dashboard button').click();
+  await shot('home-reconnected', '.home-shortcuts');
+  await page.route('**/api/session', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.config.root = '';
+    await route.fulfill({response, json: data});
+  });
+  await goto('', '.welcome');
+  await shot('welcome-no-folder-injected', '.welcome');
+}
+
+async function workspace({page, loc, goto, shot, mobile}) {
+  for (const [name, route, marker] of [
+    ['home', '', '.home-shortcuts'], ['folder', '?folder=Notes', '.folder-heading'],
+    ['document', '?note=Notes%2FCreative%20brief.md', '.rich-prose'],
+    ['calendar', '?view=calendar', '.cal-month'], ['knowledge', '?view=knowledge', '.knowledge-intro'],
+    ['graph', '?view=graph', '.graph[aria-busy=false]'], ['web', '?view=web', '.html-preview .empty-state'],
+    ['design', '?view=design', '.design-home-heading'], ['downloads', '?view=downloads', '.attachment-downloads'],
+  ]) {
+    await goto(route, marker);
+    await shot(name, marker);
+    if (name === 'document') {
+      await loc('.source-toggle').click();
+      await shot('document-source', '.cm-content');
+    }
+  }
+  await goto('', '.home-shortcuts');
+  if (mobile) await loc('.sidebar-toggle').click();
+  await loc('.sidebar-search').click();
+  await loc('.quick-search-input input').fill('Creative');
+  await shot('quick-search', '.quick-search-input input');
+  await page.keyboard.press('Escape');
+  await goto('', '.home-shortcuts');
+  if (mobile) await loc('.sidebar-toggle').click();
+  await loc('.file-tools-entry').click();
+  await shot('file-tools', 'dialog[open]');
+  await page.keyboard.press('Escape');
+  await goto('', '.home-shortcuts');
+  await page.getByRole('button', {name: 'AI chat', exact: true}).click();
+  await shot('ai-chat', '.ai-panel:not([hidden]) .ai-composer textarea');
+}
+
+async function attachments({page, loc, goto, shot, mobile}) {
+  await goto('?view=attachments', '.attachment-hub');
+  const prepare = page.getByRole('button', {name: 'Prepare local catalog', exact: true});
+  await prepare.or(loc('.aw-card')).first().waitFor();
+  if (await prepare.isVisible()) {
+    await shot('attachments-uninitialized', 'button:has-text("Prepare local catalog")');
+    await prepare.click();
+  }
+  await shot('attachments-grid', '.aw-card');
+  const inspector = page.getByRole('button', {name: 'Attachment information', exact: true});
+  if (mobile) assert.ok(await inspector.isDisabled());
+  else await inspector.click();
+  await page.locator('.aw-file-open').filter({hasText: 'Autumn collection.png'}).click();
+  await shot('attachments-preview', '.aw-preview');
+  if (mobile) {
+    await loc('.aw-preview .aw-back').click();
+    await loc('.aw-file-open').waitFor();
+  }
+  await goto('?view=attachments', '.aw-card');
+  await page.getByRole('button', {name: 'List view', exact: true}).click();
+  await shot('attachments-list', '.aw-items.list');
+}
+
+async function settings({page, loc, goto, shot, mobile}) {
+  await goto('', '.home-shortcuts');
+  const session = await (await page.request.get('/api/session')).json();
+  const headers = {'X-Vault-CSRF': session.csrf};
+  const initialized = await page.request.post('/api/attachment-fixture/server', {headers, data: {}});
+  assert.ok(initialized.ok());
+  const sample = await initialized.json();
+  const hash = require('node:crypto').createHash('sha256').update('fictional-server-original').digest('hex');
+  if (mobile) await loc('.sidebar-toggle').click();
+  await loc('.sidebar-tools button').click();
+  const sections = ['general', 'connection', 'files', 'templates', 'index', 'ai', 'history', 'trash'];
+  const nav = page.locator('.settings-nav nav button');
+  await nav.first().waitFor();
+  assert.equal(await nav.count(), sections.length);
+  for (const [index, section] of sections.entries()) {
+    await nav.nth(index).click();
+    const marker = '.settings-main .settings-page-heading';
+    await loc(marker).waitFor();
+    if (section === 'files') await loc('.attachment-verification').waitFor();
+    await shot('settings-' + section, marker);
+    if (section === 'files') {
+      const scope = page.locator('.attachment-verification');
+      await scope.getByRole('button', {name: 'Fill from index', exact: false}).click();
+      const input = loc('#attachment-verification-input');
+      await page.waitForFunction(() => document.querySelector('#attachment-verification-input')?.value.includes('Server specimen.bin'));
+      const start = scope.getByRole('button', {name: 'Read and check originals', exact: true});
+      await input.fill([hash + '  ' + sample.remote_path, '0'.repeat(64) + '  ' + sample.remote_path, 'unknown.png'].join('\n'));
+      await start.click();
+      for (const status of ['matched', 'mismatch', 'unmapped']) {
+        await loc('.av-receipts [data-result=' + status + ']').waitFor();
+      }
+      assert.equal(await scope.locator('textarea[readonly]').inputValue(), hash + '  ' + sample.remote_path);
+      await loc('.av-receipts').scrollIntoViewIfNeeded();
+      await shot('verify-originals', '.av-receipts');
+      await input.fill(new Array(101).fill('x.png').join('\n'));
+      assert.ok(await start.isDisabled());
+      await input.fill([sample.preview_path, sample.remote_path].join('\n'));
+      await page.request.post('/api/attachment-fixture/preview-block', {headers, data: {}});
+      try {
+        const started = page.waitForRequest('**/api/attachments/storage/verify');
+        await start.click();
+        await started;
+        await scope.getByRole('button', {name: 'Stop checking', exact: true}).click();
+        await page.getByText('Stopped. Remaining files were not checked.', {exact: true}).waitFor();
+        assert.equal(await scope.locator('.av-receipts li').count(), 0);
+      } finally {
+        await page.request.post('/api/attachment-fixture/preview-release', {headers, data: {}});
+      }
+    }
+    if (mobile) await loc('.settings-back').click();
+  }
+}
+
+async function database({page, loc, goto, shot}) {
+  await goto('?note=Studio%20notes.base', '.db-status:has-text("8 / 8")');
+  await shot('database-table', '.db-status');
+  for (const [view, selector] of [['Gallery', '.db-card'], ['List', '.db-list-row'], ['Timeline', '.db-date-bar']]) {
+    await page.locator('.db-view-tabs button').filter({hasText: view}).click();
+    await loc(selector).waitFor();
+    // Timelines deliberately scroll horizontally. Inspect a visible record,
+    // not an offscreen bar below the date axis.
+    if (view === 'Timeline') await loc(selector).scrollIntoViewIfNeeded();
+    await shot('database-' + view.toLowerCase(), selector);
+  }
+  await goto('?note=Ideas.base', '.db-status:has-text("1 / 1")');
+  await shot('database-sparse', '.db-status');
+}
+
+async function board({goto, shot}) {
+  await goto('?note=Product%20roadmap.base', '.db-board-card');
+  await shot('database-board', '.db-board-card');
+}
+
+(async () => {
+  const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH, headless: true,
+    args: ['--no-proxy-server']});
+  try {
+    for (const [script, variable, extras, tests] of [
+      ['attachment_workspace', 'LEAFLOOM_ATTACHMENT_TEST_PORT',
+        {LEAFLOOM_ATTACHMENT_MODE_TEST:'1', LEAFLOOM_TOOLS_DESIGN:'1', LEAFLOOM_RENDER_AUDIT:'1'}, [shells, workspace, attachments, settings]],
+      ['database_ui', 'LEAFLOOM_DATABASE_TEST_PORT', {LEAFLOOM_DATABASE_DESIGN:'1'}, [database]],
+      ['database_board', 'LEAFLOOM_BOARD_TEST_PORT', {}, [board]],
+    ]) {
+      const selected = tests.filter(test => !types.length || types.includes(test.name));
+      if (!selected.length) continue;
+      for (const viewport of viewports) {
+        const backend = await fixture(script, variable, extras);
+        try {
+          for (const run of selected) await audit(browser, backend, viewport, run);
+        } finally { backend.close(); }
+      }
+    }
+  } finally { await browser.close(); }
+  const report = {chromium: browser.version(), checks, failures};
+  fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
+  console.log(checks.length, 'screens checked;', failures.length, 'failures');
+  if (failures.length) {
+    console.error(JSON.stringify(failures, null, 2));
+    process.exitCode = 1;
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

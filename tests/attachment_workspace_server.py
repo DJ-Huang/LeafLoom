@@ -52,7 +52,8 @@ with wave.open(str(root/'Audio/Quiet signal.wav'),'wb') as out:
 (root/'Shared').mkdir();Image.new('RGB',(100,100),'#748e7b').save(root/'Shared/logo.png')
 (root/'Notes').mkdir();(root/'Notes/Creative brief.md').write_text('# Creative brief\n\n![[Campaign/Autumn collection.png]]\n')
 (root/'Documents/Archive.zip').write_bytes(b'fixture archive')
-(root/'References/Broken image.png').write_bytes(b'broken image fixture')
+if os.environ.get('LEAFLOOM_RENDER_AUDIT') != '1':
+ (root/'References/Broken image.png').write_bytes(b'broken image fixture')
 if os.environ.get('LEAFLOOM_TOOLS_DESIGN')=='1':
  for folder,names in {'Notes':['Creative brief','Research journal','Reading notes','Design principles'],
                       'Projects':['Autumn campaign','Editorial system','Launch checklist'],
@@ -80,6 +81,10 @@ if sync_test:
 else:
     app = create_app(config, runtime, start_background=False, static_dir=static_dir)
 # The fixture uses a literal loopback host so Node's request client needs no local DNS.
+if os.environ.get('LEAFLOOM_HTML_ATTACHMENT_TEST')=='1':
+    # The HTML preview isolation case requires explicit opt-in to .html.
+    from vault_rag.attachment_policy import DEFAULT_EXTENSIONS
+    app.state.remote_attachments.save(str(root), {'allowed_extensions': [*DEFAULT_EXTENSIONS, '.html']})
 app.state.websites.ui_host='127.0.0.1'
 app.state.websites.ui_origin=f'http://127.0.0.1:{port}'
 if os.environ.get('LEAFLOOM_ATTACHMENT_MODE_TEST')=='1':
