@@ -2324,6 +2324,7 @@
   "ag.sourceInfo": "Source information",
   "ag.sourceLink": "Open source page",
   "dl.title": "Downloads",
+  "media.noPdfViewer": "Inline PDF preview is unavailable here",
   "media.originalUnavailable": "Cannot open the original image",
   "media.checkOriginal": "Check that the file exists, the connection works and the format is supported. For remote files, verify the original in Settings → Attachment servers.",
   "dl.verified": "Verified",

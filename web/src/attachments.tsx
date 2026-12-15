@@ -4,7 +4,7 @@ import {Archive,ArrowDownUp,ArrowLeft,ArrowRight,Check,CheckCircle2,ChevronDown,
 import {api,csrf,invalidate,media} from './api';
 import {Diagnostic,t,useLocale} from './i18n';
 import {Modal} from './ui';
-import {VideoPlayer,AudioPlayer} from './media';
+import {VideoPlayer,AudioPlayer,PdfPreview} from './media';
 import {DirectoryTree} from './tree';
 import {AttachmentMetadataEditor} from './attachment-metadata';
 import {AttachmentServerRefresh} from './attachment-server-refresh';
@@ -37,7 +37,7 @@ function Preview({item,root,active}:{item:Item,root:string,active:boolean}){
  if(!active)return null;
  const type=category(item);
  if(type==='image')return <Picture key={root+item.path} item={item} root={root}/>;
- if(type==='pdf')return <iframe className="aw-pdf" src={media(item.path,false,root)} title={item.name}/>;
+ if(type==='pdf')return <PdfPreview className="aw-pdf" path={item.path} root={root} title={item.name}/>;
  if(type==='video')return <VideoPlayer key={root+item.path} path={item.path} root={root} active stateKey={'attachment:'+root+'\n'+item.path}/>;
  if(type==='audio')return <div className="aw-audio"><Music size={54} strokeWidth={1}/><AudioPlayer key={root+item.path} path={item.path} root={root} active stateKey={'attachment:'+root+'\n'+item.path}/><p>{t('aw.codecHint')}</p></div>;
  if(item.cover_id)return <Cover key={root+item.cover_id} item={item} root={root}/>;

@@ -57,7 +57,7 @@
 }
 .workspace-topbar .path-navigation { font-size: var(--ui-text-sm); }
 .workspace-topbar .path-navigation .path-current { color: var(--ink); font-weight: 550; }
-.app .status-dot { background-color: var(--success); }
+.app .status-dot:not(.error) { background-color: var(--success); }
 @media (max-height: 790px) {
   .app .brand { min-height: 56px; padding-block: 10px; }
   .app .sidebar-shortcuts { padding-bottom: 10px; }
@@ -218,6 +218,11 @@
   .workspace-heading .workspace-heading-copy h1 { font-size: 25px; letter-spacing: -.025em; }
   .workspace-heading .workspace-heading-copy p { margin-top: 6px; }
   .workspace-heading :is(.cal-actions,.design-home-actions,.folder-actions) { justify-content: flex-start; }
+  .workspace-topbar .path-navigation { padding-inline: 0; }
+  .workspace-topbar .path-current span { max-width: min(44vw, 260px); overflow: hidden; text-overflow: ellipsis; }
+  .workspace-topbar .path-navigation li:first-child:not(:last-child) button span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
   .app .workspace-topbar { min-height: 45px; padding-inline: 10px; gap: 4px; }
   .app .dashboard .home-shortcuts { gap: 9px; }
   .app .dashboard .home-shortcuts button { padding: 14px; }

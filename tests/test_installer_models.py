@@ -79,6 +79,19 @@ class ModelInstallTests(unittest.TestCase):
         self.assertTrue(self.model.ready)
         self.assertEqual(json.loads(self.model.manifest.read_text())['revision'],'legacy-revision')
 
+    def test_legacy_receipt_excludes_only_cache_entries_inside_the_model(self):
+        # Linux dev and XDG state can themselves live under ~/.cache.
+        self.model=EmbeddedModel(Path(self.temp.name)/'.cache'/'LeafLoom')
+        self.files()
+        cache=self.model.path/'.cache'
+        cache.mkdir()
+        (cache/'partial').write_bytes(b'not part of the model')
+        self.model.manifest.write_text(json.dumps({'model':self.model.model_id,'revision':'legacy'}))
+        with patch('huggingface_hub.HfApi',side_effect=AssertionError('network called')):
+            self.model.prepare()
+        self.assertTrue(self.model.ready)
+        self.assertEqual(set(json.loads(self.model.manifest.read_text())['files']),set(self.payloads))
+
     def test_download_progress_reports_network_bytes_and_transitions_to_verification(self):
         stages=[]
         original=self.model._stage

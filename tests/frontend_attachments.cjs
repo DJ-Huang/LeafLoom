@@ -91,7 +91,14 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  await page.locator('.aw-job-state.rolled_back').waitFor();await page.locator('.aw-tasks').getByRole('button',{name:'Close',exact:true}).click();
  await card('Autumn study.png').waitFor();
  // PDF, audio lifecycle, unique uploads and ZIP download.
- await search.fill('Field guide.pdf');await card('Field guide.pdf').click();await page.locator('.aw-preview .aw-pdf').waitFor();assert.match(await page.locator('.aw-pdf').getAttribute('src'),/root=/);
+ await search.fill('Field guide.pdf');await card('Field guide.pdf').click();
+ if(await page.evaluate(()=>navigator.pdfViewerEnabled===false)) {
+  await page.locator('.aw-preview .pdf-unavailable').waitFor();
+  assert.equal(await page.locator('.aw-preview .aw-pdf').count(),0);
+ } else {
+  await page.locator('.aw-preview .aw-pdf').waitFor();
+  assert.match(await page.locator('.aw-pdf').getAttribute('src'),/root=/);
+ }
  await search.fill('Quiet signal');await card('Quiet signal.wav').click();const audio=await page.locator('audio').elementHandle();await audio.evaluate(element=>element.play());
  await search.fill('Autumn study');await card('Autumn study.png').click();assert.ok(await audio.evaluate(element=>element.paused));
  const payload={name:'Uploaded image.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64')};

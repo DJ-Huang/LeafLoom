@@ -1,6 +1,7 @@
 """Optional real HTTP WebDAV restore, with an ephemeral, loopback-only WsgiDAV."""
 from __future__ import annotations
 
+import base64
 import hashlib
 from io import BytesIO
 from pathlib import Path
@@ -40,7 +41,10 @@ class LoopbackRestore(unittest.TestCase):
             'simple_dc': {'user_mapping': {'*': {'leafloom': {'password': SECRET}}}},
             'verbose': 0, 'logging': {'enable': False},
         })
+        self.gets = []
         def bounded(environ, start_response):
+            if environ['REQUEST_METHOD'] == 'GET':
+                self.gets.append((environ['PATH_INFO'], environ.get('HTTP_RANGE')))
             # wsgiref exposes the raw socket. The DAV application expects an
             # input stream that reaches EOF at Content-Length, not TCP close.
             stream = environ['wsgi.input']
@@ -72,6 +76,108 @@ class LoopbackRestore(unittest.TestCase):
             'upload_directory': 'Incoming', 'membership_mode': 'app_only',
         }], 'default_source': SOURCE})
         manager.set_credentials(SOURCE, 'leafloom', SECRET)
+
+    def test_skill_note_and_copy_are_not_uploads_but_mcp_and_editor_send_originals(self):
+        """Separate the common Skill write, disk copy, explicit uploads and list sync."""
+        from starlette.testclient import TestClient
+        from vault_rag.web_server import create_app
+        vault = self.home / 'policy'
+        vault.mkdir()
+        config = LocalConfig(self.home / 'policy-state')
+        root = str(vault)
+        config.save({'root': root, 'include_roots': ['']})
+        with patch.object(RemoteAttachments, '_loop', return_value=None):
+            app = create_app(config, start_background=False)
+        remote = app.state.remote_attachments
+        with TestClient(app, base_url=app.state.websites.ui_origin, client=('127.0.0.1', 2345)) as client:
+            client.get('/')
+            csrf = {'X-Vault-CSRF': client.get('/api/session').json()['csrf']}
+
+            def editor(name, body):
+                response = client.post('/api/upload', headers=csrf, content=body, params={
+                    'root':root, 'name':name, 'central':'true', 'unique':'true'})
+                self.assertEqual(response.status_code, 200, response.text)
+                return response.json()
+
+            prior = editor('prior.png', b'old local original')
+            self.connect(remote, vault)
+            later = vault / '_attachments' / 'later.png'
+            later.write_bytes(b'direct copy')
+            mcp = app.state.mcp_access.configure('local', enabled=True, write=True)['token']
+            prefix = 'http://127.0.0.1:' + str(config.data.get('port', 18080))
+            rev = config.data['revision']
+            skill = {'Authorization':'Bearer ' + (config.directory / 'leafloom-skill-token').read_text().strip()}
+            note = '![[' + prior['path'] + ']]\n![[_attachments/later.png]]\n'
+            created = client.post(prefix + '/api/leafloom/note-create', headers=skill,
+                                  json={'path':'capture.md', 'text':'# Capture\n', 'workspace_revision':rev})
+            self.assertEqual(created.status_code, 200, created.text)
+            updated = client.post(prefix + '/api/leafloom/note-update', headers=skill,
+                                  json={'path':'capture.md', 'text':note, 'workspace_revision':rev,
+                                        'expected_revision':created.json()['revision']})
+            self.assertEqual(updated.status_code, 200, updated.text)
+            self.assertTrue(remote.scan(root, SOURCE)['ok'])
+            remote.process_pending()
+            self.assertFalse(remote.jobs(root))
+            self.assertEqual([p for p in self.share.rglob('*.png')], [])
+            web = editor('pasted.png', b'editor upload')
+            self.assertTrue(web['pending'])
+            original = b'mcp upload'
+            mcp_upload = client.post(prefix + '/mcp',
+                headers={'Accept': 'application/json, text/event-stream','Authorization':'Bearer ' + mcp},
+                json={'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'vault_files_update','arguments':{
+                    'workspace_revision':rev,'operation_id':'d'*32,
+                    'request':{'action':'upload','source':'base64','name':'supplied.png',
+                               'data_base64':base64.b64encode(original).decode(),
+                               'sha256':hashlib.sha256(original).hexdigest()}}}})
+            self.assertEqual(mcp_upload.status_code, 200)
+            self.assertFalse(mcp_upload.json()['result'].get('isError'))
+            remote.process_pending()
+            self.assertCountEqual([p.read_bytes() for p in self.share.rglob('*.png')], [original, b'editor upload'])
+            self.assertEqual((vault / prior['path']).read_bytes(), b'old local original')
+            self.assertEqual(later.read_bytes(), b'direct copy')
+            self.assertEqual((vault / 'capture.md').read_text(), note)
+
+    def test_real_dav_range_on_either_side_of_the_materialization_cap(self):
+        from starlette.testclient import TestClient
+        from vault_rag.web_server import create_app
+        limit = 64 * 1024**2
+        tail = bytes(range(103))
+        vault = self.home / 'playback'
+        vault.mkdir()
+        key = str(vault)
+        config = LocalConfig(self.home / 'playback-state')
+        config.save({'root': key})
+        with patch.object(RemoteAttachments, '_loop', return_value=None):
+            app = create_app(config, start_background=False)
+        remote = app.state.remote_attachments
+        self.connect(remote, vault)
+        remote.save(key, {**remote._settings(key), 'cache_max_bytes': limit})
+        with TestClient(app, base_url=app.state.websites.ui_origin, client=('127.0.0.1', 2345)) as client:
+            client.get('/')
+            self.assertEqual(client.get('/api/session').status_code, 200)
+            for size in (limit - 1, limit, limit + 1):
+                with self.subTest(size=size):
+                    # Sparse filler is intentional: exercise content length, offsets
+                    # and the suffix bytes over HTTP, not codec support.
+                    filename = f'clip-{size}.mp4'
+                    original = self.share / 'Incoming' / filename
+                    with original.open('wb') as f:
+                        f.seek(size - len(tail))
+                        f.write(tail)
+                    self.assertTrue(remote.scan(key, SOURCE, force_full=True)['ok'])
+                    item = next(row for row in remote.list(key)['items'] if row['name'] == filename)
+                    self.assertEqual(remote.status(key)['cache']['used_bytes'], 0)
+                    self.gets.clear()
+                    result = client.get('/api/media', params={'root':key, 'path':item['path']},
+                                        headers={'Range':f'bytes=-{len(tail)}'})
+                    interval = f'{size-len(tail)}-{size-1}'
+                    self.assertEqual(result.status_code, 206)
+                    self.assertEqual(result.headers['content-range'], f'bytes {interval}/{size}')
+                    self.assertEqual(result.content, tail)
+                    self.assertEqual(self.gets, [('/Incoming/' + filename, None if size <= limit else 'bytes=' + interval)])
+                    expected = size if size <= limit else len(tail)
+                    self.assertEqual(remote.status(key)['cache']['used_bytes'], expected)
+                    remote.clear_cache(key)
 
     def test_copy_both_stores_and_verify_uncached_http(self):
         root, manager = self.client('source')

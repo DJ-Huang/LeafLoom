@@ -49,6 +49,19 @@ export function PathNavigation({root,path,view,onFolder,notify}:{root:string,pat
  const [menu,setMenu]=useState<{target:string,anchor:HTMLElement,point?:MenuPoint}>();
  useEffect(()=>setMenu(undefined),[root,path,view]);
  const parts=path.split('/').filter(Boolean),browsing=view==='document'||view==='folder';
+ const trail=useRef<HTMLElement>(null);
+ React.useLayoutEffect(()=>{
+  const element=trail.current;
+  if(!element||!browsing)return;
+  // Keep the current title in sight, not the beginning of a deep path.
+  // Only scroll this horizontal strip; keyboard focus can reveal ancestors.
+  const reveal=()=>{if(!element.contains(document.activeElement))element.scrollLeft=element.scrollWidth;};
+  reveal();
+  const observer=new ResizeObserver(reveal);
+  observer.observe(element);
+  if(element.firstElementChild)observer.observe(element.firstElementChild);
+  return ()=>observer.disconnect();
+ },[browsing,root,path,view]);
  const openMenu=(target:string,anchor:HTMLElement,point?:MenuPoint)=>setMenu({target,anchor,point});
  const menuProps=(target:string)=>({
   'aria-haspopup':'menu' as const,'aria-expanded':menu?.target===target,
@@ -59,7 +72,7 @@ export function PathNavigation({root,path,view,onFolder,notify}:{root:string,pat
   const separator=/^(?:[a-z]:\\|\\\\)/i.test(root)?'\\':'/',value=absolute?(target?root+(root.endsWith(separator)?'':separator)+target.replace(/\//g,separator):root):target||'.';
   try{await writeClipboardText(value);notify(t('ui.pathCopied'));}catch{notify(t('ui.pathCopyFailed'));}
  };
- return <><nav className="path-navigation" aria-label={t("当前位置")}><ol>
+ return <><nav ref={trail} className="path-navigation" aria-label={t("当前位置")}><ol>
   {browsing?<><li><button {...menuProps('')} onClick={()=>onFolder('')} title={t("打开知识库根目录")}><BookOpen size={15}/><span>{t("知识库")}</span></button></li>{parts.map((part,index)=>{
    const current=index===parts.length-1,target=parts.slice(0,index+1).join('/');
    return <li key={target}><ChevronRight size={13} aria-hidden="true"/>{current?<button {...menuProps(target)} className="path-current" aria-current="page" title={path} onClick={event=>openMenu(target,event.currentTarget)}>{view==='document'?(part.endsWith('.base')?<Table2 size={15}/>:<FileText size={15}/>):<Folder size={15}/>}<span>{part.replace(/\.base$/,'')}</span></button>:<button {...menuProps(target)} title={t("打开 ")+target} onClick={()=>onFolder(target)}>{part}</button>}</li>;

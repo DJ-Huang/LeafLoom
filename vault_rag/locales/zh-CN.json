@@ -2324,6 +2324,7 @@
   "ag.sourceInfo": "来源资料",
   "ag.sourceLink": "查看来源页面",
   "dl.title": "下载",
+  "media.noPdfViewer": "此环境不支持内嵌 PDF 预览",
   "media.originalUnavailable": "无法打开图片原件",
   "media.checkOriginal": "请确认原件仍在、连接正常且图片格式受支持。使用附件服务器时，可在「设置 → 附件服务器」核验原件。",
   "dl.verified": "已校验",

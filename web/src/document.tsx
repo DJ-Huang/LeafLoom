@@ -5,7 +5,7 @@ import {BookOpen,ClipboardCopy,Download,FileText,Code,Eye,Search,History,PanelRi
 import {api,affected,Change,media,Note,OpenNote} from './api';
 import {useApi} from './hooks';
 import {Action,ActionMenu,LazyBoundary,FormDialog} from './ui';
-import {VideoPlayer,AudioPlayer} from './media';
+import {VideoPlayer,AudioPlayer,PdfPreview} from './media';
 import {HtmlPreview} from './html-preview';
 import {VirtualList} from './virtual';
 import {acceptDiskVersion,applyProperties,changeAnnotation,changeDocument,discardAiDraft,documentHistory,documentState,loadDocument,saveDocument,travelDocument} from './document-state';
@@ -34,7 +34,7 @@ function MediaFileView({path,ext,vaultRoot,active,viewKey,notify}:{path:string,e
  useLocale();
  const image=/^(png|jpg|jpeg|webp|gif|svg|avif)$/.test(ext),copy=useRef(new ImageCopyRequest());
  useEffect(()=>()=>copy.current.cancel(),[path]);
- return <div className="media-view"><div className="media-heading"><h2>{name(path)}</h2><div className="toolbar-actions">{image&&<button type="button" className="button" onClick={()=>{notify(t('design.imageCopying'));void copy.current.run(signal=>copyNoteImage({target:path,url:media(path,false,vaultRoot),notePath:path,root:vaultRoot},signal)).then(done=>{if(done)notify(t('design.imageCopied'));}).catch(error=>notify((error as Error).message));}}><ClipboardCopy size={15}/> {" "}{t('design.copySourceImage')}</button>}<a className="button" href={media(path,true,vaultRoot)}><Download size={15}/> {" "}{t("下载原文件")}</a></div></div>{image?<OriginalImage path={path} root={vaultRoot} key={viewKey}/>:/^(mp4|webm|mov|m4v)$/.test(ext)?<VideoPlayer path={path} active={active} stateKey={viewKey}/>:/^(mp3|m4a|wav|ogg|flac)$/.test(ext)?<AudioPlayer path={path} active={active} stateKey={viewKey}/>:ext==='pdf'?active&&<iframe className="pdf-view" src={media(path,false,vaultRoot)} title={name(path)}/>:<div className="empty-state"><BookOpen size={40}/><h2>{t("文件已保存在本地")}</h2><p>{t("此格式可下载后使用对应程序打开。")}</p></div>}</div>;
+ return <div className="media-view"><div className="media-heading"><h2>{name(path)}</h2><div className="toolbar-actions">{image&&<button type="button" className="button" onClick={()=>{notify(t('design.imageCopying'));void copy.current.run(signal=>copyNoteImage({target:path,url:media(path,false,vaultRoot),notePath:path,root:vaultRoot},signal)).then(done=>{if(done)notify(t('design.imageCopied'));}).catch(error=>notify((error as Error).message));}}><ClipboardCopy size={15}/> {" "}{t('design.copySourceImage')}</button>}<a className="button" href={media(path,true,vaultRoot)}><Download size={15}/> {" "}{t("下载原文件")}</a></div></div>{image?<OriginalImage path={path} root={vaultRoot} key={viewKey}/>:/^(mp4|webm|mov|m4v)$/.test(ext)?<VideoPlayer path={path} active={active} stateKey={viewKey}/>:/^(mp3|m4a|wav|ogg|flac)$/.test(ext)?<AudioPlayer path={path} active={active} stateKey={viewKey}/>:ext==='pdf'?active&&<PdfPreview className="pdf-view" path={path} root={vaultRoot} title={name(path)}/>:<div className="empty-state"><BookOpen size={40}/><h2>{t("文件已保存在本地")}</h2><p>{t("此格式可下载后使用对应程序打开。")}</p></div>}</div>;
 }
 function Properties({note,onUpdate,notify}:{note:Note,onUpdate:(note:Note)=>void,notify:(message:string)=>void}){
  useLocale();

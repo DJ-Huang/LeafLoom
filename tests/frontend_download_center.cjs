@@ -1,4 +1,4 @@
-// Reproducible download states. Only the download listing is simulated;
+// Reproducible download states. The listing and its job mutations are simulated;
 // frontend, session, workspace preferences and download settings are real.
 'use strict';
 const assert = require('node:assert/strict');
@@ -82,6 +82,8 @@ async function check(browser, ui, locale, width) {
     assert.equal(await notice.count(),1);
     assert.equal(await notice.locator('details').count(),0);
     assert.equal(await dl.locator('progress').count(),2);
+    await dl.locator('#dl-deliveries').evaluate(node => node.scrollIntoView({block:'start'}));
+    await shot('deliveries');
     const archiveRow = dl.locator('[data-state=running]');
     await archiveRow.scrollIntoViewIfNeeded();
     await shot('archive');
@@ -94,7 +96,30 @@ async function check(browser, ui, locale, width) {
     await settings.focus();
     await page.keyboard.press('Space');
     assert.equal(await settings.getAttribute('aria-expanded'), 'false');
-    if (locale !== 'zh-CN') return;
+    if (locale !== 'zh-CN') {
+      assert.deepEqual(errors,[]);
+      return;
+    }
+    const mutations = [];
+    await page.route(/\/api\/(asset-downloads\/five(?:\/retry)?|attachments\/downloads\/archive\/cancel)(?:\?|$)/, async route => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const actualRoot = req.method()==='POST' ? req.postDataJSON().root : url.searchParams.get('root');
+      mutations.push([req.method(),url.pathname,actualRoot === session.config.root]);
+      await route.fulfill({json:{ok:true}});
+    });
+    await dl.locator('[data-state=failed] button:not(.dl-clear)').click();
+    await archiveRow.locator('button').click();
+    await dl.locator('[data-state=failed] .dl-clear').click();
+    await dl.locator('[data-state=failed] .dl-clear:enabled').waitFor();
+    assert.deepEqual(mutations, [
+      ['POST','/api/asset-downloads/five/retry',true],
+      ['POST','/api/attachments/downloads/archive/cancel',true],
+      ['DELETE','/api/asset-downloads/five',true],
+    ]);
+    assert.ok((await dl.locator('a[download]').getAttribute('href')).startsWith('/api/asset-downloads/file/opaque-fixture-handle?root='));
+    // Never present a release/retry control for a completed local AI delivery.
+    assert.equal(await dl.locator('[aria-labelledby=dl-deliveries] .dl-clear').count(),0);
     let release;
     payload = new Promise(resolve => {release=resolve;});
     await page.goto('/?view=downloads', {waitUntil:'domcontentloaded'});

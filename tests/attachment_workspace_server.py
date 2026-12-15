@@ -52,7 +52,10 @@ with wave.open(str(root/'Audio/Quiet signal.wav'),'wb') as out:
 (root/'Shared').mkdir();Image.new('RGB',(100,100),'#748e7b').save(root/'Shared/logo.png')
 (root/'Notes').mkdir();(root/'Notes/Creative brief.md').write_text('# Creative brief\n\n![[Campaign/Autumn collection.png]]\n')
 (root/'Documents/Archive.zip').write_bytes(b'fixture archive')
-if os.environ.get('LEAFLOOM_RENDER_AUDIT') != '1':
+if os.environ.get('LEAFLOOM_RENDER_AUDIT') == '1':
+ (root/'Notes/Color palette.txt').write_text('Coastal study\n\nLeaf green  #17674e\nCloud white #ffffff\n',encoding='utf-8')
+ (root/'Site/index.html').write_text('<!doctype html><title>Field guide</title><h1>Coastal studio</h1><p>A synthetic HTML document.</p>',encoding='utf-8')
+else:
  (root/'References/Broken image.png').write_bytes(b'broken image fixture')
 if os.environ.get('LEAFLOOM_TOOLS_DESIGN')=='1':
  for folder,names in {'Notes':['Creative brief','Research journal','Reading notes','Design principles'],

@@ -131,6 +131,48 @@ async function workspace({page, loc, goto, shot, mobile}) {
   await shot('ai-chat', '.ai-panel:not([hidden]) .ai-composer textarea');
 }
 
+async function documents({page, goto, loc, shot}) {
+  for (const [name, path, marker] of [
+    ['text', 'Notes/Color palette.txt', '.document .plain-reading'],
+    ['image', 'Campaign/Autumn collection.png', '.media-view img'],
+    ['audio', 'Audio/Quiet signal.wav', '.media-view .media-heading'],
+    ['pdf-shell', 'Documents/Field guide.pdf', '.media-view :is(.pdf-view,.pdf-unavailable)'],
+    ['no-preview', 'Documents/Archive.zip', '.media-view .empty-state'],
+    ['html', 'Site/index.html', '.document .html-preview-toolbar'],
+  ]) {
+    await goto('?note=' + encodeURIComponent(path), marker);
+    if (name === 'text') assert.match(await loc(marker).innerText(), /Leaf green/);
+    if (name === 'image') await loc(marker).evaluate(image => image.decode());
+    if (name === 'audio') {
+      assert.equal(await page.locator('.media-view audio').count(), 1);
+      await page.waitForFunction(() => document.querySelector('.media-view audio')?.readyState >= 1);
+    }
+    await shot('document-' + name, marker);
+    if (name === 'pdf-shell') {
+      const fallback = await page.evaluate(()=>navigator.pdfViewerEnabled===false);
+      assert.equal(await page.locator('.media-view .pdf-unavailable').count(),fallback ? 1 : 0);
+      assert.equal(await page.locator('.media-view .pdf-view').count(),fallback ? 0 : 1);
+    }
+    if (name === 'html') {
+      await page.getByRole('button', {name:'Save and open', exact:true}).click();
+      await loc('.html-preview-frame').waitFor();
+      await page.frameLocator('.html-preview-frame').frameLocator('iframe').getByRole('heading', {name:'Coastal studio'}).waitFor();
+      await shot('document-html-preview','.html-preview-frame');
+      await page.getByRole('button', {name:'Full-screen reading', exact:true}).click();
+      await shot('document-html-fullscreen','.html-preview-frame');
+      await page.keyboard.press('Escape');
+    }
+  }
+}
+
+async function estimation({page, goto, shot}) {
+  await goto('?view=knowledge', '.knowledge-intro');
+  const estimate = page.locator('.knowledge-modes button').nth(1);
+  await estimate.click();
+  assert.equal(await estimate.getAttribute('aria-pressed'),'true');
+  await shot('knowledge-estimation', '.knowledge-search-form input');
+}
+
 async function attachments({page, loc, goto, shot, mobile}) {
   await goto('?view=attachments', '.attachment-hub');
   const prepare = page.getByRole('button', {name: 'Prepare local catalog', exact: true});
@@ -233,7 +275,7 @@ async function board({goto, shot}) {
   try {
     for (const [script, variable, extras, tests] of [
       ['attachment_workspace', 'LEAFLOOM_ATTACHMENT_TEST_PORT',
-        {LEAFLOOM_ATTACHMENT_MODE_TEST:'1', LEAFLOOM_TOOLS_DESIGN:'1', LEAFLOOM_RENDER_AUDIT:'1'}, [shells, workspace, attachments, settings]],
+        {LEAFLOOM_ATTACHMENT_MODE_TEST:'1', LEAFLOOM_TOOLS_DESIGN:'1', LEAFLOOM_RENDER_AUDIT:'1'}, [shells, workspace, documents, estimation, attachments, settings]],
       ['database_ui', 'LEAFLOOM_DATABASE_TEST_PORT', {LEAFLOOM_DATABASE_DESIGN:'1'}, [database]],
       ['database_board', 'LEAFLOOM_BOARD_TEST_PORT', {}, [board]],
     ]) {

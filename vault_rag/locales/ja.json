@@ -2324,6 +2324,7 @@
   "ag.sourceInfo": "出典情報",
   "ag.sourceLink": "出典ページを開く",
   "dl.title": "ダウンロード",
+  "media.noPdfViewer": "この環境では PDF をプレビューできません",
   "media.originalUnavailable": "画像の原本を開けません",
   "media.checkOriginal": "原本、接続、画像形式を確認してください。サーバーの原本は「設定 → 添付サーバー」で検証できます。",
   "dl.verified": "検証済み",

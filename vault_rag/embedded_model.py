@@ -96,7 +96,7 @@ class EmbeddedModel:
                 except (OSError,ValueError):pass
                 # Adopt complete legacy downloads locally, without fetching a new model revision.
                 if previous.get('revision') and not previous.get('files') and self._required_files():
-                    names=[p.relative_to(self.path).as_posix() for p in self.path.rglob('*') if p.is_file() and '.cache' not in p.parts]
+                    names=[p.relative_to(self.path).as_posix() for p in self.path.rglob('*') if p.is_file() and '.cache' not in p.relative_to(self.path).parts]
                     self._stage('verifying',total_files=len(names),completed_files=0)
                     self._receipt(previous['revision'],names)
                     self._stage('ready');self.download_state='模型已准备';return self.status()

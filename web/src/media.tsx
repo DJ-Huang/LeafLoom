@@ -2,6 +2,16 @@ import {Diagnostic} from './i18n';
 import {t,useLocale} from './i18n';
 import React,{useEffect,useRef,useState} from 'react';
 import {media} from './api';
+export function PdfPreview({path, root, title, className}: {path:string; root:string; title:string; className:string}) {
+ useLocale();
+ // Some browsers download PDFs instead of rendering them in a frame. Do not
+ // trigger a download on selection or leave the user facing a blank preview.
+ if (navigator.pdfViewerEnabled === false) return <div className="empty-state pdf-unavailable" role="status">
+  <h3>{t('media.noPdfViewer')}</h3><p>{t('aw.downloadHint')}</p>
+ </div>;
+ return <iframe className={className} src={media(path,false,root)} title={title}/>;
+}
+
 export function VideoPlayer({path,active=true,stateKey='media:'+path,root}:{path:string,active?:boolean,stateKey?:string,root?:string}){
  useLocale();
  const player=useRef<HTMLVideoElement>(null);const [duration,setDuration]=useState(0);const [seconds,setSeconds]=useState('0');const [playing,setPlaying]=useState(false);const [error,setError]=useState('');

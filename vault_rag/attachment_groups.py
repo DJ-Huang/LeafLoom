@@ -417,7 +417,12 @@ class AttachmentGroups:
         while not self.stopped.is_set():
             self.wake.wait(30); self.wake.clear()
             if self.stopped.is_set(): break
-            root = str(self.remote.config.root)
+            # The app can be open before setup or while a volume is unmounted.
+            # Skip this wake, not the lifetime of the sync worker.
+            try:
+                root = str(self.remote.config.root)
+            except (ValueError, OSError):
+                continue
             try:
                 # Do not initialize a database for untouched vaults merely by starting LeafLoom.
                 if self.remote._files().state_path('attachment-groups', 'groups.sqlite').exists(): self.sync(root,_background=True)
