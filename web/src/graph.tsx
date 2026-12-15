@@ -1,3 +1,4 @@
+import {WorkspaceHeading} from './workspace-heading';
 import {Diagnostic} from './i18n';
 import {t,useLocale} from './i18n';
 import React,{forwardRef,useEffect,useImperativeHandle,useMemo,useRef,useState} from 'react';
@@ -34,7 +35,7 @@ export function GraphPage({path,onOpen,active}:{path:string,onOpen:OpenNote,acti
  const find=(id:string)=>{if(!slice.nodes.some(node=>node.id===id)){setCenter('');setGroup('');setOrphans(true);}select(id);};
  const reset=()=>{setCenter('');setGroup('');setOrphans(false);setSelected('');setQuery('');setDepth(1);};
  return <section className="graph-page" hidden={!active} aria-label={t("关系图谱")}>
-  <header className="graph-page-header"><div><div className="graph-eyebrow"><Network size={15}/>{t("探索与连接")}</div><h1>{t("关系图谱")}</h1><p>{t("沿着一条连接，发现下一个想法。")}</p></div><div className="graph-scope" aria-label={t("图谱范围")}><button aria-pressed={!center} onClick={()=>{setCenter('');setSelected('');}}>{t("全部笔记")}</button><button disabled={!path.toLowerCase().endsWith('.md')} aria-pressed={center===path&&!!path} onClick={()=>{setCenter(path);setGroup('');setSelected(path);}}>{t("当前笔记")}</button></div></header>
+  <WorkspaceHeading className="graph-page-header" title={t("关系图谱")} description={t("沿着一条连接，发现下一个想法。")}><div className="graph-scope" aria-label={t("图谱范围")}><button aria-pressed={!center} onClick={()=>{setCenter('');setSelected('');}}>{t("全部笔记")}</button><button disabled={!path.toLowerCase().endsWith('.md')} aria-pressed={center===path&&!!path} onClick={()=>{setCenter(path);setGroup('');setSelected(path);}}>{t("当前笔记")}</button></div></WorkspaceHeading>
   {error?<StatusNotice kind="error">{<Diagnostic message={error}/>}<button onClick={()=>void refresh()}>{t("重试")}</button></StatusNotice>:!data?<StatusNotice kind="busy">{t("正在读取笔记关系…")}</StatusNotice>:<>
    <div className="graph-toolbar">
     <div className="graph-search" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setSearching(false);}}>

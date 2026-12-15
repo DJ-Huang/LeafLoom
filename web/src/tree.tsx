@@ -1,3 +1,4 @@
+import {WorkspaceHeading} from './workspace-heading';
 import {Diagnostic} from './i18n';
 import {t,useLocale} from './i18n';
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
@@ -17,7 +18,7 @@ export function FolderView({path,onOpen,onFolder,onCreate,onCreateDesign,refresh
   const changed=(event:Event)=>{if(affected('tree?path='+encodeURIComponent(path),(event as CustomEvent<Change>).detail))void load(true);};
   window.addEventListener('vault-data-changed',changed);return()=>{controller.abort();window.removeEventListener('vault-data-changed',changed);};
  },[path,refresh,retry]);
- return <section className="folder-page"><div className="folder-heading"><FolderOpen size={32}/><h1>{path.split('/').pop()||t("知识库")}</h1><button onClick={onCreate}>{t("新建笔记")}</button>{onCreateDesign&&<button onClick={()=>onCreateDesign(path)}>{t("在此新建设计项目")}</button>}</div>
+ return <section className="folder-page"><WorkspaceHeading className="folder-heading" icon={<FolderOpen size={26} aria-hidden/>} title={path.split('/').pop()||t("知识库")}><div className="folder-actions"><button onClick={onCreate}>{t("新建笔记")}</button>{onCreateDesign&&<button onClick={()=>onCreateDesign(path)}>{t("在此新建设计项目")}</button>}</div></WorkspaceHeading>
   {error&&<div role="alert" className="error">{<Diagnostic message={error}/>} <button onClick={()=>setRetry(value=>value+1)}>{t("重试")}</button></div>}
   {entries?<div className="folder-entries">{entries.length?<VirtualList items={entries} itemKey={entry=>entry.path} estimate={48} render={entry=><div className="folder-entry"><button className="folder-entry-link" onClick={()=>entry.directory?onFolder(entry.path):onOpen(entry.path)}>{entry.directory?<Folder size={18}/>:<FileText size={18}/>}<span>{entry.name}</span>{entry.directory&&<ChevronRight size={14}/>}</button><button className="icon-button" aria-label={t("管理 ")+entry.name} onClick={event=>{event.currentTarget.focus();manage('menu',entry.path);}}><MoreHorizontal size={16}/></button></div>}/>:<p className="subtle">{t("此目录暂无文件。")}</p>}</div>:!error&&<p className="subtle">{t("正在加载目录…")}</p>}
  </section>;

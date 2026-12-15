@@ -4,6 +4,7 @@ import {
   FolderCheck, Layers3, Package, RefreshCw, RotateCcw, Settings, Trash2,
 } from 'lucide-react';
 import {api} from './api';
+import {WorkspaceHeading} from './workspace-heading';
 import {AssetWorkflowSettings} from './asset-workflow-settings';
 import {t, useLocale} from './i18n';
 import './attachment-downloads.css';
@@ -278,14 +279,13 @@ function DownloadCenter({root, active}: {root: string; active: boolean}) {
   const retry = () => {setActionError(''); void refresh(true);};
   return <section className="attachment-downloads" hidden={!active} aria-labelledby="dl-title">
     <div className="dl-canvas">
-      <header className="dl-heading">
-        <div><h1 id="dl-title">{t('dl.title')}</h1><p>{t('dl.overview')}</p></div>
+      <WorkspaceHeading className="dl-heading" titleId="dl-title" title={t('dl.title')} description={t('dl.overview')}>
         <div className="dl-actions">
           <button onClick={retry}><RefreshCw size={15}/>{t('刷新')}</button>
           <button aria-controls="dl-settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(v => !v)}>
             <Settings size={15}/>{t('dl.settings')}</button>
         </div>
-      </header>
+      </WorkspaceHeading>
       {(loadError || actionError) && <div className="dl-alert" role="alert">
         <AlertCircle size={17}/><strong>{t(actionError ? 'dl.actionError' : data ? 'dl.stale' : 'dl.offline')}</strong>
         <button onClick={retry}>{t(actionError ? '刷新' : '重试')}</button>

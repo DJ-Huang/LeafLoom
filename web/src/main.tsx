@@ -22,6 +22,7 @@ import {StorageMigrationNotice} from './storage-migration';
 import {HtmlPreview} from './html-preview';
 import {PresenterAudience} from './design-presenter-audience';
 import './workspace.css';
+import './workspace-surfaces.css';
 const CreateDatabaseDialog=lazy(()=>import('./base').then(module=>({default:module.CreateDatabaseDialog})));
 const AttachmentDownloads=lazy(()=>import('./attachment-downloads').then(module=>({default:module.AttachmentDownloads})));
 const Attachments=lazy(()=>import('./attachments').then(module=>({default:module.Attachments})));
@@ -48,7 +49,7 @@ const within=(path:string,parent:string)=>path===parent||path.startsWith(parent+
 function App(){
  useEffect(()=>{
   let last=0;
-  const activity=()=>{if(document.hidden||Date.now()-last<1000)return;last=Date.now();void api('activity',{}).catch(()=>{});};
+  const activity=()=>{if(!session.current||document.hidden||Date.now()-last<1000)return;last=Date.now();void api('activity',{}).catch(()=>{});};
   const events=['pointerdown','pointermove','wheel','touchmove','keydown','focus'];
   for(const event of events)window.addEventListener(event,activity,{passive:true});
   return()=>{for(const event of events)window.removeEventListener(event,activity);};

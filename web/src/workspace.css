@@ -11,7 +11,7 @@ button.danger-button { color: #fff; border-color: var(--danger); background: var
 .icon-button { height: var(--control-height-sm); min-width: var(--control-height-sm); padding: 5px; color: var(--muted); border-radius: var(--radius); }
 .icon-button:hover { background: var(--hover); color: var(--ink); }
 kbd { font-size: 10px; border-color: var(--line); color: var(--icon-muted); background: var(--surface); border-radius: var(--radius-sm); padding: 1px 4px; }
-::selection { background: #2383e22b; }
+::selection { background: color-mix(in srgb, var(--primary) 18%, transparent); }
 /* Navigation has one density and a single active state, including settings navigation. */
 .sidebar { background: var(--sidebar); color: var(--ink-secondary); border-color: var(--line); }
 .brand { padding: 18px 40px 17px 16px; gap: 10px; min-height: 78px; }

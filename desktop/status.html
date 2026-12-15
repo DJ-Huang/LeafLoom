@@ -1,3 +1,11 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'"><title>LeafLoom</title><link rel="stylesheet" href="status.css"></head>
-<body><main><h1>LeafLoom</h1><p id="message">Starting your local workspace… / 正在打开本地知识库…</p><p>No model download is required to read and edit. / 阅读和编辑无需下载模型。</p><pre id="error"></pre><div id="actions" hidden><button id="retry">Retry / 重试</button><button id="logs">Logs / 日志</button><button id="quit">Quit / 退出</button></div></main><script src="status.cjs"></script></body></html>
+<body>
+<main>
+  <h1><svg width="40" height="40" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="16" fill="#245C48"/><path d="M32 21C25 16 17 15 12 17V44C19 42 26 44 32 48C38 44 45 42 52 44V17C46 15 39 16 32 21Z" fill="#FBF7ED"/><path d="M32 22V47M19 25L26 28L20 37M26 28L43 25L44 36" stroke="#8AAE93" stroke-width="2" stroke-linecap="round"/><circle cx="19" cy="25" r="3" fill="#245C48"/><circle cx="26" cy="28" r="3" fill="#245C48"/><circle cx="20" cy="37" r="3" fill="#245C48"/><circle cx="43" cy="25" r="3" fill="#245C48"/><circle cx="44" cy="36" r="3" fill="#245C48"/></svg>LeafLoom</h1>
+  <p id="message" role="status">Starting your local workspace… / 正在打开本地知识库…</p>
+  <p>No model download is required to read and edit. / 阅读和编辑无需下载模型。</p>
+  <pre id="error" role="alert" tabindex="0"></pre>
+  <div id="actions" hidden><button id="retry">Retry / 重试</button><button id="logs">Logs / 日志</button><button id="quit">Quit / 退出</button></div>
+</main>
+<script src="status.cjs"></script></body></html>
