@@ -54,6 +54,8 @@ The public help center has 39 task guides and five full guide/release references
 
 ## Validation records · 验收记录
 
+- [Original recovery, opt-in uploads, rendering coverage and reproducible benchmarks · 原件恢复与界面验收 · 原本復元と画面検証](ATTACHMENT_RECOVERY_QA.md)
+
 These records describe particular builds and environments. Use the current user guides for everyday operations; historical results do not certify later builds.
 
 以下记录对应特定版本和环境；日常操作以当前使用指南为准，历史结果不代表后续版本已完成同样验收。

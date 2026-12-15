@@ -1,0 +1,100 @@
+# Original recovery, rendering and performance checks
+
+**Source-build QA, not release notes.** No installer, release tag, live NAS or production vault is required. The opt-in original queue is not in the 0.1.11 installer. See the product instructions in [English](en/GUIDE.md#attachment-manager), [简体中文](zh-CN/GUIDE.md#附件管理) and [日本語](ja/GUIDE.md#添付ファイルの管理). The source baseline for the comparison below is `c58647d` (0.1.11).
+
+## Run a safe copy
+
+Use Python 3.12, uv, Node 22+ (tested with Node 24), npm and a sandbox-capable Chromium browser. Run from the repository root. The following uses a POSIX shell; Windows users can set the same variables in PowerShell and use `.venv\Scripts\python.exe`. Use an empty, private directory and a drive with several GiB of free space for the upload fixtures.
+
+```sh
+uv sync --locked --python 3.12 --extra publish
+npm ci --prefix web
+npm ci --prefix desktop
+export VAULT_RAG_HOME="$(mktemp -d)"
+export LEAFLOOM_TEST_PYTHON="$PWD/.venv/bin/python"
+export CHROMIUM_PATH="$(command -v chromium)"
+export PYTHONPATH="$PWD"
+"$LEAFLOOM_TEST_PYTHON" scripts/compile_locales.py
+npm run build --prefix web
+npm test --prefix desktop
+uv pip install --target .cache/qa-only pytest WsgiDAV==4.4.1
+export PYTHONPATH="$PWD:$PWD/.cache/qa-only"
+"$LEAFLOOM_TEST_PYTHON" -m pytest -q -rs
+```
+
+If Chromium has a different name, set `CHROMIUM_PATH` to its executable. To include the optional publishing-browser tests, put a supported browser on PATH and set `LEAFLOOM_PUBLISH_BROWSER_TESTS=1`. Do not start a second frontend build while testing: Vite replaces the static directory. The optional test-only packages above are outside the application lock and package.
+
+For a manual web check, start `npm run dev --prefix web -- --host 127.0.0.1 --port 5173 --strictPort` in one terminal. In another, run `uv run --locked python scripts/dev-browser.py --home "$(mktemp -d)" --port 36229 --loopback-ui`. Open the **printed backend address**, not Vite's port, in a dedicated browser profile. Attach an empty **separate** test folder. Quit both processes when finished. For the native development entry and platform constraints, see [Desktop](DESKTOP.md#source-development). Never point QA at an installed profile, a live vault or an existing server.
+
+## What counts as an original
+
+1. A note link, thumbnail, green catalog status, upload receipt, cached range and cached full file are **not** proof of a server original. Use the original relative path and an independently preserved SHA-256. Back up the vault, outstanding local originals, remote data tree and the companion metadata namespace together; keep them independently recoverable. Protect any device staging until pending work is complete.
+2. The optional HTTP fixture starts a real WsgiDAV server on loopback. It backs up and restores the vault and server separately, never the source app state. Each browser case has its own backend, target vault, state directory and browser context. The target alias is absent before startup and again immediately before the click; the full/range cache tables are empty. This matters because opening even a small range can materialize the entire original back into the vault.
+3. The automatically released image and the manually migrated image both reopen through the **unchanged note link**. The test follows resolution and the actual media request, checks HTTP 200, SHA-256 and decoded width. The missing-original case retains catalog metadata and ID, but must return HTTP 404 and an explicit missing result. An independent equal-length corruption case checks the manifest before rendering and must return a mismatch. A separate mock-provider case removes the mapping instead of the bytes.
+4. The timer is opt-in, distinct from upload consent. It never authorizes removal based on a past receipt alone. The implementation rereads the remote member and reference records and full SHA-256, checks the local version and references again, and prepares a separate WebP preview. It takes an exclusive same-directory claim before the final hash and restores an interrupted claim rather than replacing a new file. Ordinary cache eviction cannot discard a managed original. Reopening a released original restarts retention.
+5. Transfer journals are per device and original path. Retrying a verified remote object resumes metadata publication rather than uploading another file. A partial object is not overwritten or deleted. After prefix verification a fresh remote path is reserved under the same asset ID. This device excludes known fragments from discovery. An untracked server-side fragment may still be visible to another device or an external file manager. This is file-level resume, not in-place byte-range upload continuation or cross-device deduplication.
+
+```sh
+"$LEAFLOOM_TEST_PYTHON" -m pytest -q tests/test_attachment_automation.py tests/test_attachment_recovery.py
+"$LEAFLOOM_TEST_PYTHON" tests/webdav_restore_loopback.py -v
+node tests/frontend_restore_originals.cjs
+node tests/frontend_automation.cjs
+```
+
+The WebDAV integration covers Skill note creation/update and explicit MCP/editor uploads with automation off, background discovery after opt-in, an independent upload-and-restore round trip, and real HTTP reads around the 64 MiB threshold. A plain disk copy or a Skill-authored link is not an explicit upload. The background-worker case only shortens scheduling delays; it does **not** call the worker manually. Unit cases deliberately control time and inject faults, including an unchanged-size and unchanged-mtime replacement across restart, a partial PUT, lost publication, offline recovery, stale consent, collisions, removed sources, unsupported dependencies, shared references, active reads and conflicting claims.
+
+The small-original path can materialize files up to the smaller of the configured cache budget and 64 MiB. Larger cold WebDAV reads use bounded ranges and require the correct 206 and Content-Range. The loopback test checks one byte below and above 64 MiB. A proxy that ignores Range, an expired account, an inaccessible share or a missing mapping is not fixed by clearing the browser cache. Protect the last copy, check server access and validate against a separate manifest before any cleanup. SMB coverage here uses an in-process filesystem-backed protocol double, not a physical SMB appliance.
+
+## Renderer matrix
+
+```sh
+node tests/frontend_browser_entry.cjs
+node tests/frontend_render_audit.cjs
+node tests/frontend_download_center.cjs
+node tests/frontend_attachments.cjs
+node tests/frontend_attachment_modes.cjs
+LEAFLOOM_ATTACHMENT_SYNC_TEST=1 node tests/frontend_attachment_modes.cjs
+node tests/frontend_attachment_redesign.cjs
+node tests/frontend_site_render.cjs
+desktop/node_modules/.bin/electron --ozone-platform=headless --disable-dev-shm-usage tests/electron_render_audit.cjs
+```
+
+The audit scripts write PNGs and JSON reports below `.cache/render-audit/` (ignored by Git). Linux was used for the headless Electron command. Check the report for the current run, not leftover PNGs. Counts below are **states and viewport samples**, not unique product pages or claims that every workflow was exercised.
+
+| Surface | Checked entry points and states | Scope / limitations |
+| --- | --- | --- |
+| Browser development launch | Start, scope selection, ready, connected home and Downloads | Real Vite + Python, dedicated home, 1440 and 390 px; 10 states |
+| Product shell | Startup loading, session failure, reconnect, no-folder welcome; home, folder, quick search, file tools and AI chat | 1440×960 and 390×844; injected errors are labeled and expected, not network incidents |
+| Documents | Rich Markdown, source, plain text, image decode, audio metadata, PDF viewer or explicit fallback, unsupported archive; HTML setup, nested preview and fullscreen | Synthetic local content. Does not prove native PDF plugin support, external sites or model inference |
+| Workspaces | Calendar, knowledge and estimation, graph, Web, Design Studio, Downloads, attachment setup, grid, preview and list | Actual built SPA; page visibility, layout, selected interactions and unexpected network, console and page exceptions |
+| Settings | General, AI connection, attachments, original verification, templates, index, Skill, history and trash | Includes empty and failed verification results, not real account or operating-system integration |
+| Databases | Table, gallery, list, timeline, sparse data and board | These and the preceding four SPA rows total 45 states × 2 widths = 90 |
+| Original queue | Chinese desktop and narrow, English desktop, Japanese narrow | 8 captures; real UI consent, keyboard activation, preview, default-off choices, limits, queue, pause and repeat preview against synthetic DAV |
+| Downloads | Transfers, AI deliveries, archive and settings; long titles, loading, empty and failed states, keyboard, retry, cancel and clear | 29 samples at 320, 390, 768, 1024 and 1440 px; synthetic responses and recorded actions, not all languages at every width |
+| Recovery | Automatic and manual originals, missing original, corrupt original | Isolated HTTP restore cases; 7 captures. Corrupt bytes are not deliberately rendered |
+| Electron | Start/error/retry in three locales; home, folder, document, calendar, knowledge, graph, Web, Design, Downloads, attachments, grid, eight settings pages and two audience states | 30 real BrowserWindow states with production preloads and simulated IPC, not an installed application |
+| Public site | Every generated HTML route, including all three language trees, help, guides and release references | 139 paths × 2 widths = 278 renders. Local build and synthetic release data; checks titles, headings, HTTP status, images, lightbox, internal links and fragments, overflow and exceptions. No deployment or live download verification |
+
+Windows/macOS installers, tray, native keychain, file pickers, actual multiple monitors, hardware playback, non-loopback networking, production model/AI services, and real NAS credentials were **not** tested. For a hardware drill, use a disposable share and a separately restorable backup. Never test absence or corruption by modifying a production backup.
+
+## Reproduce the comparison
+
+Run the same script against each checkout, from that checkout's root. For a baseline without this script, reference the script by its absolute path in the updated checkout; it imports application modules from the current working directory. Use the same Python environment and hardware, no competing builds, and save stdout as JSON Lines. The script creates its own temporary vault, SQLite catalogs and HTTPX transport.
+
+```sh
+"$LEAFLOOM_TEST_PYTHON" tests/benchmark_attachment_catalog.py --sizes 100 2000 20480 --repeat 5
+"$LEAFLOOM_TEST_PYTHON" tests/benchmark_attachment_catalog.py --sizes 100 2000 20480 --repeat 9 --notes-only
+"$LEAFLOOM_TEST_PYTHON" tests/benchmark_attachment_catalog.py --sizes 100 20480 --repeat 5 --with-references
+```
+
+Linux x86-64, Python 3.12.16, SQLite 3.55.0. Baseline → optimized → optimized → baseline for the member-only workload. Each cold/warm number is the median of two independent runs per revision; interactive medians pool five samples from each run. The optimized implementation here is the catalog/search change, **not a benchmark of the new background queue**. Numbers are milliseconds, baseline → optimized.
+
+| Synthetic records | Cold metadata pull | Warm pull | First 100 items | Filter one filename | Resolve 20 IDs | Manifest opens, cold / warm |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 564.34 → 188.89 | 428.83 → 68.44 | 33.06 → 22.56 | 12.00 → 6.66 | 28.73 → 25.34 | 103 / 101 → 4 / 2 |
+| 2,000 | 11,934.06 → 3,658.56 | 7,638.97 → 1,382.01 | 178.84 → 57.60 | 141.53 → 53.05 | 33.33 → 27.64 | 2,003 / 2,001 → 19 / 17 |
+| 20,480 | 115,068.33 → 40,917.07 | 89,780.40 → 14,008.62 | 1,979.09 → 411.63 | 1,633.26 → 594.11 | 391.90 → 26.41 | 20,483 / 20,481 → 163 / 161 |
+
+Cold pulls fetched each member once. Warm pulls performed no member GETs; they still listed and checked the catalog. The optional reference mode also writes one immutable identity record per member and checks representative old IDs. Do not compare a doubled record count to the member-only timings above. No large media bodies or WAN latency are part of this workload.
+
+A separate 20,480-note search run (nine queries of each kind) measured title lookup 112.56 → 17.92 ms, English body 115.81 → 56.14 ms, Chinese body 103.06 → 13.44 ms and no match 70.80 → 53.36 ms. Ranking and excerpt behavior have separate regression tests. Full note indexing did **not** consistently improve: in the paired run, median scan was 7,950.73 → 8,520.55 ms. These local samples do not establish NAS throughput, startup speed or an across-the-board speedup.

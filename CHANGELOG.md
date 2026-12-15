@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- Add a device-local, opt-in original upload queue for the managed folder and explicitly linked media in approved folders. Existing files require a preview and separate selection. Optional timed image removal rechecks the server bytes, mappings and local version first.
+- Distinguish list and metadata sync from original transfers and manual migration. Refine the Downloads layout, settings, workspace status messages and narrow-screen controls.
+
 - Speed up quick search by scoring matches before building excerpts. Keep the same ranking, tie order and excerpts.
 - Save a SHA-256 list from the migration preview and check originals directly on the selected server. Missing mappings, missing files, conflicting checksums and unavailable servers have distinct results.
 - Revalidate interrupted migrations before releasing local originals. Keep changed vault files during cache cleanup and isolate queued uploads from subsequent edits.
