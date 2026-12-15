@@ -47,8 +47,8 @@ export function KnowledgeSearch({active,revision,onOpen,onSettings}:{active:bool
  useEffect(()=>{let timer:ReturnType<typeof setTimeout>;const changed=()=>{clearTimeout(timer);if(visible.current&&last.current)timer=setTimeout(()=>{const saved=last.current;if(saved)void execute(saved.query,saved.mode);},150);};window.addEventListener('vault-data-changed',changed);return()=>{clearTimeout(timer);generation.current++;request.current?.abort();window.removeEventListener('vault-data-changed',changed);};},[execute]);
  const changeMode=(next:string)=>{generation.current++;request.current?.abort();setMode(next);setSnapshot(undefined);last.current=undefined;setBusy(false);setError('');};
  return <div className="search-page" hidden={!active}><div className="page-icon"><Search size={38} strokeWidth={1.4}/></div><h1>{t("知识检索")}</h1><p className="dashboard-intro">{t("在自己的资料中，找到可追溯的依据。")}</p>
-  <div className="knowledge-modes" aria-label={t("检索范围")}><button className={mode==='knowledge'?'active':''} aria-pressed={mode==='knowledge'} onClick={()=>changeMode('knowledge')}><BookOpen size={15}/>{t("知识资料")}</button><button className={mode==='estimation'?'active':''} aria-pressed={mode==='estimation'} onClick={()=>changeMode('estimation')}><Clock size={15}/>{t("工时评估")}</button></div>
-  <form className="knowledge-search-form" onSubmit={event=>{event.preventDefault();void execute(query,mode);}}><Search size={18}/><input aria-label={t("检索知识")} placeholder={mode==='estimation'?t("查找工时经验、基准与公式…"):t("输入问题或关键词…")} value={query} onChange={event=>setQuery(event.target.value)}/><button className="primary" disabled={!query.trim()||busy}>{busy?t("检索中…"):t("检索")}</button></form>
+  <div className="knowledge-modes" role="group" aria-label={t("检索范围")}><button className={mode==='knowledge'?'active':''} aria-pressed={mode==='knowledge'} onClick={()=>changeMode('knowledge')}><BookOpen size={15}/>{t("知识资料")}</button><button className={mode==='estimation'?'active':''} aria-pressed={mode==='estimation'} onClick={()=>changeMode('estimation')}><Clock size={15}/>{t("工时评估")}</button></div>
+  <form className="knowledge-search-form" onSubmit={event=>{event.preventDefault();void execute(query,mode);}}><Search size={18}/><input aria-label={t("检索知识")} placeholder={mode==='estimation'?t('ui.estimateInput'):t("输入问题或关键词…")} value={query} onChange={event=>setQuery(event.target.value)}/><button className="primary" disabled={!query.trim()||busy}>{busy?t("检索中…"):t("检索")}</button></form>
   {busy&&status?.model?.loading&&<p className="notice" role="status">{t('首次语义检索正在加载模型，阅读与编辑不受影响。')}</p>}
   {error&&<div className="notice error" role="alert">{<Diagnostic message={error}/>}<button onClick={()=>void execute(query,mode)}>{t("重试")}</button></div>}
   {snapshot&&<section className="knowledge-results" aria-busy={busy}><div className="results-heading"><h2>{t('“{query}” 的检索依据',{query:snapshot.query})}</h2><span>{snapshot.data.results.length} {" "}{t("条资料")}{snapshot.data.query_ms!==undefined?' · '+Math.round(snapshot.data.query_ms)+' ms':''}</span></div>
@@ -57,7 +57,12 @@ export function KnowledgeSearch({active,revision,onOpen,onSettings}:{active:bool
    {!snapshot.data.results.length&&<div className="recent-empty"><Search size={26}/><p>{t("没有匹配的资料。可以换个关键词，或检查检索目录。")}</p><button onClick={onSettings}>{t("选择检索目录")}</button></div>}
    {!!snapshot.data.navigation.length&&<div className="topic-links"><h3>{t("相关主题入口")}</h3>{snapshot.data.navigation.map(item=><button key={item.file_path} onClick={()=>onOpen(item.file_path)}><BookOpen size={15}/>{item.title}{item.stale&&<span>{t("待更新")}</span>}<ChevronArrow/></button>)}</div>}
   </section>}
-  {!snapshot&&!busy&&!error&&<div className="knowledge-intro"><FileText size={28} strokeWidth={1.4}/><h2>{t("让资料之间产生连接")}</h2><p>{t("结合关键词、Wiki 关联与语义检索，")}<br/>{t("保留每条结果的来源和可信度。")}</p><button className="text-link" onClick={onSettings}>{t("管理检索目录 →")}</button></div>}
+  {!snapshot&&!busy&&!error&&<div className="knowledge-intro task-empty">
+   {mode==='estimation'?<Clock size={26} aria-hidden/>:<BookOpen size={26} aria-hidden/>}
+   <div aria-live="polite"><h2>{t(mode==='estimation'?'ui.estimateTitle':'ui.knowledgeTitle')}</h2>
+    <p>{t(mode==='estimation'?'ui.estimateHelp':'ui.knowledgeHelp')}</p></div>
+   <button onClick={onSettings}>{t('ui.searchFolders')}<ArrowUpRight size={14} aria-hidden/></button>
+  </div>}
  </div>;
 }
 const ChevronArrow=()=> <ArrowUpRight size={14}/>;

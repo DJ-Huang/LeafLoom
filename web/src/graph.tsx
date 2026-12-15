@@ -35,7 +35,7 @@ export function GraphPage({path,onOpen,active}:{path:string,onOpen:OpenNote,acti
  const find=(id:string)=>{if(!slice.nodes.some(node=>node.id===id)){setCenter('');setGroup('');setOrphans(true);}select(id);};
  const reset=()=>{setCenter('');setGroup('');setOrphans(false);setSelected('');setQuery('');setDepth(1);};
  return <section className="graph-page" hidden={!active} aria-label={t("关系图谱")}>
-  <WorkspaceHeading className="graph-page-header" title={t("关系图谱")} description={t("沿着一条连接，发现下一个想法。")}><div className="graph-scope" aria-label={t("图谱范围")}><button aria-pressed={!center} onClick={()=>{setCenter('');setSelected('');}}>{t("全部笔记")}</button><button disabled={!path.toLowerCase().endsWith('.md')} aria-pressed={center===path&&!!path} onClick={()=>{setCenter(path);setGroup('');setSelected(path);}}>{t("当前笔记")}</button></div></WorkspaceHeading>
+  <WorkspaceHeading className="graph-page-header" title={t("关系图谱")} description={t("沿着一条连接，发现下一个想法。")}><div className="graph-scope" role="group" aria-label={t("图谱范围")}><button aria-pressed={!center} onClick={()=>{setCenter('');setSelected('');}}>{t("全部笔记")}</button><button disabled={!path.toLowerCase().endsWith('.md')} aria-pressed={center===path&&!!path} onClick={()=>{setCenter(path);setGroup('');setSelected(path);}}>{t("当前笔记")}</button></div></WorkspaceHeading>
   {error?<StatusNotice kind="error">{<Diagnostic message={error}/>}<button onClick={()=>void refresh()}>{t("重试")}</button></StatusNotice>:!data?<StatusNotice kind="busy">{t("正在读取笔记关系…")}</StatusNotice>:<>
    <div className="graph-toolbar">
     <div className="graph-search" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setSearching(false);}}>
@@ -52,14 +52,14 @@ export function GraphPage({path,onOpen,active}:{path:string,onOpen:OpenNote,acti
    {center&&<div className="graph-focus-bar"><button onClick={reset}><ChevronLeft size={14}/>{t("返回全图")}</button><span title={center}>{t("围绕「")}{centerNode?.label||center}{t("」探索")}</span><label>{t("连接层级")}<select aria-label={t("连接层级")} value={depth} onChange={event=>setDepth(Number(event.target.value))}>{[1,2,3].map(value=><option key={value} value={value}>{value} {" "}{t("层")}</option>)}</select></label></div>}
    <div className={'graph-workspace'+(selectedNode?' with-inspector':'')}>
     <div className="graph-stage">
-     <div className="graph-summary"><strong>{slice.nodes.length.toLocaleString()}</strong> / {index.nodes.size.toLocaleString()} {" "}{t("篇笔记")}<span>·</span>{slice.links.length.toLocaleString()} {" "}{t("条连接")}{group&&<button onClick={()=>setGroup('')}>{displayGroup(group)}<X size={12}/></button>}</div>
+     <div className="graph-summary" role="status"><strong>{slice.nodes.length.toLocaleString()}</strong> / {index.nodes.size.toLocaleString()} {" "}{t("篇笔记")}<span>·</span>{slice.links.length.toLocaleString()} {" "}{t("条连接")}{group&&<button onClick={()=>setGroup('')}>{displayGroup(group)}<X size={12}/></button>}</div>
      {slice.nodes.length?<GraphCanvas ref={camera} data={slice} index={index} selected={selected} onSelect={select} labels={labels} arrows={arrows} revision={revision} active={active} onZoom={setZoom}/>:<div className="graph-empty"><Network size={36} strokeWidth={1.2}/><h2>{index.nodes.size?t("这个范围还没有连接"):t("从第一篇笔记开始")}</h2><p>{index.nodes.size?t("切换目录，或显示尚未链接到其他内容的独立笔记。"):t("在 Markdown 中使用 [[笔记名称]] 建立连接。")}</p>{index.nodes.size>0&&<button onClick={()=>{setGroup('');setCenter('');setOrphans(true);}}>{t("显示全部笔记")}</button>}</div>}
      <div className="graph-camera"><Action title={t("放大图谱")} onClick={()=>camera.current?.zoom(1.3)}><Plus size={17}/></Action><span aria-label={t("图谱缩放比例")}>{Math.round(zoom*100)}%</span><Action title={t("缩小图谱")} onClick={()=>camera.current?.zoom(1/1.3)}><Minus size={17}/></Action><hr/><Action title={t("适应画布")} onClick={()=>camera.current?.fit()}><Focus size={17}/></Action><Action title={t("重新布局")} onClick={()=>setRevision(value=>value+1)}><RotateCcw size={15}/></Action></div>
      <div className="graph-gesture-hint">{t("拖动画布移动 · 滚轮或双指缩放 · 单击查看关联")}</div>
     </div>
     {selectedNode&&<aside className="graph-inspector" aria-label={t("笔记关联详情")}><header><span>{t("笔记与连接")}</span><Action title={t("关闭笔记详情")} onClick={()=>setSelected('')}><X size={16}/></Action></header><div className="graph-note-icon" style={{color:index.colors.get(groupOf(selected))}}><FileText size={25} strokeWidth={1.4}/></div><h2>{selectedNode.label}</h2><p className="graph-note-path">{selected}</p><div className="graph-note-actions"><button className="primary" onClick={()=>onOpen(selected)}>{t("打开笔记")}<ArrowUpRight size={14}/></button><button onClick={()=>{setCenter(selected);setGroup('');}}>{t("探索连接")}<Network size={14}/></button></div><div className="graph-neighbor-heading">{t("相连笔记")}<span>{neighbors.length}</span></div><div className="graph-neighbors">{neighbors.length?neighbors.map(node=><button key={node.id} onClick={()=>find(node.id)} title={node.id}><i style={{background:index.colors.get(groupOf(node.id))}}/><span>{node.label}</span><ChevronRight size={13}/></button>):<p>{t("这篇笔记还没有双链连接。")}</p>}</div></aside>}
    </div>
-   <footer className="graph-legend"><span>{t("按目录着色")}</span>{groups.slice(0,7).map(([name,count])=><button key={name} aria-pressed={group===name} title={name+' · '+count+t(" 篇")} onClick={()=>{setGroup(group===name?'':name);setSelected('');}}><i style={{background:index.colors.get(name)}}/>{displayGroup(name)}</button>)}{groups.length>7&&<button onClick={()=>setFilters(true)}>{t("另")}{" "}{groups.length-7} {" "}{t("个目录")}</button>}<small>{t("节点越大，连接越多")}</small></footer>
+   <footer className="graph-legend"><span>{t("按目录着色")}</span>{groups.slice(0,7).map(([name,count])=><button key={name} aria-pressed={group===name} title={name+' · '+count+t(" 篇")} onClick={()=>{setGroup(group===name?'':name);setSelected('');}}><i style={{background:index.colors.get(name)}}/>{displayGroup(name)}<span className="graph-group-count" aria-hidden>{count.toLocaleString()}</span></button>)}{groups.length>7&&<button onClick={()=>setFilters(true)}>{t("另")}{" "}{groups.length-7} {" "}{t("个目录")}</button>}<small>{t("节点越大，连接越多")}</small></footer>
   </>}
  </section>;
 }
@@ -116,6 +116,11 @@ const GraphCanvas=forwardRef<Camera,{data:GraphData,index:GraphIndex,selected:st
   let ordered:{node:NodeSingular,width:number}[]=[],styledZoom:number|undefined,styledArrows:boolean|undefined;
   const display=()=>{if(!alive)return;const z=cy.zoom(),zoomChanged=z!==styledZoom;latest.current.onZoom(z);cy.batch(()=>{
    const occupied:{x:number,y:number,w:number,h:number}[]=[];
+   // For small maps, avoid drawing labels across neighbouring dots. Keep
+   // forced labels, selection and the large-graph gesture budget intact.
+   const dots=ordered.length<=64&&!latest.current.labels?ordered.map(({node})=>({
+    id:node.id(),point:node.renderedPosition(),radius:node.data('size')*z/2+2,
+   })):[];
    const selectedEntry=ordered.find(entry=>entry.node.id()===latest.current.selected);
    const entries=selectedEntry?[selectedEntry,...ordered.filter(entry=>entry!==selectedEntry)]:ordered;
    for(const {node,width:w} of entries){
@@ -123,7 +128,9 @@ const GraphCanvas=forwardRef<Camera,{data:GraphData,index:GraphIndex,selected:st
     const box={x:position.x-w/2,y:position.y+size*z/2+5,w,h:16};
     const candidate=node.id()===latest.current.selected||z>.7||hubs.has(node.id())&&node.data('degree')>1;
     const inViewport=box.x+box.w>0&&box.x<cy.width()&&box.y+box.h>0&&box.y<cy.height();
-    const visible=inViewport&&(latest.current.labels||candidate&&occupied.length<120&&!occupied.some(other=>box.x<other.x+other.w+8&&box.x+box.w+8>other.x&&box.y<other.y+other.h+4&&box.y+box.h+4>other.y));
+    const crossesDot=dots.some(({id,point,radius})=>node.id()!==id&&point.x+radius>box.x&&
+      point.x-radius<box.x+box.w&&point.y+radius>box.y&&point.y-radius<box.y+box.h);
+    const visible=inViewport&&(latest.current.labels||node.id()===latest.current.selected||candidate&&!crossesDot&&occupied.length<120&&!occupied.some(other=>box.x<other.x+other.w+8&&box.x+box.w+8>other.x&&box.y<other.y+other.h+4&&box.y+box.h+4>other.y));
     if(visible)occupied.push(box);
     if(node.hasClass('label-visible')!==visible)node.toggleClass('label-visible',visible);if(zoomChanged)node.style({width:size,height:size,'font-size':11/z,'text-margin-y':5/z,'text-max-width':140/z});
    }

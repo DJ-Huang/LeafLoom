@@ -58,6 +58,7 @@
 .workspace-topbar .path-navigation { font-size: var(--ui-text-sm); }
 .workspace-topbar .path-navigation .path-current { color: var(--ink); font-weight: 550; }
 .app .status-dot:not(.error) { background-color: var(--success); }
+.app .index-status .status-dot.pending { background-color: var(--muted); }
 @media (max-height: 790px) {
   .app .brand { min-height: 56px; padding-block: 10px; }
   .app .sidebar-shortcuts { padding-bottom: 10px; }
@@ -251,4 +252,241 @@
 @media (forced-colors: active) {
   .app :is(.sidebar-shortcuts button, .settings-nav button).active, .app [aria-selected=true] { outline: 1px solid Highlight; }
   .app .dl-status { border: 1px solid ButtonText; }
+}
+
+/* Task-specific controls; canvas, editor, table and preview internals own
+   their dimensions. Native controls keep keyboard behavior and theme colors. */
+.main .task-empty {
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
+  text-align:center; gap:10px; margin:18px 0; padding:36px 18px;
+  border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--surface);
+  color:var(--ink); font-size:var(--ui-text); line-height:1.55; overflow-wrap:anywhere;
+}
+.main .task-empty > svg {color:var(--primary); margin-bottom:4px}
+.main .task-empty :is(h2,strong) {font-size:16px; margin:0; font-weight:600; color:var(--ink)}
+.main .task-empty p {max-width:48ch; margin:3px 0; color:var(--muted); line-height:1.6}
+.main .task-empty button,.dashboard .recent-empty button,.folder-actions button {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  min-height:35px; white-space:normal; line-height:1.4;
+}
+.main .task-empty button,.dashboard .recent-empty button {color:var(--primary); font-weight:550}
+.main .task-empty button:hover,.dashboard .recent-empty button:hover {border-color:var(--primary)}
+.main :is(.home-lookup,.folder-filters,.web-open-choices,.cal-toolbar,.cal-actions,.design-home-filter,.task-empty) button:focus-visible {
+  outline:2px solid var(--focus); outline-offset:2px;
+}
+.dashboard .home-lookup {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:stretch; margin-bottom:26px}
+.dashboard .home-lookup button {min-width:0; margin:0; line-height:1.5}
+.home-file-lookup {
+  display:inline-flex; align-items:center; justify-content:center; gap:9px;
+  color:var(--primary); font-weight:550; padding:10px 16px;
+}
+.home-file-lookup kbd {padding:2px 6px; font-size:11px; color:var(--muted); background:var(--surface)}
+.dashboard .recent-empty {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px;
+  align-items:center; text-align:left; padding:18px 20px;
+}
+.dashboard .dashboard-footer {color:var(--muted)}
+.main .folder-filters {display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:9px 18px; margin:0 0 10px}
+.main .folder-filters label {
+  flex:1 1 220px; max-width:390px; display:flex; align-items:center; gap:9px; min-width:0;
+  padding:0 12px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface);
+}
+.folder-filters label:focus-within {outline:2px solid var(--focus); outline-offset:1px}
+.folder-filters input[type=search] {flex:1; min-width:0; height:38px; background:none; border:none; box-shadow:none; outline:0; padding:0; font-size:var(--ui-text)}
+.folder-filters svg,.folder-filters [role=status] {color:var(--muted); font-size:var(--ui-text-sm); font-variant-numeric:tabular-nums}
+.folder-page .folder-entry {min-height:47px; padding-inline:4px; border-color:var(--line)}
+.folder-entry:hover,.folder-entry:focus-within {background:var(--surface)}
+.folder-entry .folder-entry-link small {color:var(--muted); font-size:11px; letter-spacing:.035em; margin-inline-start:5px; white-space:nowrap}
+.folder-entry .folder-entry-link:focus-visible {outline-offset:-2px}
+.folder-entry .folder-entry-link:hover {background:none}
+.main .knowledge-modes {
+  display:inline-flex; align-items:center; gap:3px; border:1px solid var(--line);
+  border-radius:var(--radius-md); padding:3px; background:var(--surface); margin:0 0 13px;
+}
+.main .knowledge-modes button {border:0; border-radius:var(--radius); min-height:34px; padding:7px 14px; margin:0; justify-content:center}
+.main .knowledge-modes button.active {box-shadow:var(--shadow-sm); background:var(--paper); color:var(--primary); font-weight:600}
+.main .knowledge-search-form {margin:0 0 18px; gap:10px; min-height:52px}
+.main .knowledge-search-form:focus-within {border-color:var(--focus); box-shadow:0 0 0 2px var(--focus-ring)}
+.main .knowledge-intro.task-empty {flex-direction:row; text-align:left; gap:17px; padding:24px; justify-content:flex-start}
+.main .knowledge-intro.task-empty > div {flex:1; min-width:0}
+.main .knowledge-intro.task-empty p {max-width:none}
+.main .knowledge-results .results-heading h2 {overflow-wrap:anywhere}
+.main .html-preview .web-landing {
+  flex:1; min-height:0; display:block; overflow:auto; text-align:start;
+  width:100%; max-width:calc(var(--content-width) + 2 * var(--page-gutter)); margin:0 auto;
+  padding:var(--page-top) clamp(18px,4vw,var(--page-gutter)); color:var(--ink);
+}
+.main .web-landing h1 {font-size:var(--workspace-title); line-height:1.25; letter-spacing:-.03em; margin:0 0 23px}
+.web-open-choices {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px}
+.web-open-choices button {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-rows:auto auto;
+  padding:22px; text-align:start; gap:5px 14px; align-content:start;
+  color:var(--ink); border-radius:var(--radius-lg); background:var(--paper); box-shadow:var(--shadow-sm);
+}
+.web-open-choices button:hover {border-color:var(--primary); background:var(--surface)}
+.web-open-choices button > svg {color:var(--primary)}
+.web-open-choices button > svg:first-child {grid-row:1/3}
+.web-open-choices button > svg:last-child {grid-column:3; grid-row:1}
+.web-open-choices button > span {grid-column:2; color:var(--muted); font-size:var(--ui-text); line-height:1.7}
+.web-open-choices strong {font-size:16px; line-height:1.45; font-weight:600}
+
+.main .calendar-page .cal-toolbar {display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:15px}
+.cal-toolbar .cal-navigation,.cal-toolbar .cal-mode {display:flex; align-items:center; gap:5px}
+.cal-toolbar .cal-navigation strong {font-variant-numeric:tabular-nums; min-width:136px; text-align:center}
+.cal-toolbar .cal-navigation button {display:inline-flex; align-items:center; justify-content:center; min-height:35px; min-width:35px}
+.cal-toolbar .cal-mode,.main .graph-scope {background:var(--surface); border:1px solid var(--line); padding:3px; border-radius:var(--radius-md); gap:3px}
+.main .cal-toolbar .cal-mode button {border:0; padding:7px 12px; background:none; color:var(--muted); min-height:31px}
+.cal-toolbar .cal-mode button[aria-pressed=true],.main .graph-scope button[aria-pressed=true] {background:var(--paper); box-shadow:var(--shadow-sm); color:var(--primary)}
+.calendar-page .cal-detail {padding:18px; border:1px solid var(--line); border-radius:var(--radius-md)}
+.calendar-page .cal-detail > h2 {margin:0 0 16px}
+.calendar-page .cal-detail > h3 {border-top:1px solid var(--line); padding-top:16px}
+.calendar-page .cal-section-title h3 {margin:0}
+.main .graph-page .graph-summary {
+  inset:13px auto auto 14px; max-width:calc(100% - 28px);
+  padding:5px 9px; border-radius:var(--radius); border:1px solid var(--line);
+  background:var(--paper); font-size:var(--ui-text-sm); font-variant-numeric:tabular-nums;
+}
+.main .graph-page .graph-legend button {gap:6px; font-size:var(--ui-text-sm); border:1px solid transparent}
+.main .graph-page .graph-legend button[aria-pressed=true] {color:var(--primary); border-color:var(--line); background:var(--primary-soft)}
+.main .graph-legend .graph-group-count {display:inline; color:var(--muted); font-size:11px; font-variant-numeric:tabular-nums}
+.main .design-home-filter {gap:9px; align-items:center; margin-bottom:18px}
+.main .design-home-filter [role=tablist] {background:var(--surface); padding:3px; border:1px solid var(--line); border-radius:var(--radius-md)}
+.main .design-home-filter [role=tab] {min-height:32px; line-height:1.4}
+.main .design-home-filter [role=tab]:focus-visible {outline-offset:-2px}
+.main .design-home-filter [role=tab][aria-selected=true] {color:var(--primary); box-shadow:var(--shadow-sm); background:var(--paper)}
+.main .design-home-filter > label {min-height:37px}
+.main .design-project-home #project-list .design-project-grid:empty {display:none}
+.main .design-project-home .design-empty {padding-block:clamp(24px,6vh,65px)}
+@container calendar (max-width:650px) {
+  .main .calendar-page .cal-header {gap:14px; margin-bottom:18px}
+  .main .calendar-page .cal-actions {width:100%; align-items:center; gap:6px}
+  .main .calendar-page .cal-actions button {justify-content:center; min-height:35px}
+  .main .calendar-page .cal-actions button[title] {width:35px; padding-inline:0; flex-shrink:0}
+  .main .calendar-page .cal-actions button[title] span {display:none}
+  .main .calendar-page .cal-actions .primary {margin-inline-start:auto}
+  .main .calendar-page .cal-toolbar {gap:9px}
+  .main .calendar-page .cal-toolbar label {margin-inline-start:auto}
+  .main .calendar-page .cal-navigation {width:100%; display:grid; grid-template-columns:35px minmax(0,1fr) 35px auto}
+  .main .calendar-page .cal-navigation strong {min-width:0; font-size:14px}
+  .main .calendar-page .cal-month .cal-day {min-height:65px}
+}
+@media(max-width:760px) {
+  .dashboard .home-lookup {gap:8px; margin-bottom:21px}
+  .dashboard .home-lookup .home-search-entry {padding:10px 12px; font-size:13px; gap:8px}
+  .home-file-lookup {padding:8px 11px; line-height:1.3; font-size:12px}
+  .home-file-lookup kbd,.home-search-entry svg:last-child {display:none}
+  .app .dashboard .recent-empty {grid-template-columns:auto minmax(0,1fr); gap:8px 12px; padding:16px}
+  .app .dashboard .recent-empty button {grid-column:2; justify-self:start; padding-inline:9px}
+  .main .folder-filters label {flex-basis:100%; max-width:none}
+  .main .folder-entry .folder-entry-link {gap:9px}
+  .main .knowledge-intro.task-empty {flex-direction:column; text-align:center; padding:23px 16px; gap:10px}
+  .main .knowledge-search-form {gap:6px}
+  .main .knowledge-search-form input {font-size:13px; padding-inline:2px}
+  .main .web-open-choices {grid-template-columns:1fr; gap:12px}
+  .main .web-open-choices button {padding:18px}
+  .main .graph-page .graph-legend {flex-wrap:wrap; gap:3px}
+  .main .graph-page .graph-legend button {padding:5px 6px}
+  .main .design-home-filter [role=tablist] {flex:1 1 100%; width:100%}
+  .main .design-home-filter [role=tab] {flex:1; padding-inline:7px; font-size:12px}
+  .main .design-project-home .design-home-filter > label {order:0; flex:1 1 145px; margin:0}
+  .main .design-project-home .design-home-filter > button {padding-inline:3px}
+  .main .design-home-actions .primary {flex-basis:100%; justify-content:center}
+  .main .design-home-actions {width:100%}
+  .main .design-home-actions button {flex:1; justify-content:center; min-width:0; padding-inline:7px}
+  .main .attachment-workspace .aw-header-actions :is(.aw-inspect-toggle,.aw-overview-toggle) {width:35px; min-height:34px; justify-content:center; padding:0}
+  .main .attachment-workspace .aw-header-actions :is(.aw-inspect-toggle,.aw-overview-toggle) span {display:none}
+  .main .attachment-workspace .aw-toolbar {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:8px; align-items:center; padding-top:0;
+  }
+  .main .attachment-workspace .aw-toolbar .aw-source-filter {grid-column:1; min-width:0}
+  .aw-toolbar .aw-source-filter>span {
+    position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%);
+  }
+  .main .attachment-workspace .aw-toolbar .aw-search {grid-column:1/-1; grid-row:2; min-width:0}
+  .main .attachment-workspace .aw-toolbar .aw-toolbar-right {display:contents}
+  .main .attachment-workspace .aw-toolbar .aw-toolbar-right select {
+    grid-row:1; grid-column:2; width:100%; max-width:none;
+    border:1px solid var(--line); border-radius:var(--radius); background:var(--paper); padding:7px;
+  }
+  .main .attachment-workspace .aw-toolbar select {min-width:0; font-size:12px; height:35px}
+  .main .attachment-workspace .aw-toolbar .aw-layout-switch {grid-row:2; grid-column:2; justify-self:end}
+  .main .attachment-workspace .aw-toolbar .aw-search {margin-inline-end:72px}
+  .main .attachment-workspace .aw-filters {padding-inline:var(--canvas-gutter);scroll-padding-inline:var(--canvas-gutter);scroll-snap-type:x proximity}
+  .main .aw-filters button {scroll-snap-align:start}
+}
+@media(max-width:460px) {
+  .main .design-home-filter [role=tab] {white-space:normal; overflow-wrap:anywhere}
+  .home-lookup .home-search-entry span {white-space:normal;line-height:1.4}
+}
+
+/* File actions always share the entered destination. Jumps only move focus. */
+.modal.file-tools-dialog {width:min(720px,calc(100vw - 24px));overflow:auto;scroll-padding-top:72px}
+.modal.file-tools-dialog > header {position:sticky;top:0;z-index:2;background:var(--paper)}
+.modal.file-tools-dialog > fieldset {min-width:0}
+.file-tools-dialog .file-target {display:block;color:var(--muted);font-size:12px;line-height:1.55;overflow-wrap:anywhere;margin-top:5px}
+.file-tools-dialog #setting-create .input-row button {display:inline-flex;gap:6px;align-items:center}
+.file-tools-dialog .file-task-links {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 20px;
+}
+.file-tools-dialog .file-task-links button {
+  display:flex; justify-content:center; align-items:center; gap:7px; padding:9px 6px;
+  color:var(--primary); font-weight:600; background:var(--surface); min-width:0;
+  border:1px solid var(--line); border-radius:var(--radius-md); overflow-wrap:anywhere;
+}
+.file-tools-dialog .file-task-links button:hover {background:var(--selected)}
+.file-tools-dialog .setting-group {scroll-margin-top:16px}
+.file-tools-dialog .upload-area {border-color:var(--line);background:var(--sidebar)}
+.file-tools-dialog .upload-area strong {font-weight:600}
+.file-tools-dialog .settings-result strong,.file-tools-dialog .upload-area p {overflow-wrap:anywhere}
+.file-tools-dialog .setting-group:focus-visible {outline:2px solid var(--primary);outline-offset:4px}
+
+.ai-panel .ai-topic-title {
+  display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;
+  padding:11px 16px;overflow-wrap:anywhere;
+}
+.ai-panel .ai-topic-title span {margin:0;color:var(--muted);font-size:12px}
+.ai-panel .ai-draft-actions {display:grid;gap:8px;margin:20px auto 0;max-width:290px}
+.ai-panel .ai-draft-actions button {text-align:left;line-height:1.5;white-space:normal;padding:9px 12px}
+.ai-panel .ai-connection-help {
+  border-top:1px solid var(--line);margin-top:10px;padding:11px 2px 0;
+  font-size:12px;line-height:1.6;color:var(--muted);
+}
+.ai-panel .ai-connection-help button {
+  display:flex;align-items:center;gap:6px;color:var(--primary);font-weight:600;
+  padding:5px 9px;margin-top:7px;
+}
+.ai-panel .ai-composer-actions label {min-width:0;overflow-wrap:anywhere}
+.ai-panel .ai-composer-actions button {flex-shrink:0}
+
+.db-switch-view {display:none}
+.database .db-view-tabs .db-view-tab-main[aria-pressed=true] {color:var(--primary)}
+.database .db-view-tabs .db-view-tab.is-active::after {background:var(--primary)}
+.database .db-view-tab-main:focus-visible {outline-offset:-3px}
+@media(max-width:760px) {
+ .database .db-view-bar:has(.db-switch-view) .db-view-tabs {flex:1 1 calc(100% - 42px);min-height:42px}
+ .database .db-switch-view {
+   display:grid;place-items:center;position:relative;flex:none;box-sizing:border-box;
+   width:34px;height:34px;margin-left:8px;border:1px solid var(--line);
+   background:var(--surface);border-radius:var(--radius-md);color:var(--primary);
+ }
+ .database .db-switch-view select {
+   position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;cursor:pointer;
+ }
+ .database .db-switch-view:focus-within {outline:2px solid var(--primary);outline-offset:1px}
+ .database .db-view-tab-main {max-width:165px}
+ .database .db-view-tab-main span {overflow:hidden;text-overflow:ellipsis}
+ .database .db-toolbar {flex-wrap:wrap;row-gap:5px}
+ .database .db-toolbar .db-new-button {min-height:32px}
+ .database .db-status {font-size:12px;color:var(--muted)}
+}
+@media(max-width:560px) {
+ .file-tools-dialog .file-task-links {gap:6px}
+ .file-tools-dialog .file-task-links button {flex-direction:column;gap:4px;font-size:12px;white-space:normal}
+ .file-tools-dialog .setting-group {margin-bottom:22px}
+ .file-tools-dialog .setting-group-heading {margin-bottom:6px}
+ .file-tools-dialog .setting-row {gap:6px;padding:9px 0}
+ .file-tools-dialog .upload-area {padding:12px}
+ .file-tools-dialog .upload-area > div {min-width:0;flex-basis:calc(100% - 42px)}
+ .file-tools-dialog .upload-area > button {margin-left:0;width:100%;justify-content:center}
 }

@@ -3406,3 +3406,40 @@ ao.jumps|附件设置导航|Attachment settings sections|添付設定の項目
 ao.mapped|{mapped} 个文件已关联服务器，不重复加入。|{mapped} files already have a server mapping and will not be added again.|サーバーに関連付け済みの {mapped} 件は再追加しません。
 ao.error.excluded|受管附件目录已被明确排除。请在「检索与索引」中核对目录范围，确认可纳入后再重试。|The managed folder was explicitly excluded. Check the folder scope in Search & indexing before trying again.|管理フォルダーが除外されています。「検索とインデックス」でフォルダーの範囲を確認してから、もう一度お試しください。
 ao.error.types|当前附件后缀中没有可自动上传的类型。请检查并保存「附件文件类型」。|None of the saved file types can be uploaded automatically. Review and save Attachment file types.|保存した種類に自動アップロードできるものがありません。「添付ファイルの種類」を確認して保存してください。
+ui.browseFolder|浏览文件夹|Browse folders|フォルダーを開く
+ui.folderFilter|筛选当前目录|Filter this folder|このフォルダー内を絞り込む
+ui.folderSummary|{dirs} 个文件夹 · {files} 个文件|Folders: {dirs} · Files: {files}|フォルダー {dirs} 件 · ファイル {files} 件
+ui.folderHits|匹配 {matches} 项，共 {total} 项|{matches} of {total} entries|全 {total} 件中 {matches} 件
+ui.clearFilter|清除筛选|Clear filter|絞り込みを解除
+ui.noEntry|这个目录中没有匹配的名称|No matching names in this folder|このフォルダーに一致する名前はありません
+ui.filterHint|只筛选本级目录，子文件夹里的内容不在结果中。|This filter checks names here, not inside subfolders.|この階層だけが対象です。サブフォルダー内は検索しません。
+ui.emptyFolderHint|新建的笔记会放在这个目录中。|A new note will be saved in this folder.|作成したノートはこのフォルダーに保存されます。
+ui.estimateInput|关键词或任务名称…|Keyword or task name…|キーワードや作業名を入力…
+ui.estimateTitle|查找过往工时依据|Find past estimates|過去の見積もりを探す
+ui.estimateHelp|试试任务名、项目名或估算公式。这里检索的是工时评估资料。|Try a task, project or formula. This view searches your estimation notes.|作業名やプロジェクト名、計算式で工数見積もりの資料を検索できます。
+ui.knowledgeTitle|从笔记里找依据|Find evidence in your notes|ノートから根拠を探す
+ui.knowledgeHelp|输入关键词或问题，查看相关原文、出处和验证状态。|Type a keyword or question to see excerpts, sources and verification status.|キーワードや質問を入力すると、該当箇所、出典、確認状況を表示します。
+ui.searchFolders|管理检索目录|Manage search folders|検索フォルダーを管理
+ui.webStart|打开网页或 HTML 项目|Open a website or an HTML project|ウェブサイトや HTML プロジェクトを開く
+ui.webAddressHint|使用已有的 HTTP 或 HTTPS 地址。|Use a running HTTP or HTTPS site.|公開中の HTTP または HTTPS アドレスを使います。
+ui.webFiles|从知识库选择|Find a local file|保管庫から探す
+ui.webFilesHint|搜索 HTML 文件并打开项目入口。|Find an HTML file and open its project entry.|HTML ファイルを検索し、プロジェクトの入口を開きます。
+ui.designStart|创建第一个项目|Create your first project|最初のプロジェクトを作成
+ui.designHintEmpty|从空白画布或模板开始，也可以打开已有项目。|Start from a blank canvas or a template, or open an existing project.|白紙のキャンバスやテンプレートから始めるか、既存のプロジェクトを開きます。
+ui.designNoMatches|当前列表没有匹配的项目|No matching projects in this view|この一覧に一致するプロジェクトはありません
+ui.designFavorites|收藏的项目会显示在这里|Your favorite projects will appear here|お気に入りのプロジェクトがここに表示されます
+ui.designArchived|没有已归档项目|No archived projects|アーカイブ済みのプロジェクトはありません
+ui.designTrash|项目回收站为空|Project trash is empty|プロジェクトのゴミ箱は空です
+ui.designBack|查看最近项目|View recent projects|最近のプロジェクトを表示
+ui.designFilter|项目筛选|Project filters|プロジェクトの絞り込み
+ui.calControls|日历操作|Calendar tools|カレンダーの操作
+ui.calBrowse|切换月份和日期|Browse dates|日付を移動
+ui.calMode|日历视图|Calendar view|カレンダーの表示
+ui.dayHint|按方向键移动到其他日期，按 Enter 查看当天日程。|Use the arrow keys to move between dates and Enter to see the agenda.|矢印キーで日付を移動し、Enter キーでその日の予定を表示します。
+ui.uploadShort|上传|Upload|アップロード
+ui.noteSummary|请概括这篇笔记的要点。|Summarize the key points of this note.|このメモの要点をまとめてください。
+ui.noteTasks|请提取这篇笔记中待办的事项。|List the action items in this note.|このメモからやることを抽出してください。
+ui.noNoteContext|未附加当前笔记|No current note attached|現在のメモは添付されていません
+ui.switchView|切换数据库视图|Switch database view|データベースのビューを切り替える
+ui.indexReady|检索索引已更新|Search index up to date|検索インデックスは最新です
+ui.indexPending|检索索引待更新|Search index pending|検索インデックスは更新待ちです

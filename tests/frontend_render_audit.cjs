@@ -252,6 +252,20 @@ async function settings({page, loc, goto, shot, mobile}) {
 async function database({page, loc, goto, shot}) {
   await goto('?note=Studio%20notes.base', '.db-status:has-text("8 / 8")');
   await shot('database-table', '.db-status');
+  const tabs=page.locator('.db-view-tab-main');
+  await tabs.first().focus();
+  await page.keyboard.press('End');
+  assert.ok(await tabs.last().evaluate(button=>button===document.activeElement));
+  assert.equal(await tabs.first().getAttribute('aria-pressed'),'true','focus does not switch views');
+  await page.keyboard.press('Home');
+  assert.ok(await tabs.first().evaluate(button=>button===document.activeElement));
+  if(page.viewportSize().width<=760){
+    const picker=loc('.db-switch-view select');
+    await picker.selectOption({label:'Timeline'});
+    await loc('.db-date-bar').waitFor();
+    await picker.selectOption({label:'Table'});
+    await loc('.db-status:has-text("8 / 8")').waitFor();
+  }
   for (const [view, selector] of [['Gallery', '.db-card'], ['List', '.db-list-row'], ['Timeline', '.db-date-bar']]) {
     await page.locator('.db-view-tabs button').filter({hasText: view}).click();
     await loc(selector).waitFor();

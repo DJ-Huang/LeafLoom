@@ -2,14 +2,16 @@ import {WorkspaceHeading} from './workspace-heading';
 import {Diagnostic} from './i18n';
 import {t,useLocale} from './i18n';
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {BookOpen,ChevronDown,ChevronRight,FileText,Table2,Folder,FolderOpen,MoreHorizontal} from 'lucide-react';
+import {BookOpen,ChevronDown,ChevronRight,FileText,Table2,Folder,FolderOpen,MoreHorizontal,Plus,Search,X} from 'lucide-react';
 import {api,affected,Change,OpenNote} from './api';
 import {VirtualList} from './virtual';
 const within=(path:string,parent:string)=>!parent||path===parent||path.startsWith(parent+'/');
 export function selectedPath(path:string,includes:string[],excludes:string[]){const choices=[...includes.filter(p=>within(path,p)).map(p=>({depth:p.split('/').filter(Boolean).length,enabled:true})),...excludes.filter(p=>within(path,p)).map(p=>({depth:p.split('/').filter(Boolean).length,enabled:false}))];choices.sort((a,b)=>b.depth-a.depth||Number(a.enabled)-Number(b.enabled));return choices[0]?.enabled||false;}
 type Entry={path:string,name:string,directory:boolean};
 export function FolderView({path,onOpen,onFolder,onCreate,onCreateDesign,refresh,manage}:{path:string,onOpen:OpenNote,onFolder:(path:string)=>void,onCreate:()=>void,onCreateDesign?:(folder:string)=>void,refresh:number,manage:(action:string,path:string)=>void}){
- useLocale();
+ const locale=useLocale();
+ const [term,setTerm]=useState('');
+ const field=useRef<HTMLInputElement>(null);
  const [entries,setEntries]=useState<Entry[]>(),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  useEffect(()=>{
   const controller=new AbortController();let generation=0;
@@ -18,9 +20,43 @@ export function FolderView({path,onOpen,onFolder,onCreate,onCreateDesign,refresh
   const changed=(event:Event)=>{if(affected('tree?path='+encodeURIComponent(path),(event as CustomEvent<Change>).detail))void load(true);};
   window.addEventListener('vault-data-changed',changed);return()=>{controller.abort();window.removeEventListener('vault-data-changed',changed);};
  },[path,refresh,retry]);
- return <section className="folder-page"><WorkspaceHeading className="folder-heading" icon={<FolderOpen size={26} aria-hidden/>} title={path.split('/').pop()||t("知识库")}><div className="folder-actions"><button onClick={onCreate}>{t("新建笔记")}</button>{onCreateDesign&&<button onClick={()=>onCreateDesign(path)}>{t("在此新建设计项目")}</button>}</div></WorkspaceHeading>
+ // Match only the current tree snapshot; typing never scans the vault.
+ const query=term.trim().toLocaleLowerCase(locale);
+ const view=useMemo(()=>query?entries?.filter(item=>item.name.toLocaleLowerCase(locale).includes(query)):entries,[entries,query,locale]);
+ const folders=useMemo(()=>entries?.reduce((n,item)=>n+Number(item.directory),0)||0,[entries]);
+ const clearFilter=()=>{setTerm('');field.current?.focus();};
+ const visit=(item:Entry)=>item.directory?onFolder(item.path):onOpen(item.path);
+ return <section className="folder-page"><WorkspaceHeading className="folder-heading" icon={<FolderOpen size={26} aria-hidden/>} title={path.split('/').pop()||t("知识库")}><div className="folder-actions"><button className="primary" onClick={onCreate}><Plus size={15} aria-hidden/>{t("新建笔记")}</button>{onCreateDesign&&<button onClick={()=>onCreateDesign(path)}>{t("在此新建设计项目")}</button>}</div></WorkspaceHeading>
   {error&&<div role="alert" className="error">{<Diagnostic message={error}/>} <button onClick={()=>setRetry(value=>value+1)}>{t("重试")}</button></div>}
-  {entries?<div className="folder-entries">{entries.length?<VirtualList items={entries} itemKey={entry=>entry.path} estimate={48} render={entry=><div className="folder-entry"><button className="folder-entry-link" onClick={()=>entry.directory?onFolder(entry.path):onOpen(entry.path)}>{entry.directory?<Folder size={18}/>:<FileText size={18}/>}<span>{entry.name}</span>{entry.directory&&<ChevronRight size={14}/>}</button><button className="icon-button" aria-label={t("管理 ")+entry.name} onClick={event=>{event.currentTarget.focus();manage('menu',entry.path);}}><MoreHorizontal size={16}/></button></div>}/>:<p className="subtle">{t("此目录暂无文件。")}</p>}</div>:!error&&<p className="subtle">{t("正在加载目录…")}</p>}
+  {entries&&view?<div className="folder-entries">
+   {entries.length>0&&<div className="folder-filters">
+    <label><Search size={16} aria-hidden/>
+     <input ref={field} type="search" aria-label={t('ui.folderFilter')} placeholder={t('ui.folderFilter')}
+       value={term} onChange={e=>setTerm(e.target.value)} onKeyDown={e=>{
+        if(e.nativeEvent.isComposing)return;
+        if(e.key==='Escape'&&term){e.preventDefault();clearFilter();}
+        if(e.key==='Enter'&&view.length===1){e.preventDefault();visit(view[0]);}
+       }}/>
+    </label>
+    <span role="status">{query?t('ui.folderHits',{matches:view.length,total:entries.length}):
+      t('ui.folderSummary',{dirs:folders,files:entries.length-folders})}</span>
+   </div>}
+   {view.length?<VirtualList key={query?'filtered':'all'} items={view} itemKey={entry=>entry.path} estimate={48} render={entry=>
+    <div className="folder-entry">
+     <button className="folder-entry-link" title={entry.name} onClick={()=>visit(entry)}>
+      {entry.directory?<Folder size={18}/>:entry.name.toLowerCase().endsWith('.base')?<Table2 size={18}/>:<FileText size={18}/>}
+      <span dir="auto">{entry.name}</span>
+      {entry.directory?<ChevronRight size={14}/>:entry.name.includes('.')&&
+        <small aria-hidden>{entry.name.split('.').pop()?.toUpperCase().slice(0,12)}</small>}
+     </button>
+     <button className="icon-button" aria-label={t("管理 ")+entry.name} onClick={event=>{event.currentTarget.focus();manage('menu',entry.path);}}><MoreHorizontal size={16}/></button>
+    </div>}/>:
+    <div className="task-empty" role="status">
+     <FolderOpen size={27} aria-hidden/><strong>{query?t('ui.noEntry'):t("此目录暂无文件。")}</strong>
+     <p>{t(query?'ui.filterHint':'ui.emptyFolderHint')}</p>
+     {query&&<button onClick={clearFilter}><X size={14}/>{t('ui.clearFilter')}</button>}
+    </div>}
+  </div>:!error&&<p role="status" className="subtle">{t("正在加载目录…")}</p>}
  </section>;
 }
 export function DirectoryTree({path='',depth=0,onOpen,onFolder,selected,refresh,manage,onScope,include=[],exclude=[],dirsOnly=false}:{path?:string,depth?:number,onOpen:OpenNote,onFolder:(path:string)=>void,selected:string,refresh:number,manage:(action:string,path:string,destination?:string)=>void,onScope?:(path:string,include:boolean)=>void,include?:string[],exclude?:string[],dirsOnly?:boolean}){

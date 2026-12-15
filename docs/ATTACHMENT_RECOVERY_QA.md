@@ -73,6 +73,9 @@ The small-original path can materialize files up to the smaller of the configure
 ```sh
 node tests/frontend_browser_entry.cjs
 node tests/frontend_render_audit.cjs
+node tests/frontend_workspace_tasks.cjs
+node tests/frontend_database_design.cjs
+node tests/frontend_database_view_order.cjs
 node tests/frontend_download_center.cjs
 node tests/frontend_attachments.cjs
 node tests/frontend_attachment_modes.cjs
@@ -102,6 +105,60 @@ The audit scripts write PNGs and JSON reports below `.cache/render-audit/` (igno
 | Public site | Every generated HTML route, including all three language trees, help, guides and release references | 139 paths × 2 widths = 278 renders. Local build and synthetic release data; checks titles, headings, HTTP status, images, lightbox, internal links and fragments, overflow and exceptions. No deployment or live download verification |
 
 Windows/macOS installers, tray, native keychain, file pickers, actual multiple monitors, hardware playback, non-loopback networking, production model/AI services, and real NAS credentials were **not** tested. For a hardware drill, use a disposable share and a separately restorable backup. Never test absence or corruption by modifying a production backup.
+
+### What actually changed at each SPA entry
+
+The filename stem below matches `web/1440-<stem>.png` and `web/390-<stem>.png` in the audit output. **Task** means a change to that workflow or its controls in this PR. **Frame** means shared UI changes (including the parent tool or settings frame), not a rewrite of the underlying editor or data model. **Check** is a regression sample only. **Fixture** identifies a controlled session condition rather than a distinct feature.
+
+| Stem | Scope | Visible behavior or acceptance boundary |
+| --- | --- | --- |
+| `home` | Task | Separate file lookup from knowledge search; browse folders from the empty history. |
+| `folder` | Task | Filter only the loaded folder, clear a miss, open the sole match with Enter and keep creation visible. |
+| `quick-search` | Frame | File picker and results; test the Home shortcut and Escape. Search scoring is benchmarked separately. |
+| `file-tools` | Task | Jump to create, upload or templates with one destination. Keep Close reachable and show the actual target at selection. |
+| `ai-chat` | Task | Reconnect next to the missing-CLI hint; no active note means no checked context. Prompt suggestions populate an editable draft, never send. |
+| `calendar` | Task | Month controls no longer enter day detail. Navigate the grid with arrows and return to the day with focus. |
+| `knowledge` | Task | Dedicated search scope and entry controls, distinct from file lookup. No production AI inference. |
+| `knowledge-estimation` | Task | Estimation-specific prompts, empty state and a path to the search scope. |
+| `graph` | Task | Show visible notes, links and group counts. Reduce label collisions with nodes on small maps; keep forced labels. |
+| `web` | Task | Offer website and local HTML entry paths rather than disabled browser controls on a blank screen. |
+| `design` | Task | Prioritize new, open and import. Keyboard view tabs, context-specific empty states and filter recovery. This is the project hub, not the canvas. |
+| `downloads` | Task | Unify delivery and download rows, statuses and actions; link to original upload settings. |
+| `attachments-uninitialized` | Frame | Catalog setup and initial build entry, separate from original upload permission. |
+| `attachments-grid` | Task | Separate original verification counts and catalog status, expose filters and sorting on narrow screens. |
+| `attachments-list` | Task | Use the same source, sorting, view and progress controls with compact rows. |
+| `attachments-preview` | Task | Keep the narrow preview reachable. Original checks and durable video/PDF posters have separate drills. |
+| `settings-general` | Frame | Shared section, navigation, fields and focus treatment; folder switching behavior unchanged. |
+| `settings-connection` | Frame | Connection settings and density; no credential or provider changes. |
+| `settings-files` | Task | Upload target and review first, specific blockers, independent opt-ins and retry. |
+| `verify-originals` | Task | Inspect original availability independently of local files; exercise empty and failed verification. |
+| `settings-templates` | Frame | Template directory and defaults retain their original controls. |
+| `settings-index` | Task | Distinguish pending or updated search index from original transfers on the sidebar and here. |
+| `settings-ai` | Frame | Skill setup panel, not the conversation or AI connection page. |
+| `settings-history` | Frame | Shared settings frame around the existing history and filters. |
+| `settings-trash` | Frame | Shared settings frame around the existing deleted-content controls. |
+| `document` | Frame | Rich Markdown toolbar and surrounding panels. Content editing behavior retained. |
+| `document-source` | Check | Switch the Markdown document to its existing source editor. |
+| `document-text` | Check | Open plain text through the existing editor. |
+| `document-image` | Task | Decode the original and show retry on failure. Missing and mismatched originals are tested separately. |
+| `document-audio` | Frame | Responsive media heading and audio metadata. No sound or hardware assertion. |
+| `document-pdf-shell` | Task | Use the browser viewer when supported or a visible fallback; the audit does not assert plugin pixels. |
+| `document-no-preview` | Frame | Unsupported archive state and available file actions. |
+| `document-html` | Frame | Local HTML setup and the responsive preview toolbar. |
+| `document-html-preview` | Check | Exercise the nested HTML frame; do not restyle its contents. |
+| `document-html-fullscreen` | Check | Exercise fullscreen reading and return, not native display switching. |
+| `database-table` | Task | Keyboard view navigation and narrow view picker. Preserve the horizontal data region. |
+| `database-gallery` | Frame | Same view controls, card surfaces and preview images. Gallery data behavior retained. |
+| `database-list` | Frame | Shared view navigation and existing record list. |
+| `database-timeline` | Frame | Reach the timeline directly from the narrow picker; date scrolling remains local to this view. |
+| `database-sparse` | Frame | Sparse record with unset properties; no schema or record change. |
+| `database-board` | Frame | Shared view navigation and card focus; retain horizontal columns and ordering. |
+| `loading-injected` | Fixture | Delay the workspace session to show loading. |
+| `offline-injected` | Fixture | Inject a session 503 and expose retry; not a real disconnection. |
+| `home-reconnected` | Fixture | Resume the session from the injected error and return to Home. |
+| `welcome-no-folder-injected` | Fixture | Render the unconfigured workspace from fixture data. No OS picker. |
+
+The separate workspace interaction run saves 11 states each for English 1440/320, Chinese 390 and Japanese 390. It opens file lookup and the folder browser from Home, checks folder filtering without another tree fetch, and follows the estimate, Web, project hub, calendar and attachment actions. It also verifies import destination and close-button visibility. AI availability is simulated: a prompt populates a draft, and any AI write fails this test. No model, CLI login or external website is required. The database audit checks keyboard focus separately from selection and reaches the timeline through the narrow picker; view order contracts cover the separate drag and keyboard reordering controls.
 
 ## Reproduce the comparison
 

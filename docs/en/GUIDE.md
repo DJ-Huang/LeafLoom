@@ -75,6 +75,8 @@ Only `.md` and `.txt` are indexed. Images, videos and other attachments remain b
 
 ## Read, write, find and connect
 
+**Unreleased source:** Home separates **Find a file** from knowledge search. **Filter this folder** searches just the entries already shown in that folder. In **Create and import**, choose a destination once and jump to the relevant action. In a calendar month, use the arrow keys to move and Enter to open the day. On a small screen the menu beside database tabs reaches every view. AI shortcuts fill in a draft for review; they do not send it.
+
 1. Open a Markdown note from the sidebar and edit directly on the formatted page. **View source** opens its Markdown text. Ordinary edits autosave; save conflicts keep your draft so you can review and merge.
 2. Use **New note** to write an idea. Add `[[other note]]` to connect it to another note.
 3. Use `Ctrl/⌘+K` to find a file by name. Use **Knowledge search** for questions and keywords in your notes.
