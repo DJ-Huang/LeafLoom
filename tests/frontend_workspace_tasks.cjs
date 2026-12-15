@@ -189,7 +189,7 @@ async function visit(browser,locale,width) {
     throw error;
   } finally {
     await page.close();
-    server.close();
+    await server.close();
   }
 }
 (async()=>{

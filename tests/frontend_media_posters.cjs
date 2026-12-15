@@ -159,7 +159,7 @@ async function main() {
     console.error('Fixture state:',await read(page.request.get('/api/media-fixture')).catch(()=>null));
     throw error;
   } finally {
-    await browser.close();server.close();
+    await browser.close();await server.close();
   }
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

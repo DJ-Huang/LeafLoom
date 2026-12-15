@@ -152,6 +152,6 @@ async function check(browser, ui, locale, width) {
   } finally {
     fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));
     await browser.close();
-    server.close();
+    await server.close();
   }
 })().catch(e=>{console.error(e); process.exitCode=1;});

@@ -122,7 +122,7 @@ async function run(browser, locale, width, count) {
   } catch(error) {
     await page.screenshot({path:path.join(out,'failed.png')}).catch(()=>{});
     console.error('Unexpected setup state',await panel.innerText({timeout:500}).catch(()=>''));throw error;
-  } finally {await ctx.close();server.close();}
+  } finally {await ctx.close();await server.close();}
 }
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true});

@@ -111,7 +111,7 @@ async function run(browser, locale, width, rows) {
     throw error;
   } finally {
     await context.close();
-    server.close();
+    await server.close();
   }
 }
 

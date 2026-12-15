@@ -159,8 +159,8 @@ async function main() {
     await waitFor(win, '!!document.querySelector(".home-shortcuts")');
     await audience(win, backend.ui);
   } finally {
-    backend.close();
     win.destroy();
+    await backend.close();
   }
 }
 

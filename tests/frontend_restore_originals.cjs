@@ -89,7 +89,7 @@ async function run(browser, scenario) {
   } catch(error) {
     await screenshot('failed').catch(()=>{});
     throw error;
-  } finally {await context.close();server.close();}
+  } finally {await context.close();await server.close();}
 }
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-proxy-server']});
