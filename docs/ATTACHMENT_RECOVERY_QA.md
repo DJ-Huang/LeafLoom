@@ -145,18 +145,18 @@ The filename stem below matches `web/1440-<stem>.png` and `web/390-<stem>.png` i
 | `document-pdf-shell` | Task | Use the browser viewer when supported or a visible fallback; the audit does not assert plugin pixels. |
 | `document-no-preview` | Frame | Unsupported archive state and available file actions. |
 | `document-html` | Frame | Local HTML setup and the responsive preview toolbar. |
-| `document-html-preview` | Check | Exercise the nested HTML frame; do not restyle its contents. |
-| `document-html-fullscreen` | Check | Exercise fullscreen reading and return, not native display switching. |
+| `document-html-preview` | Task | Compact, named controls for narrow HTML toolbars. The nested document keeps its own styling. |
+| `document-html-fullscreen` | Task | Keep fullscreen reading controls in one row on this phone fixture. Exit with Escape; this is not OS display switching. |
 | `database-table` | Task | Keyboard view navigation and narrow view picker. Preserve the horizontal data region. |
 | `database-gallery` | Frame | Same view controls, card surfaces and preview images. Gallery data behavior retained. |
 | `database-list` | Frame | Shared view navigation and existing record list. |
 | `database-timeline` | Frame | Reach the timeline directly from the narrow picker; date scrolling remains local to this view. |
 | `database-sparse` | Frame | Sparse record with unset properties; no schema or record change. |
 | `database-board` | Frame | Shared view navigation and card focus; retain horizontal columns and ordering. |
-| `loading-injected` | Fixture | Delay the workspace session to show loading. |
-| `offline-injected` | Fixture | Inject a session 503 and expose retry; not a real disconnection. |
-| `home-reconnected` | Fixture | Resume the session from the injected error and return to Home. |
-| `welcome-no-folder-injected` | Fixture | Render the unconfigured workspace from fixture data. No OS picker. |
+| `loading-injected` | Fixture | Delay the session and show a loading panel, not an empty dashboard. |
+| `offline-injected` | Fixture | Inject a session 503 and expose reconnect and separate diagnostics without a stale loading skeleton. |
+| `home-reconnected` | Fixture | Resume the session by keyboard from the injected error and return to Home. |
+| `welcome-no-folder-injected` | Fixture | Keep the demo and folder controls above the fold at both widths. No OS picker. |
 
 The separate workspace interaction run saves 11 states each for English 1440/320, Chinese 390 and Japanese 390. It opens file lookup and the folder browser from Home, checks folder filtering without another tree fetch, and follows the estimate, Web, project hub, calendar and attachment actions. It also verifies import destination and close-button visibility. AI availability is simulated: a prompt populates a draft, and any AI write fails this test. No model, CLI login or external website is required. The database audit checks keyboard focus separately from selection and reaches the timeline through the narrow picker; view order contracts cover the separate drag and keyboard reordering controls.
 

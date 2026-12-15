@@ -3443,3 +3443,6 @@ ui.noNoteContext|未附加当前笔记|No current note attached|現在のメモ�
 ui.switchView|切换数据库视图|Switch database view|データベースのビューを切り替える
 ui.indexReady|检索索引已更新|Search index up to date|検索インデックスは最新です
 ui.indexPending|检索索引待更新|Search index pending|検索インデックスは更新待ちです
+ui.connectTitle|暂时连不上知识库|Workspace unavailable|保管庫に接続できません
+ui.connectHelp|请确认本机的 LeafLoom 服务正在运行，然后重试。无需重新选择目录。|Check that LeafLoom is running on this device, then try again. No need to select your folder again.|この端末で LeafLoom が起動していることを確認して、もう一度お試しください。フォルダーを選び直す必要はありません。
+ui.folderPath|本地目录路径|Local folder path|フォルダーのパス

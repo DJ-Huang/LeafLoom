@@ -3400,5 +3400,8 @@
   "ui.noNoteContext": "現在のメモは添付されていません",
   "ui.switchView": "データベースのビューを切り替える",
   "ui.indexReady": "検索インデックスは最新です",
-  "ui.indexPending": "検索インデックスは更新待ちです"
+  "ui.indexPending": "検索インデックスは更新待ちです",
+  "ui.connectTitle": "保管庫に接続できません",
+  "ui.connectHelp": "この端末で LeafLoom が起動していることを確認して、もう一度お試しください。フォルダーを選び直す必要はありません。",
+  "ui.folderPath": "フォルダーのパス"
 }

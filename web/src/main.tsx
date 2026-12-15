@@ -150,7 +150,7 @@ function App(){
   sessionStorage.setItem('edit:'+created.path,'1');setBackToKnowledge(false);setBackToGraph(false);selectDocument(created.path);changed();
  };
  const fields:FormField[]=operation?.kind==='delete'?[]:operation?[{name:'name',label:operation.kind==='move'?t("目标路径（相对知识库根目录）"):t("名称"),required:true,value:operation.kind==='rename'?fileName(operation.path!):operation.kind==='move'?operation.path:t("未命名.md")}]:[];
- if(!config)return <LoadingShell error={connectionError} onRetry={()=>void loadSession()}/>;
+ if(!config)return <LoadingShell error={connectionError} onRetry={()=>{setConnectionError('');void loadSession();}}/>;
  if(!config.root)return <><Welcome config={config} onSaved={saved} notify={notify}/>{toast&&<div role="status" className="toast">{toast}</div>}</>;
  return <div className="app">
   <Sidebar width={preferences.sidebarWidth} collapsed={preferences.sidebarCollapsed} mobileOpen={mobileOpen} onToggle={toggleSidebar} onWidth={sidebarWidth=>setPreferences({sidebarWidth})} onDismiss={()=>setMobileOpen(false)}>

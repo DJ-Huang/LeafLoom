@@ -87,8 +87,13 @@ async function shells({page, goto, shot, loc}) {
   await shot('loading-injected', '.dashboard [role=status]');
   release();
   await shot('offline-injected', '.dashboard button', {injectedError: true});
+  await loc('.startup-state[aria-busy=false] [role=alert]').waitFor();
+  assert.equal(await page.locator('.startup-state .skeleton').count(),0);
+  await loc('.startup-state details summary').click();
+  assert.equal(await loc('.startup-state details pre').innerText(),'Synthetic offline service');
   await page.unrouteAll({behavior: 'wait'});
-  await loc('.dashboard button').click();
+  await loc('.dashboard button').focus();
+  await page.keyboard.press('Enter');
   await shot('home-reconnected', '.home-shortcuts');
   await page.route('**/api/session', async route => {
     const response = await route.fetch();
@@ -98,6 +103,10 @@ async function shells({page, goto, shot, loc}) {
   });
   await goto('', '.welcome');
   await shot('welcome-no-folder-injected', '.welcome');
+  for(const selector of ['.welcome .primary','#welcome-folder','.welcome-card button.full:last-of-type']){
+    const field=await loc(selector).boundingBox();
+    assert.ok(field.y>=0&&field.y+field.height<=page.viewportSize().height,'first-run action below the fold: '+selector);
+  }
 }
 
 async function workspace({page, loc, goto, shot, mobile}) {
@@ -131,7 +140,7 @@ async function workspace({page, loc, goto, shot, mobile}) {
   await shot('ai-chat', '.ai-panel:not([hidden]) .ai-composer textarea');
 }
 
-async function documents({page, goto, loc, shot}) {
+async function documents({page, goto, loc, shot, mobile}) {
   for (const [name, path, marker] of [
     ['text', 'Notes/Color palette.txt', '.document .plain-reading'],
     ['image', 'Campaign/Autumn collection.png', '.media-view img'],
@@ -160,6 +169,14 @@ async function documents({page, goto, loc, shot}) {
       await shot('document-html-preview','.html-preview-frame');
       await page.getByRole('button', {name:'Full-screen reading', exact:true}).click();
       await shot('document-html-fullscreen','.html-preview-frame');
+      if(mobile){
+        const toolbar=loc('.html-preview-full .html-preview-toolbar');
+        assert.ok((await toolbar.boundingBox()).height<=60,'fullscreen preview should keep controls on one row');
+        for(const name of ['Refresh','Project settings','Open website','Exit full screen']){
+          await toolbar.getByRole('button',{name,exact:true}).waitFor();
+        }
+        await toolbar.getByRole('link',{name:'Open in new tab',exact:true}).waitFor();
+      }
       await page.keyboard.press('Escape');
     }
   }
@@ -299,7 +316,7 @@ async function board({goto, shot}) {
         const backend = await fixture(script, variable, extras);
         try {
           for (const run of selected) await audit(browser, backend, viewport, run);
-        } finally { backend.close(); }
+        } finally { await backend.close(); }
       }
     }
   } finally { await browser.close(); }

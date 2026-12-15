@@ -69,16 +69,16 @@ export function HtmlPreview({path,root,draft,active,onFind}:{path:string,root:st
  const landing=!path&&!session&&!busy&&!error&&!setup&&!full;
  const standalone=(()=>{if(!session?.id||!session.origin||!location)return location;const target=new URL(location);return session.origin+'/__leafloom__/viewer?'+new URLSearchParams({session:session.id,path:target.pathname+target.search+target.hash});})();
  return <section className={'html-preview'+(full?' html-preview-full':'')} hidden={!active} aria-label={t('HTML 网页浏览')}>
-  {!landing&&<div className="html-preview-toolbar">
-   <span>{session?.mode==='draft'?t('未保存草稿'):t('网页浏览')}</span>
-   <button title={t('后退')} disabled={!session?.id} onClick={()=>command('back')}><ArrowLeft size={15}/></button>
-   <button title={t('前进')} disabled={!session?.id} onClick={()=>command('forward')}><ArrowRight size={15}/></button>
-   <button title={t('刷新网页')} disabled={!session} onClick={()=>{if(error||session?.mode==='external')setRevision(n=>n+1);else command('reload');}}><RefreshCw size={15}/>{t('刷新')}</button>
-   {path&&<button onClick={()=>{setSetupError('');setSetup(true);}}><Settings size={15}/>{t('项目设置')}</button>}
-   <button onClick={()=>setUrlDialog(true)}><Globe size={15}/>{t('打开网址')}</button>
+  {!landing&&<div className="html-preview-toolbar" role="group" aria-label={t('HTML 网页浏览')}>
+   <span className={session?.mode==='draft'?'html-draft-label':''}>{session?.mode==='draft'?t('未保存草稿'):t('网页浏览')}</span>
+   <button aria-label={t('后退')} title={t('后退')} disabled={!session?.id} onClick={()=>command('back')}><ArrowLeft size={15}/></button>
+   <button aria-label={t('前进')} title={t('前进')} disabled={!session?.id} onClick={()=>command('forward')}><ArrowRight size={15}/></button>
+   <button aria-label={t('刷新')} title={t('刷新网页')} disabled={!session} onClick={()=>{if(error||session?.mode==='external')setRevision(n=>n+1);else command('reload');}}><RefreshCw size={15}/><span>{t('刷新')}</span></button>
+   {path&&<button aria-label={t('项目设置')} title={t('项目设置')} onClick={()=>{setSetupError('');setSetup(true);}}><Settings size={15}/><span>{t('项目设置')}</span></button>}
+   <button aria-label={t('打开网址')} title={t('打开网址')} onClick={()=>setUrlDialog(true)}><Globe size={15}/><span>{t('打开网址')}</span></button>
    {address&&<button onClick={()=>setAddress('')}>{t('返回项目')}</button>}
-   {!window.leafloomDesktop&&standalone&&<a className="button" href={standalone} target="_blank" rel="noopener noreferrer"><ExternalLink size={15}/>{t('独立标签页')}</a>}
-   <button title={full?t('退出全屏阅读'):t('全屏阅读')} onClick={()=>setFull(x=>!x)}>{full?<Minimize size={15}/>:<Maximize size={15}/>} {full?t('退出全屏'):t('全屏阅读')}</button>
+   {!window.leafloomDesktop&&standalone&&<a className="button" aria-label={t('独立标签页')} title={t('独立标签页')} href={standalone} target="_blank" rel="noopener noreferrer"><ExternalLink size={15}/><span>{t('独立标签页')}</span></a>}
+   <button aria-label={full?t('退出全屏'):t('全屏阅读')} title={full?t('退出全屏阅读'):t('全屏阅读')} onClick={()=>setFull(x=>!x)}>{full?<Minimize size={15}/>:<Maximize size={15}/>} <span>{full?t('退出全屏'):t('全屏阅读')}</span></button>
   </div>}
   {(busy||error)&&<div className={'html-preview-message'+(error?' error':'')} role={error?'alert':'status'}>{error||t('正在打开网页…')}{error&&<button onClick={()=>setRevision(n=>n+1)}>{t('重试')}</button>}</div>}
   {externalNote&&<div className="html-preview-message">{t('外部网站可能限制嵌入或要求登录；未显示内容不代表加载成功。')}</div>}

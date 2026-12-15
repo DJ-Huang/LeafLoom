@@ -3400,5 +3400,8 @@
   "ui.noNoteContext": "No current note attached",
   "ui.switchView": "Switch database view",
   "ui.indexReady": "Search index up to date",
-  "ui.indexPending": "Search index pending"
+  "ui.indexPending": "Search index pending",
+  "ui.connectTitle": "Workspace unavailable",
+  "ui.connectHelp": "Check that LeafLoom is running on this device, then try again. No need to select your folder again.",
+  "ui.folderPath": "Local folder path"
 }

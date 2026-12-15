@@ -3400,5 +3400,8 @@
   "ui.noNoteContext": "未附加当前笔记",
   "ui.switchView": "切换数据库视图",
   "ui.indexReady": "检索索引已更新",
-  "ui.indexPending": "检索索引待更新"
+  "ui.indexPending": "检索索引待更新",
+  "ui.connectTitle": "暂时连不上知识库",
+  "ui.connectHelp": "请确认本机的 LeafLoom 服务正在运行，然后重试。无需重新选择目录。",
+  "ui.folderPath": "本地目录路径"
 }
