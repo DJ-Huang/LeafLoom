@@ -37,11 +37,13 @@ def extensions_for(files):
     root = str(files.config.root)
     path = files.state_path('remote-attachments', 'settings.json')
     if path.is_file():
-        settings = json.loads(path.read_text(encoding='utf-8'))
+        settings = json.loads(path.read_text(encoding='utf-8-sig'))
         if not isinstance(settings, dict) or settings.get('root') != root:
             raise ValueError('Attachment storage settings belong to another folder')
     else:
         settings = files.config.data.get('remote_attachments', {})
+        if not isinstance(settings, dict):
+            raise ValueError('Invalid attachment settings')
         if settings.get('root') != root:
             settings = {}
     return tuple(normalize_extensions(settings.get('allowed_extensions', list(DEFAULT_EXTENSIONS))))
@@ -61,4 +63,8 @@ def require_allowed(files, path):
 
 
 def register_policy(db, extensions):
-    db.create_function('attachment_allowed', 1, lambda path: int(allows(path, extensions)), deterministic=True)
+    # Indexed rows are normalized filenames. Avoid constructing a Path and
+    # rebuilding the suffix tuple for every row of every facet query.
+    suffixes = tuple(extensions)
+    db.create_function('attachment_allowed', 1,
+                       lambda path: int(path.rsplit('/', 1)[-1].lower().endswith(suffixes)), deterministic=True)

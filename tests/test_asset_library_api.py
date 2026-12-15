@@ -32,16 +32,26 @@ class AssetLibraryApiTests(unittest.TestCase):
         with self.remote.lock,self.remote._db(str(self.root)) as db:
             self.asset_id=self.remote._upsert(db,SOURCE,{'path':self.package,'size':len(self.dav.files[self.package]),
                 'etag':'"fixture"','mtime':'Wed, 21 Oct 2026 00:00:00 GMT'})
-        value=self.request('POST','/api/asset-library/actions',json={
-            'root':str(self.root),'action':'discover','storage_id':SOURCE}).json()
+        self.request('POST','/api/asset-library/actions',json={
+            'root':str(self.root),'action':'discover','storage_id':SOURCE})
         deadline=time.monotonic()+5
+        library=self.app.state.asset_library
+        state=library.status(str(self.root))
         while time.monotonic()<deadline:
-            state=self.app.state.asset_library.sync(str(self.root))
-            if state.get('initialized') and not state.get('pending'):break
+            state=library.sync(str(self.root))
+            # Bootstrap commits library_id and removes provisional rows before
+            # projecting the authoritative candidates. Its outbox can still be
+            # empty at that point, and the background worker may hold sync_lock.
+            if state.get('state')=='ready' and state.get('initialized') and not state.get('pending'):break
             time.sleep(.01)
+        self.assertEqual(state['state'],'ready',state)
         self.assertTrue(state.get('initialized'),state)
         self.assertEqual(state['pending'],0,state)
-        return self.request('GET','/api/asset-library',params={'root':str(self.root)}).json()['items'][0]
+        listing=self.request('GET','/api/asset-library',params={'root':str(self.root)}).json()
+        self.assertEqual(len(listing['items']),1,listing)
+        product=listing['items'][0]
+        self.assertEqual([file['asset_id'] for file in product['files']],[self.asset_id],product)
+        return product
 
     def test_product_roundtrip_settings_and_existing_mcp_schema(self):
         candidate=self.setup_library()

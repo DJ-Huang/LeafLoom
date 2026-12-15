@@ -18,7 +18,7 @@ Connect a local folder first. Practise in the demo vault if you prefer.
 6. The home checklist is optional. Mark steps complete, hide it, or reopen it with **Getting started** in the sidebar.
 
 ![Reading](../../../assets/screenshots/en/03-reading.png)
-![Knowledge search](../../../assets/screenshots/en/04-search.png)
+![Knowledge search](../../../assets/screenshots/en/04-search.webp)
 ![Knowledge graph](../../../assets/screenshots/en/05-graph.png)
 
 ## What to expect

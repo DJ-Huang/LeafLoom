@@ -10,17 +10,46 @@ import copy
 import hashlib
 import json
 import re
+import sqlite3
 import threading
 import uuid
 from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, Request
-from starlette.responses import Response, StreamingResponse
+from starlette.responses import JSONResponse, Response, StreamingResponse
 
 from vault_rag.attachment_policy import DEFAULT_EXTENSIONS
 from vault_rag.local_state import ConflictError
+from vault_rag.managed_attachment_scope import ReviewProblem
 from vault_rag.remote_webdav import RemoteStorageError, validate_source, is_private_http_host
 from vault_rag.http_cache import conditional_file
+
+
+async def _review_call(operation, *args, **kwargs):
+    """Never return absolute local paths, URLs or raw exception strings."""
+    try:
+        return await asyncio.to_thread(operation, *args, **kwargs)
+    except ReviewProblem as exc:
+        problem = exc
+    except PermissionError:
+        problem = ReviewProblem('access', 403)
+    except TimeoutError:
+        problem = ReviewProblem('timeout', 504)
+    except (InterruptedError, sqlite3.OperationalError):
+        problem = ReviewProblem('busy', 503)
+    except OSError:
+        problem = ReviewProblem('scan')
+    except ConflictError:
+        problem = ReviewProblem('changed', 409)
+    except ValueError:
+        # Configuration errors are identified at the source. Never advise
+        # re-saving a working server for an unrelated local review failure.
+        problem = ReviewProblem('review')
+    detail = {'kind': problem.kind, 'line': problem.line}
+    if problem.kind == 'project' and problem.project:
+        detail['project'] = problem.project
+    return JSONResponse({'error': 'Original review did not complete', 'error_code': 'original_review',
+                         'review': detail}, status_code=problem.status)
 
 
 def storage_id(value):
@@ -167,11 +196,15 @@ class _CacheReadResponse(Response):
 
 
 async def remote_media(remote, request, item, root, download=False):
-    if download:return await _remote_media(remote,request,item,root,download=True)
-    release=await asyncio.to_thread(remote.acquire_cache_read,root,item['asset_id'])
-    try:return _CacheReadResponse(await _remote_media(remote,request,item,root),release)
-    except BaseException:
-        release()
+    try:
+        if download:return await _remote_media(remote,request,item,root,download=True)
+        release=await asyncio.to_thread(remote.acquire_cache_read,root,item['asset_id'])
+        try:return _CacheReadResponse(await _remote_media(remote,request,item,root),release)
+        except BaseException:
+            release()
+            raise
+    except RemoteStorageError as error:
+        if error.code=='remote_not_found':raise RemoteStorageError('remote_asset_missing','missing') from None
         raise
 
 
@@ -283,6 +316,68 @@ def attachment_storage_router(remote, runtime, workspace):
         force_full=body.get('force_full',False)
         if type(force_full)is not bool:raise ValueError('Invalid attachment scan mode')
         return await asyncio.to_thread(remote.start_scan,body['root'],storage_id(body['storage_id']),force_full=force_full)
+
+    @router.get('/api/attachments/storage/automation')
+    async def automatic_status(root: str, summary: bool = False):
+        return await _review_call(remote.managed.status, root, summary_only=summary)
+
+    @router.get('/api/attachments/storage/automation/preview')
+    async def preview_source(request: Request, root: str, token: str):
+        path, mime, release = await asyncio.to_thread(remote.managed.posters.source, root, token)
+        try:
+            response = conditional_file(path, request, media_type=mime, headers={
+                'Content-Security-Policy': "sandbox; default-src 'none'",
+                'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+            })
+            return _CacheReadResponse(response, release)
+        except BaseException:
+            release()
+            raise
+
+    @router.post('/api/attachments/storage/automation')
+    async def automatic_action(request: Request):
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ValueError('Invalid original transfer request')
+        action, root = body.get('action'), body.get('root')
+        keys = set(body) - {'action', 'root'}
+        if action == 'preview' and keys == {'folders', 'storage_id'}:
+            return await _review_call(remote.managed.preview, root, body['folders'], storage_id(body['storage_id']))
+        if action == 'claim-preview' and not keys:
+            return await asyncio.to_thread(remote.managed.posters.claim, root)
+        if action == 'finish-preview' and keys == {'token', 'image'}:
+            return await asyncio.to_thread(remote.managed.posters.finish, root, body['token'], body['image'])
+        if (action == 'enable' and keys - {'media'} == {'token', 'include_existing', 'cleanup', 'days', 'batch', 'confirmed'}
+                and body.get('confirmed') is True):
+            return await _review_call(remote.managed.enable, root, body['token'], body['include_existing'],
+                                      body['cleanup'], body['days'], body['batch'], media=body.get('media', False))
+        if action in ('stop', 'check', 'retry') and keys == {'revision'}:
+            return await _review_call(remote.managed.action, root, body['revision'], action)
+        raise ValueError('Preview and explicitly confirm the original transfer policy')
+
+    @router.get('/api/attachments/storage/inventory')
+    async def inventory_page(root:str, storage_id:str, after:str=''):
+        from vault_rag.attachment_verification import inventory
+        return await asyncio.to_thread(inventory,remote,root,storage_id,after)
+
+    @router.post('/api/attachments/storage/verify')
+    async def verify(request:Request):
+        from vault_rag.attachment_verification import verify_original
+        body=await request.json()
+        if not isinstance(body,dict) or set(body)-{'root','storage_id','path','sha256'}:
+            raise ValueError('Invalid attachment verification request')
+        cancel=threading.Event()
+        task=asyncio.create_task(asyncio.to_thread(
+            verify_original,remote,body.get('root'),storage_id(body.get('storage_id')),
+            body.get('path'),body.get('sha256',''),cancelled=cancel))
+        try:
+            while not task.done():
+                await asyncio.wait({task},timeout=.2)
+                if not task.done() and await request.is_disconnected():
+                    cancel.set()
+            return await task
+        finally:
+            cancel.set()
 
     @router.post('/api/attachments/storage/references')
     async def sync_references(request:Request):

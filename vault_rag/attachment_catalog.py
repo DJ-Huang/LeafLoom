@@ -103,7 +103,8 @@ class AttachmentCatalog:
         register_policy(db, extensions_for(files))
         register_scan_scope(db, [])
         db.create_function('catalog_path_key', 1, path_key, deterministic=True)
-        db.create_function('catalog_basename', 1, lambda p: PurePosixPath(p).name, deterministic=True)
+        # Catalog keys are normalized POSIX file paths, not OS paths.
+        db.create_function('catalog_basename', 1, lambda p: p.rsplit('/', 1)[-1], deterministic=True)
         # Trust the local filename index. Stating every path made large or
         # networked vaults exceed the client's timeout and replace the page
         # with a retry. Virtual `_remote/` names are catalog aliases, not
@@ -119,6 +120,19 @@ class AttachmentCatalog:
                     "FROM manifest.jobs j,json_each(j.payload,'$.items') i "
                     "WHERE j.kind='migration' AND json_extract(i.value,'$.state')='released'"):
                 if indexed.get(path)==(size,mtime):indexed.pop(path,None)
+        # Managed originals are deliberately outside the evictable cache.
+        # Legacy manifests remain readable without opening a writer.
+        held = {}
+        if db.execute("SELECT 1 FROM manifest.sqlite_master WHERE type='table' AND name='managed_originals'").fetchone():
+            for asset, path, state, size, mtime in db.execute(
+                    "SELECT asset_id,path,state,json_extract(identity,'$[2]'),json_extract(identity,'$[3]') "
+                    "FROM manifest.managed_originals WHERE state IN ('retained','releasing','released') "
+                    "AND EXISTS (SELECT 1 FROM manifest.assets a WHERE a.id=asset_id AND a.state='ready')"):
+                if indexed.get(path) == (size, mtime):
+                    indexed.pop(path, None)
+                if state != 'released':
+                    held[asset] = path
+        db.create_function('catalog_held', 1, held.get, deterministic=True)
         virtual_prefix = files.config.data.get('attachment_folder', '_attachments') + '/_remote/'
         def exists(path):
             if not isinstance(path, str) or path.startswith(virtual_prefix):
@@ -162,7 +176,7 @@ class AttachmentCatalog:
                 catalog_path_key(catalog_basename(COALESCE(x.logical_path,a.path))) AS name_key,
                 a.size,a.mtime_ns,a.mime,a.id AS asset_id,a.source_id AS storage_id,
                 a.path AS remote_path,a.state,a.description,a.tags,a.category,a.metadata_revision,
-                CASE WHEN c.asset_id IS NOT NULL AND c.size=a.size
+                CASE WHEN catalog_held(a.id) IS NOT NULL THEN 'complete' WHEN c.asset_id IS NOT NULL AND c.size=a.size
                     AND (a.state='pending' OR (c.etag=a.etag AND c.mtime=a.mtime)) THEN 'complete' WHEN EXISTS (
                         SELECT 1 FROM manifest.ranges r WHERE r.asset_id=a.id
                             AND r.object_size=a.size AND r.etag=a.etag AND r.mtime=a.mtime
@@ -482,7 +496,6 @@ class AttachmentCatalog:
                     where.append('EXISTS (SELECT 1 FROM json_each(catalog.tags) WHERE value=?)')
                     args.append(tag)
                 predicate = ' AND '.join(where)
-                total = db.execute(cte + 'SELECT COUNT(*) FROM catalog WHERE ' + predicate, args).fetchone()[0]
                 # Keep type facets independent of the selected kind/search,
                 # while scoping all counts and bytes to the selected origin.
                 stats = db.execute(cte + "SELECT CASE WHEN storage_id='local' THEN 'local' ELSE 'remote' END," +
@@ -494,19 +507,26 @@ class AttachmentCatalog:
                     summary['kinds'][file_kind] = summary['kinds'].get(file_kind, 0) + count
                     summary['by_source'][origin]['files'] += count
                     summary['by_source'][origin]['bytes'] += size
+                # The two summaries already count every matching row. Reuse
+                # their totals before applying the page cursor, rather than
+                # evaluating the same union and alias resolution up to 4 times.
                 result_summary = None
-                if presentation:
-                    if light_group and kind == 'all':
+                if where == origins:
+                    total = summary['files']
+                    if presentation:
                         result_summary = summary
-                    else:
-                        matched = db.execute(cte + "SELECT CASE WHEN storage_id='local' THEN 'local' ELSE 'remote' END," +
-                            _KIND_SQL + ',COUNT(*),COALESCE(SUM(size),0) FROM catalog WHERE ' + predicate + ' GROUP BY 1,2', args).fetchall()
-                        result_summary = {'files': sum(r[2] for r in matched), 'bytes': sum(r[3] for r in matched), 'kinds': {},
-                            'by_source': {'local': {'files': 0, 'bytes': 0}, 'remote': {'files': 0, 'bytes': 0}}}
-                        for origin, file_kind, count, size in matched:
-                            result_summary['kinds'][file_kind] = result_summary['kinds'].get(file_kind, 0) + count
-                            result_summary['by_source'][origin]['files'] += count
-                            result_summary['by_source'][origin]['bytes'] += size
+                elif presentation:
+                    matched = db.execute(cte + "SELECT CASE WHEN storage_id='local' THEN 'local' ELSE 'remote' END," +
+                        _KIND_SQL + ',COUNT(*),COALESCE(SUM(size),0) FROM catalog WHERE ' + predicate + ' GROUP BY 1,2', args).fetchall()
+                    result_summary = {'files': sum(r[2] for r in matched), 'bytes': sum(r[3] for r in matched), 'kinds': {},
+                        'by_source': {'local': {'files': 0, 'bytes': 0}, 'remote': {'files': 0, 'bytes': 0}}}
+                    for origin, file_kind, count, size in matched:
+                        result_summary['kinds'][file_kind] = result_summary['kinds'].get(file_kind, 0) + count
+                        result_summary['by_source'][origin]['files'] += count
+                        result_summary['by_source'][origin]['bytes'] += size
+                    total = result_summary['files']
+                else:
+                    total = db.execute(cte + 'SELECT COUNT(*) FROM catalog WHERE ' + predicate, args).fetchone()[0]
                 field = _SORTS[sort]
                 direction, sign = ('ASC', '>') if order == 'asc' else ('DESC', '<')
                 if cursor:
@@ -521,6 +541,15 @@ class AttachmentCatalog:
                 rows = db.execute(cte + 'SELECT * FROM catalog WHERE ' + predicate +
                     f' ORDER BY {field} {direction},path {direction},storage_id {direction},asset_id {direction} LIMIT ?',
                     (*args, limit + 1)).fetchall()
+                # Only the visible page needs a poster indicator. Older device
+                # manifests predate this table; don't create one while listing.
+                posters = set()
+                ids = [row['asset_id'] for row in rows[:limit] if row['storage_id'] != 'local'
+                       and (row['mime'].startswith('video/') or row['mime'] == 'application/pdf')]
+                if ids and db.execute("SELECT 1 FROM manifest.sqlite_master WHERE type='table' AND name='managed_posters'").fetchone():
+                    posters = {r[0] for r in db.execute(
+                        'SELECT p.asset_id FROM manifest.managed_posters p JOIN manifest.assets a ON a.id=p.asset_id '
+                        'WHERE p.original=a.sha256 AND p.asset_id IN (SELECT value FROM json_each(?))', (json.dumps(ids),))}
         sources = {s['id']: s for s in settings['sources']}
         items = []
         for row in rows[:limit]:
@@ -533,6 +562,8 @@ class AttachmentCatalog:
             # Light directory groups stay on the local manifest for the grid;
             # product covers/tags are filled when the detail pane opens.
             items.append(self._public(row, sources))
+            if row['asset_id'] in posters:
+                items[-1]['has_thumbnail'] = True
         local._check_root(root)
         # Don't block the page on a scan that is holding the writer lock.
         # A missed stamp check only means this page might be one revision old.

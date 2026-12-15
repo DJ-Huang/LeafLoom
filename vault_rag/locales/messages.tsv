@@ -2036,7 +2036,7 @@ as.description|配置通用 WebDAV 服务器。附件设置在此单独保存；
 as.storageFoot|笔记在本机，附件可连接服务器|Local notes, optional attachment servers|ノートはローカル、添付はサーバーにも対応
 as.localNote|笔记与历史保存在本机。附件服务器可选：未配置时，新附件保存在本机 _attachments；需要时再添加服务器。|Notes and history stay local. Attachment servers are optional: without one, new attachments stay in local _attachments; add a server when you need it.|ノートと履歴はローカルに保存されます。添付サーバーは任意で、未設定時は新しい添付をローカルの _attachments に保存します。必要になったらサーバーを追加できます。
 as.default|新附件保存位置|Save new attachments to|新しい添付の保存先
-as.defaultHelp|只影响后续新上传；已有本地与服务器附件仍可浏览。切换不会移动、删除、重新上传或自动下载已有原件；迁移需单独预览和执行。|Applies only to future uploads. Existing local and server attachments remain browsable. Switching does not move, delete, re-upload or download originals; migration requires a separate preview and execution.|今後のアップロード先のみ変更します。既存のローカル・サーバー添付は閲覧でき、原本の移動・削除・再送信・自動取得は行いません。移行は別途確認して実行します。
+as.defaultHelp|新附件保存位置只影响经过上传入口的新文件。手动复制或由脚本写入的文件、已有附件都不会因此上传。需要时请另行开启「自动上传原件」。|This destination applies to new uploads only. Files copied in, written by scripts or already on disk are not uploaded by changing it. Enable automatic original uploads separately.|新規添付の保存先は、アップロード操作で追加する新しいファイルだけに適用されます。コピー、スクリプトによる書き込み、既存ファイルの送信には原本の自動アップロードを別途有効にしてください。
 as.local|本地知识库|Local workspace|ローカルワークスペース
 as.unnamed|未命名服务器|Unnamed server|名称未設定のサーバー
 as.enabled|启用|Enabled|有効
@@ -2078,11 +2078,11 @@ as.clearCache|清理已下载缓存|Clear downloaded cache|ダウンロード済
 as.cacheCleared|可清理的下载缓存已清除（含知识库内登记的远程附件缓存副本）；服务器原件和待上传文件不受影响。|Eligible downloaded cache cleared (including vault-path remote attachment cache copies). Server originals and pending uploads are retained.|削除可能なダウンロードキャッシュ（保管庫パス上のリモート添付キャッシュを含む）を削除しました。サーバーの原本とアップロード待ちファイルは保持されます。
 as.saveBeforeExit|附件存储有未保存的更改，请先在此保存附件设置或取消更改。|Attachment storage has unsaved changes. Save attachment settings here or cancel the changes first.|添付ストレージに未保存の変更があります。ここで保存するか変更を取り消してください。
 as.tasks|服务器上传与迁移任务|Server upload and migration tasks|サーバーへのアップロードと移行タスク
-as.migrationHelp|预览本地附件目录中的文件（已注册 HTML 项目树及其依赖会排除，不参与服务器迁移）。核对后再执行；中断可 resume。上传并校验后，权威原件在服务器，本地同路径保留为版本匹配缓存，不会删除。若待迁移为 0 且全是排除项，是本机规则排除（展开排除项看原因），不是服务器已有。|Preview files in the local attachment directory (registered HTML project trees and their dependencies are excluded from server migration). Review before executing; interrupted jobs can be resumed. After upload and verification the server holds the authoritative original, and the local path is kept as a version-matched cache. If the plan shows 0 files and only exclusions, those are local rules—not “already on the server”; expand exclusions for the reason.|ローカル添付ディレクトリのファイルをプレビューします（登録済み HTML プロジェクトとその依存はサーバー移行対象外）。確認後に実行し、中断したタスクは再開できます。検証後はサーバーが原本、ローカル同パスは版一致キャッシュです。移行対象が 0 で除外のみの場合は端末側ルールによる除外であり、サーバー既存ではありません。除外を開いて理由を確認してください。
+as.migrationHelp|手动迁移不是双份备份。预览不改动原件；执行后会上传并校验，再移除本地完整原件。已注册 HTML 项目及依赖不参与，候选为 0 不代表服务器已有。要保留本地文件，请改用自动上传并关闭按期清理。|Manual migration is not a two-copy backup. Preview changes nothing. Execution verifies the upload and removes the full local original. Registered HTML projects and dependencies are excluded. Zero candidates does not prove a server copy exists. To keep local files, enable automatic uploads without timed removal.|手動移行は二重バックアップではありません。プレビューは変更を加えません。実行すると、送信を検証してローカル原本を削除します。登録済み HTML プロジェクトと依存ファイルは除外されます。対象が 0 件でもサーバーに原本があるとは限りません。端末に残す場合は、自動アップロードのみを有効にしてください。
 Already on the attachment server|已在附件服务器（本地为缓存副本）|Already on the attachment server (local path is a cache copy)|添付サーバーに既にあり（ローカルはキャッシュ）
 Attachment path not found|附件路径不存在|Attachment path not found|添付パスが見つかりません
 File type is not enabled for attachments|附件类型未启用|File type is not enabled for attachments|添付で許可されていない種類です
-as.remoteBatchHelp|外出经慢链路时：用服务器 Tailscale IP（如 http://100.x.x.x/…），每批约 50–200 个路径，失败只点「继续迁移」不要并行新开全量任务；电脑防休眠。在家优先局域网地址。|On a slow remote link: use the server Tailscale IP (e.g. http://100.x.x.x/…), batch about 50–200 paths, resume the same job instead of starting another full migration, and keep the PC awake. Prefer the LAN address at home.|低速な遠隔経路では、サーバーの Tailscale IP（例: http://100.x.x.x/…）を使い、1 回あたり約 50～200 パスに分割し、失敗時は同じジョブを再開してください。PC のスリープを防ぎ、自宅では LAN アドレスを優先します。
+as.remoteBatchHelp|慢速网络下请分小批迁移。若中断，请继续同一任务，不要并行启动全量迁移。|Use smaller batches on slow connections. Resume the same task after an interruption instead of starting a second full migration.|低速回線では少量ずつ移行してください。中断したときは、新しい一括移行を開始せず、同じタスクを再開してください。
 as.batchPaths|可选：每行一个知识库相对路径；留空则预览整个附件目录|Optional: one vault-relative path per line; leave empty to preview the whole attachment folder|任意: 保管庫相対パスを1行に1つ。空欄なら添付フォルダー全体をプレビュー
 as.batchPathsPlaceholder|留空 = 整个附件目录|Leave empty = whole attachment folder|空欄 = 添付フォルダー全体
 as.batchTooLarge|单批最多 10000 个路径，请拆成更小批次。|At most 10000 paths per batch; split into smaller batches.|1 バッチあたり最大 10000 パスです。より小さく分割してください。
@@ -2333,9 +2333,9 @@ ag.ruleHint.formats|png, pdf, zip|png, pdf, zip|png, pdf, zip
 ag.ruleHint.categories|输入已有分类名称|Enter existing category names|既存の分類名を入力
 ag.ruleHint.tags|输入标签名称|Enter tag names|タグ名を入力
 ag.manualCount|手动加入 {included} 项，手动排除 {excluded} 项|{included} manually included, {excluded} excluded|手動追加 {included} 件、除外 {excluded} 件
-ag.pending|{count} 项变更待同步|{count} changes pending sync|{count} 件の変更が同期待ち
-ag.synced|已同步服务器|Synced to server|サーバーに同期済み
-ag.local|已保存在知识库|Saved in vault|保管庫に保存済み
+ag.pending|{count} 项分组变更待同步|Pending group changes: {count}|グループの変更 {count} 件が同期待ち
+ag.synced|分组已同步|Groups synced|グループ同期済み
+ag.local|分组已保存在本地|Groups saved locally|グループは端末に保存済み
 ag.conflict|分组存在并发冲突|Group has conflicting changes|グループに変更の競合があります
 ag.conflictHelp|各版本均已保留。核对以下版本后，可用当前表单内容明确解决冲突。|All versions are retained. Review the versions below before explicitly resolving the conflict with this form.|各バージョンは保持されています。以下を確認し、このフォームの内容で競合を解決できます。
 ag.resolve|我已核对，用当前内容解决冲突|I reviewed the versions; resolve using this content|確認済み。この内容で競合を解決する
@@ -2349,6 +2349,35 @@ ag.selectionChanged|所选附件已变化，请重新选择。|The selected atta
 ag.sourceInfo|来源资料|Source information|出典情報
 ag.sourceLink|查看来源页面|Open source page|出典ページを開く
 dl.title|下载|Downloads|ダウンロード
+media.noPdfViewer|此环境不支持内嵌 PDF 预览|Inline PDF preview is unavailable here|この環境では PDF をプレビューできません
+media.originalUnavailable|无法打开图片原件|Cannot open the original image|画像の原本を開けません
+media.checkOriginal|请确认原件仍在、连接正常且图片格式受支持。使用附件服务器时，可在「设置 → 附件服务器」核验原件。|Check that the file exists, the connection works and the format is supported. For remote files, verify the original in Settings → Attachment servers.|原本、接続、画像形式を確認してください。サーバーの原本は「設定 → 添付サーバー」で検証できます。
+dl.verified|已校验|Verified|検証済み
+dl.packed|打包完成|ZIP ready|ZIP 作成済み
+dl.overview|保存下载的附件和压缩包，查看 AI 交付的文件。|Save attachments and ZIP files, and check files delivered by AI.|添付ファイルや ZIP を保存し、AI が保存したファイルを確認できます。
+dl.transfers|下载任务|Download queue|ダウンロード一覧
+dl.browse|前往附件管理|Browse attachments|添付管理を開く
+dl.files|{done} / {total} 个文件|{done} / {total} files|{done} / {total} ファイル
+dl.copyPath|复制保存路径|Copy saved path|保存先のパスをコピー
+dl.copied|路径已复制|Path copied|パスをコピーしました
+dl.selectPath|请选择上方路径，手动复制。|Select the path above to copy it manually.|上のパスを選択して手動でコピーしてください。
+dl.loading|正在读取下载和交付记录…|Loading downloads and deliveries…|ダウンロードと保存履歴を読み込んでいます…
+dl.offline|暂时无法读取下载记录。请检查本地服务后重试。|Downloads could not be loaded. Check your local service and try again.|履歴を読み込めません。ローカルサービスを確認し、再試行してください。
+dl.stale|更新失败，当前显示上次读取的记录。|Refresh failed. Showing the most recent available records.|更新できないため、前回取得した履歴を表示しています。
+dl.actionError|操作未完成。请刷新，确认任务的最新状态。|The action did not complete. Refresh to check the latest task status.|処理できませんでした。更新して最新の状態を確認してください。
+dl.settingsError|暂时无法读取或保存下载设置。|Download settings could not be loaded or saved.|ダウンロード設定の読み込みまたは保存に失敗しました。
+dl.issue.auth|请在附件服务器设置中检查登录信息。|Check the sign-in details in Attachment servers.|添付サーバーのログイン情報を確認してください。
+dl.issue.offline|连接恢复后可重试。|Retry when the connection is restored.|接続が回復したら再試行できます。
+dl.issue.missing|服务器上找不到原件。请确认存储位置和备份。|The original is missing from the server. Check its location and backup.|サーバー上に原本がありません。保存先とバックアップを確認してください。
+dl.issue.disk|磁盘空间不足。保存后至少需要保留 5 GiB 可用空间。|Insufficient disk space. At least 5 GiB must remain free after saving.|容量が不足しています。保存後に 5 GiB 以上の空きが必要です。
+dl.issue.checksum|校验未通过，请核对服务器原件后重试。|Checksum mismatch. Check the server original before retrying.|チェックサムが一致しません。サーバーの原本を確認してから再試行してください。
+dl.issue.changed|来源或目标已变化。请刷新文件信息后重试。|The source or destination changed. Refresh the file details and retry.|元ファイルまたは保存先が変更されました。情報を更新して再試行してください。
+dl.issue.incomplete|服务器返回的文件长度或分段范围不正确。|The server returned an invalid file length or byte range.|サーバーが返したファイル長またはバイト範囲が正しくありません。
+dl.issue.redirect|服务器要求重定向，请核对附件服务器地址。|The server requested a redirect. Check the attachment server address.|リダイレクトが要求されました。添付サーバーのアドレスを確認してください。
+dl.issue.access|访问权限已变化，请重新确认授权。|Access changed. Check the current permissions.|アクセス権が変わりました。現在の権限を確認してください。
+dl.issue.delivery|请检查源文件、连接和交付目录。|Check the source file, connection and delivery directory.|元ファイル、接続、保存先を確認してください。
+dl.issue.interrupted|请重新发起下载。|Start a new download.|ダウンロードをやり直してください。
+dl.issue.download|请检查源文件和连接后重试。|Check the source file and connection before retrying.|元ファイルと接続を確認してから再試行してください。
 dl.help|集中管理附件下载和打包下载。下载暂存与预览缓存分开管理。|Manage attachment and archive downloads. Download staging is separate from the preview cache.|添付と ZIP のダウンロードを管理します。一時保存とプレビューキャッシュは別に管理されます。
 dl.download|下载附件|Download attachment|添付をダウンロード
 dl.save|保存到本机|Save to device|端末に保存
@@ -2507,7 +2536,7 @@ aw.authPaused|请更新账号或密码以恢复同步|Update your account or pas
 aw.autoSyncHelp|启动使用已有列表。上传目录约每 2 小时检查，稳定归档逐步延至最长一周；空闲资料／分组拉取最长 6 小时，重启保留计划。完整核对立即绕过目录缓存；原件按需下载。 暂停只停止目录发现，完整核对仅检查所选范围。|Startup uses the saved list. Upload directories check about every 2 hours; stable archives back off up to one week, idle metadata/groups up to six hours. Schedules survive restart. Check all directories bypasses cache immediately; originals download on demand. Pausing stops directory discovery; full checks stay within the selected scope.|起動時は保存済み一覧を使用します。アップロード先は約2時間ごと、安定したアーカイブは最長1週間、資料・グループは最長6時間まで間隔を延ばし、再起動後も保持します。全確認はキャッシュをすぐに無視し、原本は必要時に取得します。 一時停止はディレクトリ検出のみを止め、全確認は選択範囲に限定します。
 aw.listUpdated|列表已更新，查看最新内容|List updated — show latest|一覧が更新されました。最新を表示
 as.simpleTitle|附件服务器|Attachment servers|添付サーバー
-as.simpleHelp|填写服务器地址、账号和密码，即可自动同步附件目录与资料。|Enter a server address, account and password to sync attachment directories and metadata automatically.|サーバーのアドレス、アカウント、パスワードを入力すると一覧と資料が自動同期されます。
+as.simpleHelp|管理本机原件上传、服务器连接与文件保留方式。|Manage original uploads, server connections and local copies.|原本の自動送信、サーバー接続、端末のコピーを管理します。
 as.simpleAddressHelp|支持 WebDAV 地址或 smb://主机/共享目录，也可粘贴 Windows 共享路径。|Use a WebDAV address, smb://host/share, or a Windows shared-folder path.|WebDAV アドレス、smb://host/share、Windows 共有パスに対応します。
 as.connected|已连接，目录将在后台自动同步。|Connected. Directories will sync in the background.|接続しました。一覧はバックグラウンドで同期されます。
 as.latencyMs|往返约 {ms} ms|About {ms} ms round-trip|往復約 {ms} ms
@@ -3025,7 +3054,7 @@ site.workhub_caption|工作中枢配置界面|Work hub settings|ワークハブ�
 site.studio_alt|设计工作台的新建项目窗口，显示空白项目和内置模板|The Design Studio new project dialog showing a blank project and built-in templates|空白プロジェクトと内蔵テンプレートを表示するデザインスタジオの新規作成画面
 site.studio_caption|新建设计项目与内置模板|New design project and built-in templates|新規デザインプロジェクトと内蔵テンプレート
 site.attachments_alt|附件管理中列出的演示图片和素材|Demo images and assets listed in attachment management|添付ファイル管理に表示されたデモ画像と素材
-site.attachments_caption|使用内置模板素材的演示附件库|Demo attachment library using built-in template assets|内蔵テンプレートの素材を使ったデモ添付ライブラリ
+site.attachments_caption|使用虚构素材的演示附件库|Demo attachment library with fictional assets|架空の素材を使ったデモ添付ライブラリ
 
 design.elementActions|控件操作|Element actions|要素の操作
 design.copyElementContext|复制控件定位信息|Copy element location|要素の位置情報をコピー
@@ -3224,3 +3253,211 @@ calendar.migrationFailed|旧日历数据核对未通过，已保留原数据，�
 确认|Confirm|確認
 导出工程包|Export project package|プロジェクトパッケージを書き出す
 只读|Read-only|読み取り専用
+av.title|核验服务器原件|Check server originals|サーバー上の原本を確認
+av.backup|仅复制知识库不能备份服务器原件。请分别备份本地笔记和原件、未完成的上传，以及每台服务器上的原件和元数据。缩略图与缓存不能代替原件。|A vault copy omits server originals. Back up local notes and originals, pending uploads, and the originals and metadata on every server. Thumbnails and caches are not substitutes.|保管庫のコピーだけではサーバー上の原本は残りません。ローカルのノートと原本、未完了のアップロード、各サーバーの原本とメタデータを別々にバックアップしてください。サムネイルやキャッシュは原本の代わりになりません。
+av.server|待核验的服务器|Server to check|確認するサーバー
+av.locations|上传目录：{originals}；元数据目录：{metadata}。从其他目录发现的原件也需要单独备份。|Upload folder: {originals}. Metadata: {metadata}. Include originals discovered in other folders too.|アップロード先：{originals}。メタデータ：{metadata}。ほかのフォルダーで検出した原本も対象に含めてください。
+av.load|从索引填入前 100 条|Fill from index (first 100)|索引から先頭の 100 件を入力
+av.next|填入下一页|Fill next page|次のページを入力
+av.counts|当前服务器索引：已登记 {ready}，缺失 {missing}，待完成 {pending}。索引不代表服务器上的全部文件。|Server index: {ready} listed, {missing} missing, {pending} pending. Other files may exist on the server.|現在のサーバー索引：登録 {ready} 件、不明 {missing} 件、処理待ち {pending} 件。サーバー上の全ファイルを示すものではありません。
+av.input|每行一个相对路径。也可粘贴迁移前的 SHA-256 清单（校验值、两个空格、路径）。|One relative path per line, or paste a pre-migration SHA-256 list (hash, two spaces, path).|相対パスを 1 行ずつ入力するか、移行前の SHA-256 一覧（ハッシュ、半角スペース 2 個、パス）を貼り付けてください。
+av.read|逐个读取服务器上的完整文件，可能消耗大量流量。不会读取本地缓存，也不会创建备份或改写原件。|Reads each entire file directly from the server. This may use significant bandwidth. It bypasses the local cache and does not create backups or modify originals.|各ファイルをサーバーから直接全量読み取るため、通信量が多くなることがあります。ローカルキャッシュは使用せず、バックアップの作成や原本の変更も行いません。
+av.limit|每次最多核验 100 条路径，每条不超过 4096 个字符。|Check up to 100 paths at once, each at most 4,096 characters.|一度に 100 件まで、各パスは 4,096 文字以内で指定してください。
+av.loadFailed|未能读取索引。请检查服务器设置后重试。|Could not read the index. Check server settings and retry.|索引を読み取れません。サーバー設定を確認してやり直してください。
+av.start|读取原件并核验|Read and check originals|原本を読み取って確認
+av.stop|停止核验|Stop checking|確認を停止
+av.progress|已处理 {count}/{total}|Processed {count}/{total}|処理済み {count}/{total}
+av.status.matched|SHA-256 一致|SHA-256 matches|SHA-256 が一致
+av.status.unverified|原件可读，但没有可比对的校验值|Readable, no reference hash|読み取り可能、比較用のハッシュなし
+av.status.missing|服务器上找不到原件，请从备份恢复|Original missing on server. Restore it from backup.|サーバーに原本がありません。バックアップから復元してください。
+av.status.unmapped|找不到映射，请检查所选服务器并同步元数据|No mapping. Check the selected server and sync metadata.|対応情報がありません。サーバーを確認し、メタデータを同期してください。
+av.status.mismatch|SHA-256 不一致，请保留现有副本|SHA-256 mismatch. Keep your existing copies.|SHA-256 が一致しません。既存のコピーを保管してください。
+av.status.changed|文件大小或记录已变化，请重新同步后核验|Size or record changed. Sync and check again.|サイズまたは記録が変わりました。同期して再度確認してください。
+av.status.not_ready|尚未就绪，请先完成上传或同步|Not ready. Finish uploading or syncing first.|準備中です。先にアップロードまたは同期を完了してください。
+av.status.auth_required|请检查凭据后重试，剩余文件未核验|Check credentials and retry. Remaining files were not checked.|認証情報を確認して再試行してください。残りのファイルは未確認です。
+av.status.unavailable|未能完整读取原件，请检查连接后重试。剩余文件未核验。|Could not read the entire original. Check the connection and retry. Remaining files were not checked.|原本を最後まで読み取れませんでした。接続を確認して再試行してください。残りのファイルは未確認です。
+av.status.cancelled|已停止，未核验剩余文件|Stopped. Remaining files were not checked.|停止しました。残りのファイルは未確認です。
+av.status.invalid|路径或校验值格式有误|Invalid path or checksum|パスまたはハッシュの形式が正しくありません
+av.before|迁移前的 SHA-256 清单。请在执行前复制并另存，恢复后分批核验。|Pre-migration SHA-256 list. Copy and save separately before proceeding. Check in batches after restoring.|移行前の SHA-256 一覧です。実行前にコピーして別途保管し、復元後に分けて確認してください。
+av.manifest|已与输入清单比对|Compared with input list|入力した一覧と照合
+av.catalog|已与索引比对|Compared with index|索引と照合
+av.output|本次读取的 SHA-256（仅含可读且未发现冲突的文件，不代表备份完整）|SHA-256 from this run (readable files without conflicts only, not proof of a complete backup)|今回読み取った SHA-256（競合のない読み取り可能なファイルのみ。バックアップ全体の完全性は保証しません）
+ao.title|自动上传原件|Automatic original uploads|原本の自動アップロード
+ao.subtitle|只在本机运行。先预览，再决定是否上传旧附件和按期释放本地副本。|Runs on this device only. Review the scope before including existing files or releasing local copies.|この端末のみで実行します。対象を確認してから、既存ファイルの追加とローカルコピーの整理を個別に選べます。
+ao.on|自动上传已开启|Automatic uploads on|自動アップロード：オン
+ao.off|自动上传已关闭|Automatic uploads off|自動アップロード：オフ
+ao.stop|暂停并调整|Pause and edit|一時停止して編集
+ao.to|上传到：{server}|Destination: {server}|アップロード先：{server}
+ao.previous|先前的服务器，请重新核对|Previous server. Review required.|以前のサーバー。再確認してください。
+ao.settings|每分钟最多处理 {batch} 个文件。|Up to {batch} files per minute.|1 分あたり最大 {batch} ファイル。
+ao.days|闲置 {days} 天后，符合条件的图片只保留本地缩略图。|Eligible images keep only a local thumbnail after {days} idle days.|対象画像は未使用期間が {days} 日を過ぎると、端末にサムネイルのみを残します。
+ao.keep|保留本机的完整副本，不按时间清理。|Keep full copies on this device. No timed removal.|端末に完全なコピーを保持し、日数による削除は行いません。
+ao.linked|额外的笔记媒体目录（可选）|Additional note media folders (optional)|ノート用の追加メディアフォルダー（任意）
+ao.example|每行一个相对路径，例如：笔记/素材|One relative path per line, e.g. Notes/Media|1 行に相対パスを 1 つ入力。例：ノート/素材
+ao.scope|附件目录内仅上传允许的附件类型。额外目录最多 16 个，只上传 Markdown 笔记明确引用的图片、音视频和 PDF。跳过项目依赖、隐藏文件、链接和服务器缓存。|Only allowed attachment types in the managed folder. In up to 16 additional folders, only images, audio, video and PDFs explicitly linked from Markdown notes. Project dependencies, hidden files, symlinks and server caches are skipped.|管理フォルダーでは許可された添付形式のみが対象です。追加フォルダーは最大 16 件で、Markdown ノートが明示的に参照する画像、音声、動画、PDF のみを扱います。プロジェクト依存ファイル、隠しファイル、シンボリックリンク、サーバーキャッシュは除外します。
+ao.chooseServer|请先把已连接的服务器设为「新附件保存位置」，并保存凭据。仅更改位置不会上传已有的本地文件。|First select a connected server for new attachments and save its credentials. Changing the destination alone does not upload existing local files.|まず接続済みサーバーを新規添付の保存先に選び、認証情報を保存してください。保存先の変更だけでは既存ファイルは送信されません。
+ao.preview|开启自动上传|Set up auto-upload|自動送信を設定
+ao.summary|有 {count} 个已有文件可补传，共 {bytes} 字节。|{count} existing files can be added ({bytes} bytes).|追加できる既存ファイルは {count} 件、計 {bytes} バイトです。
+ao.show|查看全部候选路径|View all eligible paths|対象パスをすべて表示
+ao.include|同时上传上面列出的 {count} 个已有文件|Also upload the {count} existing files listed above|一覧にある既存の {count} 件もアップロードする
+ao.batch|每分钟最多处理的文件数（1–32）|Files per minute (1–32)|1 分間の上限（1～32 件）
+ao.cleanup|自动释放闲置图片、视频和 PDF 的本地完整副本|Automatically release idle local copies of images, videos and PDFs|未使用の画像・動画・PDF のローカル原本を自動整理する
+ao.ttl|闲置天数（1–3650）|Days of inactivity (1–3650)|未使用日数（1～3650 日）
+ao.releaseHelp|仅限受管目录中有一处笔记引用的文件。闲置时间从最近核验、使用或写入中最晚的一次算起。重新核验远端原件和链接并保存独立缩略图后，才删除本地完整副本。视频需能解码，PDF 最大 32 MiB，两者都须支持分段读取；预览失败则保留原件。再次打开需联网，请另做服务器备份。|Only files in the managed folder with one note reference qualify. The clock starts at the latest verification, use or write. Full local copies are removed only after checking the server original and link again and saving a separate thumbnail. Video decoding and PDF first pages (up to 32 MiB) require a supported viewer and byte ranges. Failed previews keep the local file. Reopening requires a connection. Back up the server separately.|管理フォルダー内でノートから 1 か所だけ参照されるファイルが対象です。検証・使用・更新のうち最も新しい時点から数えます。サーバー原本とリンクを再検証し、別のサムネイルを保存してから端末上の原本を削除します。動画と PDF（32 MiB 以下）はデコードと範囲読み取りが必要です。プレビューできない場合は原本を保持します。再表示には接続が必要です。サーバーも別途バックアップしてください。
+ao.resume|启用后会持续检查新增文件，并继续同一目的地的已授权队列。暂停不会删除任何文件。|Enabling checks for new files and resumes previously approved work for the same destination. Pausing deletes nothing.|有効にすると新規ファイルを継続的に確認し、同じ保存先で承認済みのキューを再開します。一時停止してもファイルは削除されません。
+ao.enable|确认开启自动上传|Confirm auto-upload|確定して自動送信を開始
+ao.enableRelease|确认开启自动上传和按期清理|Enable uploads and timed removal|自動アップロードと期限後の整理を有効にする
+ao.statusError|未能读取本机原件队列。|Could not read the local original queue.|端末の原本キューを読み込めません。
+ao.reload|重新加载|Reload|再読み込み
+ao.reviewAgain|位置、凭据或预览已变化，请重新预览后确认。|The destination, credentials or review changed. Preview again before confirming.|保存先、認証情報、または確認内容が変わりました。対象を再確認してください。
+ao.actionError|操作未确认，请刷新队列后再试。|Action not confirmed. Refresh the queue before retrying.|操作を確認できませんでした。キューを更新してから再試行してください。
+ao.reviewing|正在检查本机路径，不上传文件…|Reviewing local paths without uploading…|アップロードせずに端末のパスを確認中…
+ao.saving|正在更新本机队列…|Updating the local queue…|端末のキューを更新中…
+ao.running|正在检查或传输原件…|Checking or transferring originals…|原本の確認または転送中…
+ao.checked|最近检查：{time}|Last checked: {time}|最終確認：{time}
+ao.next|等待首次检查|Waiting for the first check|初回確認待ち
+ao.check|检查新增附件|Check for new attachments|新しい添付を確認
+ao.issue.settings|默认服务器、权限或目录已变化。上传和清理已暂停，请核对后重新启用。|Server, permissions or scope changed. Transfers and removal are paused. Review and re-enable.|サーバー、権限、または範囲が変わりました。転送と整理を停止しました。確認後に再度有効にしてください。
+ao.issue.unavailable|无法连接服务器或验证凭据。保留本机文件，连接恢复后再试。|Server or credentials unavailable. Local files are kept and transfers will retry after reconnecting.|接続または認証に失敗しました。ローカルファイルを保持し、再接続後に再試行します。
+ao.issue.failed|检查未完成。请确认目录可读并重新检查。|Check incomplete. Verify folder access and try again.|確認が完了しませんでした。フォルダーの権限を確認し、再試行してください。
+ao.queue|本机原件队列|Local original queue|端末の原本キュー
+ao.details|查看队列详情（优先显示冲突和失败，最多 30 项）|Queue details (issues first, up to 30 items)|キュー詳細（問題を優先、最大 30 件）
+ao.state.pending|等待上传|Queued|アップロード待ち
+ao.state.uploading|正在上传|Uploading|アップロード中
+ao.state.retry|等待重试|Retry pending|再試行待ち
+ao.state.conflict|需核对|Review needed|要確認
+ao.state.retained|已上传，保留本地|Uploaded, kept locally|送信済み・端末にも保持
+ao.state.releasing|正在释放本地副本|Releasing local copy|端末のコピーを整理中
+ao.state.released|已保留缩略图|Thumbnail retained|サムネイルのみ保持
+ao.state.excluded|未授权的旧文件|Existing files not selected|対象外の既存ファイル
+ao.reason.scope|已移除或不再符合范围|Missing or outside the approved scope|ファイルがないか承認範囲外
+ao.reason.changed|文件或传输条件已变化|File or transfer conditions changed|ファイルまたは転送条件が変更済み
+ao.reason.collision|路径冲突，未覆盖|Path conflict, nothing overwritten|パスの競合、上書きなし
+ao.reason.unavailable|服务器暂时不可用|Server unavailable|サーバーに接続できません
+ao.reason.recent|正在使用、近期修改或过大|Active, recently changed or too large|使用中、最近更新、または容量超過
+ao.reason.protected|类型或引用不满足清理条件|File type or references prevent removal|形式または参照が整理条件に合いません
+ao.reason.unverified|未能核实原件或缩略图|Original or thumbnail could not be verified|原本またはサムネイルを検証できません
+sc.catalogReady|列表与资料已同步|Lists and metadata synced|一覧・メタデータ同期済み
+sc.scopeHelp|「立即同步」只更新附件列表和已配置的资料，不会上传本地原件。要上传笔记引用的本地文件，请在附件设置中预览并开启「自动上传原件」。|Sync now updates lists and configured metadata only. It does not upload local originals. Review and enable automatic original uploads in attachment settings to include local note media.|「今すぐ同期」は一覧と設定済みのメタデータを更新します。端末の原本はアップロードしません。ノートの添付を送信するには、添付設定で対象を確認し、原本の自動アップロードを有効にしてください。
+as.confirmRelease|我已备份，了解此次迁移核验后会移除本地完整原件。|I have a backup and understand that verified migration removes full local originals.|バックアップ済みです。移行の検証後にローカル原本が削除されることを理解しました。
+sc.metadataReady|资料已同步|Metadata synced|メタデータ同期済み
+ao.reviewTarget|受管目录：{folder} → {server}|Managed folder: {folder} → {server}|管理フォルダー：{folder} → {server}
+ao.conflictHelp|冲突不会被自动覆盖。请先备份新旧文件，核对后给新文件改名并更新笔记链接。|Conflicts are never overwritten automatically. Back up both versions, then rename the new file and update its note link.|競合時は自動で上書きしません。両方をバックアップしてから、新しいファイルの名前とノートのリンクを変更してください。
+ao.folderLimit|额外目录最多 16 个。|Choose at most 16 additional folders.|追加フォルダーは 16 件までです。
+ao.progress|传输中或等待 {pending} · 待重试 {retry} · 冲突 {conflict} · 已完成 {done}|Pending or sending: {pending} · Retry: {retry} · Conflicts: {conflict} · Completed: {done}|待機・送信中 {pending} 件 · 再試行 {retry} 件 · 競合 {conflict} 件 · 完了 {done} 件
+ao.daysMedia|闲置 {days} 天后，符合条件的图片、视频和 PDF 仅保留本地缩略图。|Eligible images, videos and PDFs keep a local thumbnail after {days} idle days.|対象の画像・動画・PDF は未使用期間が {days} 日を過ぎると端末にサムネイルのみを残します。
+ao.reason.preview|等待应用生成视频画面或 PDF 首页，暂时保留原件|Waiting for a video frame or PDF first page. Original kept.|動画フレームまたは PDF の先頭ページを準備中です。原本は保持されます。
+ao.reason.unsupportedPreview|无法生成有效预览，已保留本地原件|Preview unavailable. Local original kept.|プレビューを作成できないため、端末の原本を保持しました。
+op.heading|原件上传|Original uploads|原本のアップロード
+op.library|目录与资料|List and metadata|一覧とメタデータ
+op.settings|上传设置|Upload settings|送信設定
+op.off|原件自动上传未开启|Auto-upload off|原本の自動送信はオフ
+op.paused|原件自动上传已暂停|Auto-upload paused|原本の自動送信を一時停止
+op.idle|原件 · 等待新增|Originals · Waiting for files|原本・追加待ち
+op.unknown|原件状态暂不可用|Original status unavailable|原本の状態を取得できません
+op.loading|正在读取原件状态|Checking original status|原本の状態を確認中
+op.checking|正在检查新增原件|Checking for new originals|追加された原本を確認中
+op.batch|本批原件已验 {verified} / {total}|Originals verified: {verified} of {total} in batch|今回の原本確認済み {verified} / {total} 件
+op.files|本批已核验的原件数|Verified originals in this batch|今回の検証済み原本数
+op.complete|上批已验 {count} 个原件|Last batch: {count} verified|前回の原本確認済み {count} 件
+op.offline|原件 · 服务器不可用|Originals · Server unavailable|原本・サーバーに接続できません
+op.conflict|原件 · {count} 个需核对|Originals · Review {count}|原本・要確認 {count} 件
+op.queued|原件 · {count} 个等待上传|Originals · {count} queued|原本・送信待ち {count} 件
+op.retry|原件 · {count} 个待重试|Originals · Retry pending: {count}|原本・再試行待ち {count} 件
+op.working|传输或核验|In progress|処理中
+op.hashing|正在核对本机文件|Checking local file|端末上のファイルを確認中
+op.probing|正在检查服务器副本|Checking server copy|サーバー上のコピーを確認中
+op.uploading|正在上传|Uploading|アップロード中
+op.verifying|正在回读并核验|Reading back and verifying|読み戻して検証中
+op.publishing|正在保存原件链接|Saving the original link|原本のリンクを保存中
+op.retryAt|下次重试不早于 {time}|Next retry no earlier than {time}|次回の再試行は {time} 以降
+op.retryNow|重试失败项|Retry failed uploads|失敗した送信を再試行
+op.retryFailed|重试未启动，请检查服务器和上传设置。|Retry could not start. Check the server and upload settings.|再試行できません。サーバーと送信設定を確認してください。
+op.history|本机记录：保留完整副本 {held} · 仅保留缩略图 {released} · 未纳入旧文件 {excluded}|Device history: {held} full copies · {released} thumbnails only · {excluded} existing files not selected|端末の記録：原本保持 {held} 件・サムネイルのみ {released} 件・既存ファイル対象外 {excluded} 件
+op.catalog|目录与资料：{state}|List and metadata: {state}|一覧とメタデータ：{state}
+op.scope|进度按本批文件数计算，原件回读核验并保存链接后才计入。下方「立即同步」仅更新目录与资料。|Files count only after server readback and link registration. Sync now below updates only the list and metadata.|サーバーからの読み戻しとリンク登録が完了した原本だけを数えます。下の「今すぐ同期」は一覧とメタデータのみを更新します。
+ao.intro|下一步先确认范围。默认只上传之后新增的附件，不补传旧件，也不清理本地原件。|Review the scope first. By default only new files upload. Existing files and local copies stay untouched.|次の画面で範囲を確認します。初期設定では今後追加するファイルだけを送信し、既存分も端末の原本もそのまま残します。
+ao.confirmScope|确认上传范围|Confirm upload scope|送信範囲の確認
+ao.manage|管理服务器|Manage servers|サーバーを管理
+ao.tested|刚刚测试通过|Connection verified|接続を確認しました
+ao.saved|已保存服务器|Server saved|サーバー保存済み
+ao.empty|目前没有待补传的文件。确认后会自动检查新增附件。|No existing files to add. Confirm to watch for new attachments.|追加できる既存ファイルはありません。確定すると新しい添付ファイルを確認します。
+ao.retry|重新检查范围|Check scope again|範囲を再確認
+ao.back|返回修改|Back to setup|設定に戻る
+ao.clear|清除额外目录|Clear extra folders|追加フォルダーをクリア
+ao.error.folder|第 {line} 个额外目录无效。请使用知识库内已存在的相对目录，或清除后只检查受管目录。|Extra folder {line} is invalid. Use an existing relative folder in this vault or clear the extra folders.|追加フォルダーの {line} 番目が無効です。保管庫内の既存の相対パスを指定するか、追加フォルダーをクリアしてください。
+ao.error.folderLimit|最多添加 16 个额外目录，请减少后重试。|Keep at most 16 extra folders and try again.|追加フォルダーを 16 個以下に減らしてください。
+ao.error.managed|受管附件目录不可用。请检查是否有同名文件、链接或不可访问的上级目录。|The managed attachment folder is unavailable. Check for a file in its place, a link or an inaccessible parent.|管理フォルダーを使用できません。同名のファイル、リンク、親フォルダーのアクセス権を確認してください。
+ao.error.project|无法安全检查项目依赖。请确认以下源文件可读、编码为 UTF-8、大小不超过 10 MiB。|Project check blocked. Verify the source is readable, encoded as UTF-8 and no larger than 10 MiB.|プロジェクトの依存関係を確認できません。ソースが読み取り可能な UTF-8 で、10 MiB 以下か確認してください。
+ao.error.credentials|本机缺少有效凭据。请在服务器连接中重新保存账号和密码，再测试连接。|Local credentials are missing or changed. Save your sign-in details under Server connections and test again.|端末の認証情報がないか変更されました。サーバー接続で再保存して接続を確認してください。
+ao.error.target|默认上传目标已变更或不可用。请在服务器连接中选定默认服务器。|The destination changed or is unavailable. Choose a default server under Server connections.|送信先が変更されたか使用できません。サーバー接続で既定のサーバーを選択してください。
+ao.error.vault|当前知识库已切换。请关闭设置，再从要使用的知识库打开。|The vault changed. Close settings and reopen them in the intended vault.|保管庫が切り替わりました。設定を閉じ、対象の保管庫から開き直してください。
+ao.error.limit|本机检查超过 100,000 个文件的安全上限，未启用自动上传。请检查知识库是否包含大型项目或依赖目录。|The local review exceeded 100,000 files. Auto-upload is still off. Check the vault for large projects or dependency trees.|端末の確認対象が 100,000 ファイルを超えました。自動送信はオフのままです。大きなプロジェクトや依存フォルダーを確認してください。
+ao.error.access|本机无法读取某个目录或文件。请先检查知识库的读取权限，未开启自动上传。|A local folder or file could not be read. Check vault read permissions. Auto-upload is still off.|端末で読み取れないファイルやフォルダーがあります。保管庫の読み取り権限を確認してください。自動送信はオフのままです。
+ao.error.session|当前窗口无权修改上传设置。请从本机 LeafLoom 主窗口重新打开设置。|This window cannot manage uploads. Open settings in the local LeafLoom window.|この画面には送信の設定権限がありません。端末の LeafLoom メイン画面から設定を開いてください。
+ao.error.timeout|检查用时过长，未开启自动上传。请确认本机目录可访问后重试。|Review timed out. Auto-upload is still off. Check local folder access and try again.|確認がタイムアウトしました。自動送信はオフのままです。端末のフォルダーを確認して再試行してください。
+ao.error.busy|本机目录或队列暂时繁忙。请等当前操作结束后重试。|The local catalog or queue is busy. Try again when the current operation finishes.|ローカル一覧またはキューを処理中です。処理が終わってから再試行してください。
+ao.error.scan|检查期间本机路径不可读或已消失。请确认目录仍在本机，再重试。|A local path became unreadable or disappeared during review. Check the folder and retry.|確認中にパスが消えたか読み取れなくなりました。フォルダーを確認して再試行してください。
+ao.error.changed|预览已过期，或文件、目标、凭据有变化。请重新核对上传范围。|The review expired or files, credentials or the destination changed. Review the scope again.|確認期限が切れたか、ファイル、認証情報、送信先が変わりました。範囲を再確認してください。
+design.standalone|独立工程 · 不加入知识库|Standalone · not added to the vault|独立プロジェクト · 保管庫には追加されません
+design.standaloneFailed|无法打开独立工程。请检查所选目录后重试。|Couldn’t open the standalone project. Check the selected folder and try again.|独立プロジェクトを開けませんでした。選択したフォルダーを確認して再試行してください。
+ao.error.registry|有一条库内 HTML 或设计工程路径无法安全确认。请核对工程路径和符号链接后重试，不必重设服务器。|A vault HTML or design project path couldn’t be verified. Check the project paths and links, then retry. No server reset is needed.|保管庫内の HTML またはデザインのパスを検証できません。パスとリンクを確認して再試行してください。サーバーの再設定は不要です。
+ao.error.review|无法确认本机上传范围。没有启用新规则。请检查库内文件与工程路径后重试。|The local upload scope couldn’t be verified. No new rule was enabled. Check files and project paths in the vault, then retry.|この端末の対象範囲を確認できず、新しいルールは有効になっていません。保管庫内のファイルとプロジェクトのパスを確認してください。
+ao.error.policy|无法读取本机的自动上传规则。已暂停自动处理。请检查本机规则的备份，不必重设服务器。|This device’s upload rules couldn’t be read. Automatic processing is paused. Check your local rules backup; don’t reset the server.|この端末のアップロード設定を読み取れず、自動処理を停止しました。端末の設定バックアップを確認してください。サーバーの再設定は不要です。
+ao.error.settings|无法读取已保存的附件设置。请检查默认服务器和附件类型并保存。|Saved attachment settings are invalid. Check the default server and file types, then save.|保存された設定が無効です。既定のサーバーとファイル形式を確認して保存してください。
+ao.error.unknown|未收到完整检查结果，自动上传仍关闭。请检查本机服务是否运行，再试一次。|The local service did not finish the review. Auto-upload is off. Check the service and retry.|ローカルサービスの確認が完了しませんでした。自動送信はオフです。サービスを確認して再試行してください。
+dl.originals|原件上传设置|Original upload settings|原本の送信設定
+ao.jumps|附件设置导航|Attachment settings sections|添付設定の項目
+ao.mapped|{mapped} 个文件已关联服务器，不重复加入。|{mapped} files already have a server mapping and will not be added again.|サーバーに関連付け済みの {mapped} 件は再追加しません。
+ao.error.excluded|受管附件目录已被明确排除。请在「检索与索引」中核对目录范围，确认可纳入后再重试。|The managed folder was explicitly excluded. Check the folder scope in Search & indexing before trying again.|管理フォルダーが除外されています。「検索とインデックス」でフォルダーの範囲を確認してから、もう一度お試しください。
+ao.error.types|当前附件后缀中没有可自动上传的类型。请检查并保存「附件文件类型」。|None of the saved file types can be uploaded automatically. Review and save Attachment file types.|保存した種類に自動アップロードできるものがありません。「添付ファイルの種類」を確認して保存してください。
+ui.browseFolder|浏览文件夹|Browse folders|フォルダーを開く
+ui.folderFilter|筛选当前目录|Filter this folder|このフォルダー内を絞り込む
+ui.folderSummary|{dirs} 个文件夹 · {files} 个文件|Folders: {dirs} · Files: {files}|フォルダー {dirs} 件 · ファイル {files} 件
+ui.folderHits|匹配 {matches} 项，共 {total} 项|{matches} of {total} entries|全 {total} 件中 {matches} 件
+ui.clearFilter|清除筛选|Clear filter|絞り込みを解除
+ui.noEntry|这个目录中没有匹配的名称|No matching names in this folder|このフォルダーに一致する名前はありません
+ui.filterHint|只筛选本级目录，子文件夹里的内容不在结果中。|This filter checks names here, not inside subfolders.|この階層だけが対象です。サブフォルダー内は検索しません。
+ui.emptyFolderHint|新建的笔记会放在这个目录中。|A new note will be saved in this folder.|作成したノートはこのフォルダーに保存されます。
+ui.estimateInput|关键词或任务名称…|Keyword or task name…|キーワードや作業名を入力…
+ui.estimateTitle|查找过往工时依据|Find past estimates|過去の見積もりを探す
+ui.estimateHelp|试试任务名、项目名或估算公式。这里检索的是工时评估资料。|Try a task, project or formula. This view searches your estimation notes.|作業名やプロジェクト名、計算式で工数見積もりの資料を検索できます。
+ui.knowledgeTitle|从笔记里找依据|Find evidence in your notes|ノートから根拠を探す
+ui.knowledgeHelp|输入关键词或问题，查看相关原文、出处和验证状态。|Type a keyword or question to see excerpts, sources and verification status.|キーワードや質問を入力すると、該当箇所、出典、確認状況を表示します。
+ui.searchFolders|管理检索目录|Manage search folders|検索フォルダーを管理
+ui.webStart|打开网页或 HTML 项目|Open a website or an HTML project|ウェブサイトや HTML プロジェクトを開く
+ui.webAddressHint|使用已有的 HTTP 或 HTTPS 地址。|Use a running HTTP or HTTPS site.|公開中の HTTP または HTTPS アドレスを使います。
+ui.webFiles|从知识库选择|Find a local file|保管庫から探す
+ui.webFilesHint|搜索 HTML 文件并打开项目入口。|Find an HTML file and open its project entry.|HTML ファイルを検索し、プロジェクトの入口を開きます。
+ui.designStart|创建第一个项目|Create your first project|最初のプロジェクトを作成
+ui.designHintEmpty|从空白画布或模板开始，也可以打开已有项目。|Start from a blank canvas or a template, or open an existing project.|白紙のキャンバスやテンプレートから始めるか、既存のプロジェクトを開きます。
+ui.designNoMatches|当前列表没有匹配的项目|No matching projects in this view|この一覧に一致するプロジェクトはありません
+ui.designFavorites|收藏的项目会显示在这里|Your favorite projects will appear here|お気に入りのプロジェクトがここに表示されます
+ui.designArchived|没有已归档项目|No archived projects|アーカイブ済みのプロジェクトはありません
+ui.designTrash|项目回收站为空|Project trash is empty|プロジェクトのゴミ箱は空です
+ui.designBack|查看最近项目|View recent projects|最近のプロジェクトを表示
+ui.designFilter|项目筛选|Project filters|プロジェクトの絞り込み
+ui.calControls|日历操作|Calendar tools|カレンダーの操作
+ui.calBrowse|切换月份和日期|Browse dates|日付を移動
+ui.calMode|日历视图|Calendar view|カレンダーの表示
+ui.dayHint|按方向键移动到其他日期，按 Enter 查看当天日程。|Use the arrow keys to move between dates and Enter to see the agenda.|矢印キーで日付を移動し、Enter キーでその日の予定を表示します。
+ui.uploadShort|上传|Upload|アップロード
+ui.noteSummary|请概括这篇笔记的要点。|Summarize the key points of this note.|このメモの要点をまとめてください。
+ui.noteTasks|请提取这篇笔记中待办的事项。|List the action items in this note.|このメモからやることを抽出してください。
+ui.noNoteContext|未附加当前笔记|No current note attached|現在のメモは添付されていません
+ui.switchView|切换数据库视图|Switch database view|データベースのビューを切り替える
+ui.indexReady|检索索引已更新|Search index up to date|検索インデックスは最新です
+ui.indexPending|检索索引待更新|Search index pending|検索インデックスは更新待ちです
+ui.connectTitle|暂时连不上知识库|Workspace unavailable|保管庫に接続できません
+ui.connectHelp|请确认本机的 LeafLoom 服务正在运行，然后重试。无需重新选择目录。|Check that LeafLoom is running on this device, then try again. No need to select your folder again.|この端末で LeafLoom が起動していることを確認して、もう一度お試しください。フォルダーを選び直す必要はありません。
+ui.folderPath|本地目录路径|Local folder path|フォルダーのパス
+ui.undoPath|还原「{label}」的未保存更改|Revert changes to {label}|「{label}」の変更を取り消す
+ui.installLocation|安装路径|Install location|インストール先
+ui.noVersions|此路径没有保存的版本|No saved versions at this path|このパスに保存済みのバージョンはありません
+site.originals_title|上传前先核对范围|Review before uploading|送信前に対象を確認
+site.originals_body|选择附件服务器，预览将处理哪些文件，再确认是否开启。已有文件补传和空间释放均需单独选择。目录同步不等于原件已上传。|Choose an attachment server, review eligible files, then decide whether to enable uploads. Including existing files and reclaiming space are separate choices. List sync does not verify originals.|添付サーバーを選び、対象ファイルを確認してから送信を有効にできます。既存分の追加と容量解放は別の設定です。一覧の同期では原本を検証しません。
+site.originals_alt|LeafLoom 附件服务器设置，显示虚构目标和开启自动上传入口|LeafLoom attachment server settings showing a fictional destination and the auto-upload setup button|架空の保存先と自動送信の設定ボタンを表示した LeafLoom の添付サーバー設定
+site.transfers_title|交付和下载，统一管理|Deliveries and downloads in one place|納品とダウンロードをひとつの画面で
+site.transfers_body|在同一页面查看 AI 素材交付、已经就绪和正在处理的下载。另有原件上传设置入口，不把下载或目录状态当作服务器原件凭证。|Find AI asset deliveries, ready files and active downloads in one workspace. Access original upload settings separately; a download or catalog entry is not proof of a server original.|AI 素材の納品、準備済みファイル、転送中のダウンロードを同じ画面で確認できます。原本の送信設定は別に開けます。ダウンロードや一覧の表示はサーバー原本の確認とは別です。
+site.transfers_alt|新版 LeafLoom 下载页中的虚构素材交付和下载示例|Fictional asset deliveries and downloads in the current LeafLoom workspace|現行の LeafLoom ダウンロード画面に表示された架空の納品ファイルとダウンロード
+site.screenshot_caption|截图来自 0.1.12 实际界面，使用虚构资料。上方英文视频来自较早版本。|Screenshots show the real 0.1.12 interface with fictional data. The English video above was recorded with an earlier version.|スクリーンショットは 0.1.12 の実際の画面です。架空のデータを使っています。上の英語動画は以前の版で撮影しました。

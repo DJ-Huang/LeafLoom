@@ -10,7 +10,7 @@
 
 **[帮助中心](https://dj-huang.github.io/LeafLoom/docs/zh-CN/)** · 搜索笔记、附件、设计工作台、AI 接入与恢复指南。
 
-**[0.1.11 更新：附件同步与视频嵌入](RELEASE_NOTES_0.1.11.md)**
+**[0.1.12 更新：原件上传核验与工作区改进](RELEASE_NOTES_0.1.12.md)**
 
 让零散笔记、项目文档和收藏网页，成为查得到、连得起、用得上的知识。**LeafLoom 是开源、本地优先的知识库管理工具与个人 Wiki**，支持 Markdown 与 HTML，集成来源可追溯的检索、知识图谱、MCP、Skill、AI Chat 和 ChatGPT 连接。
 
@@ -22,7 +22,7 @@
 
 [开始使用](#开始使用) · [连接 ChatGPT](#在-chatgpt-中使用本地知识库) · [MCP、Skill 与 AI Chat](#ai-connections) · [新手指南](GUIDE.md) · [文档目录](../README.md)
 
-![LeafLoom 欢迎页：选择语言、打开文件夹或体验演示知识库](../../assets/screenshots/zh-CN/01-welcome.png)
+![LeafLoom 欢迎页：选择语言、打开文件夹或体验演示知识库](../../assets/screenshots/zh-CN/01-welcome.webp)
 
 **日历备忘录：** 按日记录笔记、安排待办、关联数据库任务，跨电脑同步安排，并接收日程提醒。[使用说明](GUIDE.md#日历备忘录)。
 
@@ -55,9 +55,7 @@
 
 [打开 ChatGPT](https://chatgpt.com/) · [前往 ChatGPT 插件页添加连接](https://chatgpt.com/plugins) · [官方 Tunnel 接入指南](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
 
-![英文示意图：选中 Chat，在对话输入框中使用 LeafLoom 插件](../../assets/promo/leafloom-chatgpt.png)
-
-*上图为 Chat 使用场景示意；下方设置页来自实际桌面应用。*
+[ChatGPT 输入框示意图（并非实际连接）](../../assets/promo/leafloom-chatgpt.png)
 
 ### 配置一次，随应用自动连接
 
@@ -67,7 +65,7 @@
 2. 在 ChatGPT 中添加自定义 MCP，连接方式选择 **Tunnel**，填写同一 Tunnel ID，认证选择 **无认证**。安装连接后，在对话中选择 **LeafLoom**。Tunnel 需要关联到目标 ChatGPT 工作区，该工作区需允许自定义 MCP 连接；详见[官方接入指南](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)。
 3. 试着问：“找到与这个主题有关的笔记，并列出来源。”先在 LeafLoom 中选择检索目录；默认不索引任何目录。
 
-![LeafLoom 的 ChatGPT 连接设置：Tunnel ID、加密保存的 App Key、自动连接开关与连接状态](../../assets/screenshots/zh-CN/showcase-chatgpt-settings.png)
+![LeafLoom 的 ChatGPT 连接设置：Tunnel ID、加密保存的 App Key、自动连接开关与连接状态](../../assets/screenshots/zh-CN/showcase-chatgpt-settings.webp)
 
 App Key 由操作系统加密保存。连接随应用启动，关闭窗口留在托盘时继续运行，退出应用时停止。点击 **断开** 会停用自动连接，直到再次启用。笔记保存在自己的电脑上；调用工具时，请求的结果会发送给 ChatGPT。
 
@@ -96,43 +94,51 @@ App Key 由操作系统加密保存。连接随应用启动，关闭窗口留在
 
 直接在排版后的正文中编辑，用 `/` 命令插入内容、拖动块、修改表格、粘贴截图或拖入附件。正文与 Markdown 源码共用撤销历史，未修改原文和属性保持不变；普通编辑自动保存，AI 草稿手动保存。参阅 [Markdown 编辑指南](GUIDE.md#用命令快速编辑)。
 
-![Markdown 项目笔记：表格、任务清单、双链与文档目录](../../assets/screenshots/zh-CN/showcase-markdown.png)
+![Markdown 项目笔记：表格、任务清单、双链与文档目录](../../assets/screenshots/zh-CN/showcase-markdown.webp)
 
 ### 知识图谱：沿着连接发现线索
 
 沿着反向链接，找回一个决策背后的想法；打开图谱，发现曾经忽略的关联。示例展示知识卡片、项目、阅读资料和学习日志之间的真实链接。
 
-![阅读与学习工作室的知识图谱](../../assets/screenshots/zh-CN/showcase-graph.png)
+![阅读与学习工作室的知识图谱](../../assets/screenshots/zh-CN/showcase-graph.webp)
 
 ### AI Chat：围绕当前笔记展开思考
 
 把原文与对话放在一起，从回答中的引用回到关联笔记。图中对话明确标注为虚构演示，未调用外部 AI。
 
-![阅读项目旁的 AI Chat，回答引用关联笔记](../../assets/screenshots/zh-CN/showcase-ai.png)
+![阅读项目旁的 AI Chat，回答引用关联笔记](../../assets/screenshots/zh-CN/showcase-ai.webp)
 
 ### HTML 预览：把本地网页也放进知识库
 
 打开本地 `.html`、`.htm` 文件，确认一次项目文件夹，即可运行带有配套样式、脚本和资源的网站。支持网页导航、下载与可选 SPA 路由，也可从侧栏「网页」打开已有 HTTP/HTTPS 网站或开发服务。参阅 [HTML 项目指南](GUIDE.md#打开-html-项目网站与设计工作台)。下图的 HTML 阅览室已包含在演示库中。
 
-![LeafLoom 内的本地 HTML 阅览室预览](../../assets/screenshots/zh-CN/showcase-html.png)
+![LeafLoom 内的本地 HTML 阅览室预览](../../assets/screenshots/zh-CN/showcase-html.webp)
 
 ### 工作中枢 Skill
 
 记录多项目工作、管理本地任务和生成汇报，按需配置办公软件与连接飞书。标记为「尚未接入」的平台不能用于采集或同步。参阅[工作中枢指南](../WORK_HUB.md)。下图为真实配置界面。
 
-![工作中枢来源和办公软件设置，未接入的平台有明确标注](../../assets/screenshots/zh-CN/showcase-workhub.jpg)
+![工作中枢来源和办公软件设置，未接入的平台有明确标注](../../assets/screenshots/zh-CN/showcase-workhub.webp)
 
 ### 设计工作台
 
+用「打开外部工程」单独打开库外目录，不登记到知识库。默认只读；确认「启用编辑」后，修改写回原目录。知识库的附件规则不处理这些文件。
+
 从空白画板或内置模板开始，组织页面和图层，并导出独立 HTML 项目。下图为真实的新建设计项目模板选择界面。参阅[设计工作台指南](help/design-studio.md)。
 
-![设计工作台的新建项目窗口，显示空白项目与内置模板](../../assets/screenshots/zh-CN/showcase-studio.jpg)
+![设计工作台的新建项目窗口，显示空白项目与内置模板](../../assets/screenshots/zh-CN/showcase-studio.webp)
 
 ### 附件管理
 
-集中浏览和搜索本地及已配置服务器上的文件，按分组整理、预览或下载原件；可选择供 AI 素材检索的分组。下图的演示附件库使用内置模板素材。参阅[附件管理指南](help/attachments.md)。
+集中浏览和搜索本地及已配置服务器上的文件，按分组整理、预览或下载原件；可选择供 AI 素材检索的分组。下图使用虚构素材。参阅[附件管理指南](help/attachments.md)。
 
-![附件管理中的演示图片与素材](../../assets/screenshots/zh-CN/showcase-attachments.jpg)
+![附件管理中的演示图片与素材](../../assets/screenshots/zh-CN/showcase-attachments.webp)
+
+开启前可先核对原件上传范围。旧件补传和空间释放分别确认。下载页集中显示交付记录和已保存文件。
+
+![附件服务器设置：核对目标并预览自动上传范围](../../assets/screenshots/zh-CN/showcase-originals.webp)
+
+![新版下载页中的虚构素材交付与下载文件](../../assets/screenshots/zh-CN/showcase-downloads.webp)
 
 ## 开始使用
 
@@ -169,7 +175,7 @@ cd LeafLoom
 ```
 
 1. 下载或克隆仓库到可写的本机目录，完整解压。
-2. 安装 Node 22+（含 npm）和 uv。Windows 10/11 x64：双击 `Dev.cmd`。macOS 14+ Apple 芯片：双击 `Dev.command` 或运行 `sh Dev.sh`。
+2. 安装 Node 22.13+（含 npm）和 uv。Windows 10/11 x64：双击 `Dev.cmd`。macOS 14+ Apple 芯片：双击 `Dev.command` 或运行 `sh Dev.sh`。
 3. 首次自动准备独立 Python 环境与依赖，打开源码桌面并启用前端自动更新。Dev 与安装版共用用户配置、模型和数据，只有开发依赖位于 `.cache/desktop-dev/.venv`；切换前先退出当前应用。检索模型在设置中按需准备。
 4. 选择语言，体验虚构演示库或关联自己的目录，再明确选择检索范围。
 

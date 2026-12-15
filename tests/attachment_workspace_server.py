@@ -52,7 +52,11 @@ with wave.open(str(root/'Audio/Quiet signal.wav'),'wb') as out:
 (root/'Shared').mkdir();Image.new('RGB',(100,100),'#748e7b').save(root/'Shared/logo.png')
 (root/'Notes').mkdir();(root/'Notes/Creative brief.md').write_text('# Creative brief\n\n![[Campaign/Autumn collection.png]]\n')
 (root/'Documents/Archive.zip').write_bytes(b'fixture archive')
-(root/'References/Broken image.png').write_bytes(b'broken image fixture')
+if os.environ.get('LEAFLOOM_RENDER_AUDIT') == '1':
+ (root/'Notes/Color palette.txt').write_text('Coastal study\n\nLeaf green  #17674e\nCloud white #ffffff\n',encoding='utf-8')
+ (root/'Site/index.html').write_text('<!doctype html><title>Field guide</title><h1>Coastal studio</h1><p>A synthetic HTML document.</p>',encoding='utf-8')
+else:
+ (root/'References/Broken image.png').write_bytes(b'broken image fixture')
 if os.environ.get('LEAFLOOM_TOOLS_DESIGN')=='1':
  for folder,names in {'Notes':['Creative brief','Research journal','Reading notes','Design principles'],
                       'Projects':['Autumn campaign','Editorial system','Launch checklist'],
@@ -64,7 +68,15 @@ if os.environ.get('LEAFLOOM_TOOLS_DESIGN')=='1':
 port=int(os.environ['LEAFLOOM_ATTACHMENT_TEST_PORT'])
 if port==18080:raise ValueError('Do not use the user service port')
 config=LocalConfig(home/'state');config.save({'root':str(root),'port':port,'include_roots':['']})
-Preferences(config.directory).save({'locale':'en','guide':{'step':'done','dismissed':True}},root=root)
+if os.environ.get('LEAFLOOM_AUTO_UPLOAD_TEST') == '1':
+    from vault_rag import attachment_automation
+    attachment_automation.SETTLE = 0
+    attachment_automation.INTERVAL = 1
+    (root / '_attachments').mkdir(exist_ok=True)
+    preview = root / '_attachments' / 'Coast.png'
+    Image.new('RGB', (620, 420), '#17674e').save(preview)
+    (root / 'Notes' / 'Coast.md').write_text('![[_attachments/Coast.png]]', encoding='utf-8')
+Preferences(config.directory).save({'locale':os.environ.get('LEAFLOOM_TEST_LOCALE', 'en'),'guide':{'step':'done','dismissed':True}},root=root)
 runtime=Runtime(config);runtime.catalog.scan()
 def changed(*paths):
  runtime.catalog.apply(list(paths));runtime.publish('files',list(paths))
@@ -80,6 +92,10 @@ if sync_test:
 else:
     app = create_app(config, runtime, start_background=False, static_dir=static_dir)
 # The fixture uses a literal loopback host so Node's request client needs no local DNS.
+if os.environ.get('LEAFLOOM_HTML_ATTACHMENT_TEST')=='1':
+    # The HTML preview isolation case requires explicit opt-in to .html.
+    from vault_rag.attachment_policy import DEFAULT_EXTENSIONS
+    app.state.remote_attachments.save(str(root), {'allowed_extensions': [*DEFAULT_EXTENSIONS, '.html']})
 app.state.websites.ui_host='127.0.0.1'
 app.state.websites.ui_origin=f'http://127.0.0.1:{port}'
 if os.environ.get('LEAFLOOM_ATTACHMENT_MODE_TEST')=='1':
@@ -123,6 +139,29 @@ if os.environ.get('LEAFLOOM_ATTACHMENT_MODE_TEST')=='1':
         preview_path='_attachments/_remote/'+SOURCE+'/Incoming/Server preview.png'
         remote.materialize(current,preview_path);remote.cache_ttl=0
         return {'fixture':True,'storage_id':SOURCE,'remote_path':'_attachments/_remote/'+SOURCE+'/Incoming/Server specimen.bin','preview_path':preview_path}
+    if os.environ.get('LEAFLOOM_STANDALONE_TEST') == '1':
+        from tests.standalone_project import make_project, make_legacy
+        outside = make_project(home)
+        legacy = make_legacy(home)
+        @app.get('/api/attachment-fixture/standalone')
+        async def standalone_status():
+            sites = app.state.websites
+            return {'directory': str(outside), 'legacy': str(legacy), 'registered': len(sites.projects),
+                    'registry': sites.registry_file.exists(),
+                    'saved': bool(config.data.get('design_external_projects')),
+                    'puts': sum(method == 'PUT' and '/LeafLoomCatalog/v1/' not in url
+                                for method, url in fixture_dav.calls),
+                    'catalog': sum(method == 'PUT' and '/LeafLoomCatalog/v1/' in url
+                                    for method, url in fixture_dav.calls),
+                    'leaked': any(marker in data for data in fixture_dav.files.values()
+                                  for marker in (b'Field Studio', b'Legacy Studio', b'Outside.png', b'outside-doc'))}
+    if os.environ.get('LEAFLOOM_SCOPE_REVIEW_TEST') == '1':
+        @app.post('/api/attachment-fixture/dependency/{mode}')
+        async def fixture_dependency(mode: str):
+            target = root / 'Demo' / 'index.html'
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(b'\xff\xfe' if mode == 'bad' else b'<p>Example</p>')
+            return {'fixture':True}
     @app.post('/api/attachment-fixture/preview-block')
     async def block_preview_check():
         preview_check.clear()

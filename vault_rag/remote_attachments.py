@@ -27,6 +27,8 @@ from vault_rag.platform_support import is_link, path_key, private_file_mode, mov
 from vault_rag.remote_webdav import RemoteStorageError, WebDAVSource, remote_path, validate_source
 from vault_rag.attachment_scan_policy import SCAN_INTERVAL, STARTUP_GRACE, retry_interval, in_scan_scope, register_scan_scope
 from vault_rag.remote_ignore import RemoteIgnore
+from vault_rag.attachment_automation import ManagedOriginals, SCHEMA as MANAGED_SCHEMA
+from vault_rag.managed_attachment_scope import identity as managed_identity
 from vault_rag.attachment_policy import AttachmentTypeError, DEFAULT_EXTENSIONS, allows, extensions_for, normalize_extensions, register_policy, require_allowed
 
 
@@ -98,6 +100,7 @@ class RemoteAttachments:
         # including after restart; neither a persisted owner nor a token is enough.
         self.authorize_owner=None
         self.stopped=threading.Event();self.wake=threading.Event()
+        self.managed=ManagedOriginals(self)
         self.thread=threading.Thread(target=self._loop,daemon=True,name='remote-attachment-outbox')
         self.thread.start()
 
@@ -116,12 +119,16 @@ class RemoteAttachments:
     def _settings(self,root=None):
         root=self._root(root);path=self._state('settings.json')
         if path.exists():
-            value=json.loads(path.read_text(encoding='utf-8'))
+            value=json.loads(path.read_text(encoding='utf-8-sig'))
             if not isinstance(value,dict) or set(value)-_JSON_SETTINGS or value.get('root')!=root:
                 raise ValueError('Attachment storage settings belong to another folder')
         else:
             value=self.config.data.get('remote_attachments',{})
+            if not isinstance(value,dict):raise ValueError('Invalid attachment settings')
             if value.get('root')!=root:value={}
+        if (not isinstance(value.get('sources',[]),list) or
+                any(not isinstance(item,dict) or not isinstance(item.get('id'),str) for item in value.get('sources',[]))):
+            raise ValueError('Invalid attachment sources')
         return {'root':root,'revision':value.get('revision',''), 'sources':copy.deepcopy(value.get('sources',[])),
                 'default_source':value.get('default_source','local'),
                 'allowed_extensions':normalize_extensions(value.get('allowed_extensions',list(DEFAULT_EXTENSIONS))),
@@ -153,6 +160,7 @@ class RemoteAttachments:
             identity=(path.stat().st_dev,path.stat().st_ino)
             prepare=self.schema_ready.get(str(path))!=identity or version!=1
             if prepare:
+                connection.executescript(MANAGED_SCHEMA)
                 connection.executescript('''
                     CREATE TABLE IF NOT EXISTS sync_checkpoints(source_id TEXT PRIMARY KEY, source_revision TEXT NOT NULL, last_success REAL NOT NULL);
                     CREATE TABLE IF NOT EXISTS discovery_changes(source_id TEXT NOT NULL,path TEXT NOT NULL,changed_at REAL NOT NULL,PRIMARY KEY(source_id,path));
@@ -181,6 +189,8 @@ class RemoteAttachments:
                     CREATE TABLE IF NOT EXISTS connection_recovery(source_id TEXT PRIMARY KEY,source_revision TEXT NOT NULL,
                         credential_revision TEXT NOT NULL,payload TEXT NOT NULL);
                     CREATE INDEX IF NOT EXISTS remote_assets_name ON assets(name);
+                    CREATE INDEX IF NOT EXISTS remote_aliases_asset ON aliases(asset_id,path);
+                    CREATE INDEX IF NOT EXISTS remote_redirects_target ON asset_redirects(new_id,old_id);
                     CREATE INDEX IF NOT EXISTS remote_jobs_state ON jobs(state);
                     CREATE TABLE IF NOT EXISTS catalog_state(id INTEGER PRIMARY KEY CHECK(id=1),generation INTEGER NOT NULL);
                     INSERT OR IGNORE INTO catalog_state VALUES(1,0);
@@ -502,7 +512,9 @@ class RemoteAttachments:
                     callback=self.on_scan_completed
                     if callable(callback):callback(root,source_id)
             if previous.get('next_scan_at',0)>now:continue
-            if mode=='app_only':self.start_catalog_sync(root,source_id)
+            # New uploads and migrations publish when committed. Periodic pulls
+            # must not republish stale entries to a restored or incomplete server.
+            if mode=='app_only':self.start_catalog_sync(root,source_id,publish_local=False)
             else:self.start_scan(root,source_id)
             return
 
@@ -632,8 +644,11 @@ class RemoteAttachments:
 
     @staticmethod
     def _reserved_paths(db,source_id):
-        reserved=set()
-        for record in db.execute('SELECT payload FROM jobs'):
+        reserved={row[0] for row in db.execute('SELECT path FROM managed_orphans WHERE source=?',(source_id,))}
+        # Background original transfers have a separate journal. Do not
+        # rediscover their half-written or quarantined bytes as new originals.
+        for record in db.execute('SELECT payload FROM jobs UNION ALL SELECT journal FROM managed_originals '
+                                 'WHERE source=? AND journal IS NOT NULL',(source_id,)):
             job=json.loads(record[0])
             if job.get('source_id')!=source_id:continue
             reserved.update(job.get('remote_orphans',[]))
@@ -803,12 +818,14 @@ class RemoteAttachments:
                                            (time.time(),asset_id,source_id,path,revision)).rowcount
                         if not changed:continue
                         missing+=1
-                        stale_files.extend((asset_id,self._cache_file_path(root,row[0])) for row in db.execute('SELECT file FROM cache WHERE asset_id=? UNION ALL SELECT file FROM ranges WHERE asset_id=?',(asset_id,asset_id)))
+                        stale_files.extend((asset_id,row['file'],row['identity']) for row in db.execute(
+                            'SELECT file,identity FROM cache WHERE asset_id=? UNION ALL SELECT file,identity FROM ranges WHERE asset_id=?',
+                            (asset_id,asset_id)))
                         db.execute('DELETE FROM cache WHERE asset_id=?',(asset_id,));db.execute('DELETE FROM ranges WHERE asset_id=?',(asset_id,))
                     check()
                 if checkpoint is not None:checkpoint.complete()
-                for asset_id,cache_path in stale_files:
-                    try:self._remove_cached_file(root,asset_id,cache_path)
+                for asset_id,file_field,identity in stale_files:
+                    try:self._discard_cache_entry(root,asset_id,file_field,identity)
                     except OSError:pass  # Detached cache is disposable; never touch source/outbox.
             except RemoteStorageError as error:
                 if connection_is_current():self.connections[source_id]={**self.connections.get(source_id,{}),'state':error.state,'code':error.code,**progress,'checked_at':time.time()}
@@ -970,7 +987,7 @@ class RemoteAttachments:
         self._root(root)
         source=self._source(source_id,root)
         if source.get('membership_mode','discover')=='app_only' and not force_full:
-            return self.start_catalog_sync(root,source_id,guard=guard)
+            return self.start_catalog_sync(root,source_id,guard=guard,publish_local=False)
         if source.get('scan_paused',False):raise ValueError('Resume automatic directory checks before scanning')
         if self.stopped.is_set():raise InterruptedError('Attachment storage stopped')
         key=(str(root),source_id)
@@ -1104,7 +1121,9 @@ class RemoteAttachments:
                 logical=relative(path)
                 has_remote=db.execute(
                     "SELECT 1 FROM aliases al JOIN assets a ON a.id=al.asset_id WHERE al.path=? AND a.source_id!='local' "
-                    "AND (a.state='pending' OR EXISTS (SELECT 1 FROM cache c WHERE c.asset_id=a.id AND c.file='vault:'||al.path))",
+                    "AND (a.state='pending' OR EXISTS (SELECT 1 FROM cache c WHERE c.asset_id=a.id AND c.file='vault:'||al.path) "
+                    "OR EXISTS (SELECT 1 FROM managed_originals m WHERE m.path=al.path AND m.asset_id=a.id "
+                    "AND m.state IN ('retained','releasing','conflict')))",
                     (logical,)).fetchone()
                 has_local=db.execute(
                     "SELECT 1 FROM assets WHERE source_id='local' AND path=? AND state!='redirected'",
@@ -1126,9 +1145,26 @@ class RemoteAttachments:
                     self._upsert(db,'local',{'path':row['path'],'size':info.st_size,'mtime':str(info.st_mtime_ns)})
                     row=self._resolve(db,asset_id=row['id'])
             cache=db.execute('SELECT verified FROM cache WHERE asset_id=?',(row['id'],)).fetchone()
+            local_override=False
+            if not cache and row['source_id']!='local':
+                held=db.execute("SELECT path,identity,state,sha256 FROM managed_originals "
+                                "WHERE asset_id=? AND state IN ('retained','conflict')", (row['id'],)).fetchone()
+                if held:
+                    try:
+                        info=self.config.path_for(held['path']).lstat()
+                        unchanged=(_json(managed_identity(info))==held['identity'] and row['sha256']==held['sha256'])
+                        if unchanged and held['state']=='retained' and row['state']=='ready':
+                            cache={'verified':row['updated']}
+                        elif path==held['path'] and not asset_id and not source_id and statlib.S_ISREG(info.st_mode):
+                            # An edited or sole remaining *original* is not a
+                            # disposable cache. Keep the note readable locally
+                            # without relabeling the remote object as healthy.
+                            local_override=True
+                    except OSError:pass
             partial=db.execute('SELECT MAX(verified) AS verified FROM ranges WHERE asset_id=?',(row['id'],)).fetchone()
             alias=db.execute('SELECT MIN(path) FROM aliases WHERE asset_id=?',(row['id'],)).fetchone()[0]
         result=self._public_asset(row,bool(cache),alias or '')
+        if local_override:result['managed_local_override']=True
         if cache:result.update(last_verified=cache['verified'],offline=self.connections.get(row['source_id'],{}).get('state') in {'unreachable','auth_required'})
         elif partial['verified'] is not None:result.update(cache_state='partial',last_verified=partial['verified'])
         return result
@@ -1179,9 +1215,9 @@ class RemoteAttachments:
         return key
 
     def _drop_cache_row(self,db,root,asset_id):
-        item=db.execute('SELECT file FROM cache WHERE asset_id=?',(asset_id,)).fetchone()
+        item=db.execute('SELECT file,identity FROM cache WHERE asset_id=?',(asset_id,)).fetchone()
         if not item:return
-        self._remove_cached_file(root,asset_id,self._cache_file_path(root,item[0]))
+        self._discard_cache_entry(root,asset_id,item['file'],item['identity'])
         db.execute('DELETE FROM cache WHERE asset_id=?',(asset_id,))
 
     def acquire_cache_read(self,root,asset_id):
@@ -1207,12 +1243,24 @@ class RemoteAttachments:
                 self.wake.set()
         return release
 
-    def _remove_cached_file(self,root,asset_id,path):
+    def _discard_cache_entry(self,root,asset_id,file_field,identity):
+        # A filename in the user's vault is not proof of ownership. Old
+        # records with no identity, replacements and edits must survive.
+        self._root(root)
+        path=self._cache_file_path(root,file_field)
+        expected=identity if self._is_vault_cache(file_field) else None
+        self._remove_cached_file(root,asset_id,path,expected_identity=expected)
+
+    def _remove_cached_file(self,root,asset_id,path,*,expected_identity=None):
         with self.cache_lock:
             key=(str(root),asset_id)
+            try:
+                if is_link(path):return
+                current=_version(path.stat())
+            except FileNotFoundError:return
+            if expected_identity is not None and _json(current)!=expected_identity:return
             if self.cache_readers.get(key):
-                try:self.cache_deletions.setdefault(key,{})[path]=_version(path.stat())
-                except FileNotFoundError:pass
+                self.cache_deletions.setdefault(key,{})[path]=current
             else:path.unlink(missing_ok=True)
 
     def queue_preview_check(self,root,asset_id,verified=0):
@@ -1301,6 +1349,8 @@ class RemoteAttachments:
     def _cached(self,root,row,*,cache_first=False):
         with self._db(root) as db:
             self._require_current(self._resolve(db,asset_id=row['id']),row)
+            held=self.managed.local_copy(db,root,row)
+            if held is not None:return held
             item=db.execute('SELECT * FROM cache WHERE asset_id=?',(row['id'],)).fetchone()
             path=None;verified=0
             if item:
@@ -1310,22 +1360,20 @@ class RemoteAttachments:
                 if valid:
                     identity=_json(_version(path.stat()))
                     if identity!=item['identity']:
-                        digest,_=_hash_file(path);valid=digest==item['sha256']
-                        if valid:db.execute('UPDATE cache SET identity=? WHERE asset_id=?',(identity,row['id']))
+                        if self._is_vault_cache(item['file']):
+                            # Even a byte-identical replacement is no longer ours.
+                            valid=False
+                        else:
+                            digest,_=_hash_file(path);valid=digest==item['sha256']
+                            if valid:db.execute('UPDATE cache SET identity=? WHERE asset_id=?',(identity,row['id']))
                 if not valid:
                     self._drop_cache_row(db,root,row['id']);item=None;path=None
                 else:
                     db.execute('UPDATE cache SET accessed=? WHERE asset_id=?',(time.time(),row['id']))
                     verified=item['verified']
-            if item is None:
-                alias=self._vault_alias_for(db,row)
-                if not alias:return None
-                candidate=self.config.path_for(alias)
-                if is_link(candidate) or not candidate.is_file() or candidate.stat().st_size!=row['size']:return None
-                digest,_=_hash_file(candidate)
-                if row['sha256'] and digest!=row['sha256']:return None
-                self._register_vault_cache(db,row,candidate,sha256=digest,alias=alias)
-                path=candidate;verified=time.time()
+            # Untracked files at an old alias may belong to a synced peer.
+            # Do not silently adopt them as disposable cache, even at equal size.
+            if item is None:return None
         if cache_first:
             self._queue_cache_check(root,row,verified)
             return path
@@ -1379,7 +1427,7 @@ class RemoteAttachments:
             maximum=self._settings(root)['cache_max_bytes']
             if row['size']>maximum:raise ValueError('Attachment exceeds the disk cache limit; use byte ranges')
             with self.lock:self._evict(root,reserve=row['size'])
-            use_vault=bool(alias) and not (self.cache_readers.get((str(root),row['id'])) and self.config.path_for(alias).exists())
+            use_vault=bool(alias) and not self.config.path_for(alias).exists()
             if use_vault:
                 destination=self.config.path_for(alias);destination.parent.mkdir(parents=True,exist_ok=True)
                 temporary=destination.with_name(destination.name+'.'+uuid.uuid4().hex+'.partial')
@@ -1402,9 +1450,17 @@ class RemoteAttachments:
                 except Exception:temporary.unlink(missing_ok=True);raise
                 if (current['size'],current['etag'],current['mtime'])!=(row['size'],row['etag'],row['mtime']):
                     temporary.unlink(missing_ok=True);raise ConflictError('Attachment metadata changed')
-                os.replace(temporary,destination);private_file_mode(destination)
-                db.execute('INSERT OR REPLACE INTO cache(asset_id,file,size,sha256,etag,mtime,accessed,verified,identity) VALUES(?,?,?,?,?,?,?,?,?)',
-                           (row['id'],cache_key,row['size'],result['sha256'],row['etag'],row['mtime'],time.time(),time.time(),_json(_version(destination.stat()))))
+                try:
+                    # Never overwrite a note attachment created during download.
+                    if use_vault:move_exclusive(temporary,destination)
+                    else:os.replace(temporary,destination)
+                except FileExistsError:
+                    raise ConflictError('A local file appeared while caching the attachment') from None
+                finally:temporary.unlink(missing_ok=True)
+                private_file_mode(destination)
+                if not (use_vault and self.managed.reopened(db,root,current,alias,destination,result['sha256'])):
+                    db.execute('INSERT OR REPLACE INTO cache(asset_id,file,size,sha256,etag,mtime,accessed,verified,identity) VALUES(?,?,?,?,?,?,?,?,?)',
+                               (row['id'],cache_key,row['size'],result['sha256'],row['etag'],row['mtime'],time.time(),time.time(),_json(_version(destination.stat()))))
                 db.execute('UPDATE assets SET sha256=?,updated=? WHERE id=?',(result['sha256'],time.time(),row['id']))
             with self.lock:self._evict(root,keep=row['id'])
             self._connection_ready(root,row['source_id'],context=provider.connection_context)
@@ -1514,11 +1570,11 @@ class RemoteAttachments:
     def _evict(self,root,keep='',reserve=0):
         maximum=max(0,self._settings(root)['cache_max_bytes']-reserve)
         with self._db(root) as db:
-            items=db.execute("SELECT asset_id,file,size,accessed,'cache' AS kind,0 AS start,0 AS end FROM cache UNION ALL SELECT asset_id,file,size,accessed,'ranges' AS kind,start,end FROM ranges ORDER BY accessed").fetchall();total=sum(r['size'] for r in items)
+            items=db.execute("SELECT asset_id,file,size,identity,accessed,'cache' AS kind,0 AS start,0 AS end FROM cache UNION ALL SELECT asset_id,file,size,identity,accessed,'ranges' AS kind,start,end FROM ranges ORDER BY accessed").fetchall();total=sum(r['size'] for r in items)
             for item in items:
                 if total<=maximum:break
                 if item['asset_id']==keep or self.cache_readers.get((str(root),item['asset_id'])):continue
-                self._cache_file_path(root,item['file']).unlink(missing_ok=True)
+                self._discard_cache_entry(root,item['asset_id'],item['file'],item['identity'])
                 if item['kind']=='cache':db.execute('DELETE FROM cache WHERE asset_id=?',(item['asset_id'],))
                 else:db.execute('DELETE FROM ranges WHERE asset_id=? AND start=? AND end=?',(item['asset_id'],item['start'],item['end']))
                 total-=item['size']
@@ -1528,7 +1584,7 @@ class RemoteAttachments:
         with self.lock,self._db(root) as db:
             items=list(db.execute('SELECT * FROM cache').fetchall())
             ranges=list(db.execute('SELECT * FROM ranges').fetchall())
-            for item in items:self._remove_cached_file(root,item['asset_id'],self._cache_file_path(root,item['file']))
+            for item in items:self._discard_cache_entry(root,item['asset_id'],item['file'],item['identity'])
             for item in ranges:self._remove_cached_file(root,item['asset_id'],self._state('cache',item['file']))
             db.execute('DELETE FROM cache')
             db.execute('DELETE FROM ranges')
@@ -1540,6 +1596,9 @@ class RemoteAttachments:
         return sum(p.stat().st_size for p in directory.iterdir() if not is_link(p) and p.is_file())
 
     def _job_save(self,db,value):
+        if value['kind']=='managed':
+            self.managed.save_journal(db,value)
+            return
         # Explicit cancel removes the durable job; do not recreate it from an
         # in-flight worker that finishes after DELETE.
         if value['id'] in self.cancelled or value.get('state')=='cancelled':
@@ -1554,6 +1613,7 @@ class RemoteAttachments:
     def _public_job(value):
         result={k:copy.deepcopy(v) for k,v in value.items() if k not in {'credential_revision','source_revision','workspace_revision','source_version','guards','_speed_marks','_transfer_saved_at','_last_speed_bps','_last_speed_at'}}
         if result.get('state') in {'running','completed'}:result.pop('error',None)
+        for item in result.get('items',[]):item.pop('source_version',None)
         result.update(job_id='remote:'+value['id'],remote_saved=value['kind']=='upload' and value['state']=='completed')
         if value.get('requested_path'):result['path']=value['requested_path']
         return result
@@ -1564,6 +1624,8 @@ class RemoteAttachments:
         previous_phase=(value.get('transfer') or {}).get('phase') or ''
         current_phase=phase if phase is not None else previous_phase
         phase_changed=phase is not None and current_phase!=previous_phase
+        if value.get('kind') == 'managed' and current_phase and item:
+            self.managed.progress(value['root'], current_phase, item['path'])
         # During readback, the file is already on the server; keep overall bytes at
         # released+size while file_bytes track the verify download.
         if current_phase=='verifying':
@@ -1607,8 +1669,10 @@ class RemoteAttachments:
         self._root(value['root'])
         if value['kind']=='upload' and value.get('attachment_upload',True):require_allowed(self._files(),value['requested_path'])
         if value['kind']=='migration':
+            extensions=extensions_for(self._files())
             for item in value.get('items',[]):
-                if item['state']!='released':require_allowed(self._files(),item['path'])
+                if item['state']!='released' and not allows(item['path'],extensions):
+                    raise AttachmentTypeError('This file type is not allowed for attachments; update Attachment file types in Settings')
         if self.stopped.is_set():raise InterruptedError('Attachment storage stopped')
         if value['id'] in self.cancelled:raise InterruptedError('Attachment transfer cancelled')
         if value['workspace_revision']!=self.config.data.get('revision',''):
@@ -1645,6 +1709,14 @@ class RemoteAttachments:
         if attachment:require_allowed(self._files(),path)
         value=self._new_job(root,source_id,owner,'upload');value['attachment_upload']=attachment;value['asset_id']=uuid.uuid4().hex
         value['requested_path']=path
+        # Only the very same file supplied for promotion may later be
+        # retained as cache or removed. Bytes or an unrelated upload source
+        # never confer permission to remove a same-named file in the vault.
+        destination=self.config.path_for(path)
+        if destination.exists():
+            if isinstance(local_path,(bytes,bytearray)) or Path(local_path).absolute()!=destination:
+                raise ConflictError('A local attachment already uses this path')
+            value['source_version']=_version(destination.stat())
         source=self._source(source_id,root);name=PurePosixPath(path).name
         # Opaque unique keys keep retries from overwriting an existing object.
         value['remote_path']='/'.join(p for p in (source['upload_directory'],value['id']+'-'+name) if p)
@@ -1654,6 +1726,8 @@ class RemoteAttachments:
         # stall note opens and other attachment reads that share the same lock.
         try:
             size,value['sha256']=self._stage_upload(root,local_path,staged,guard)
+            if value.get('source_version') and _version(destination.stat())!=value['source_version']:
+                raise ConflictError('Upload source changed while staging')
             value['size']=size
         except Exception:
             staged.unlink(missing_ok=True)
@@ -1702,18 +1776,8 @@ class RemoteAttachments:
                     created=True;digest.update(original);dst.write(original);dst.flush();os.fsync(dst.fileno())
                 private_file_mode(staged)
                 return size,digest.hexdigest()
-            # Prefer a same-volume hard link so paste returns after one hash instead
-            # of copy + three full reads. Falls back to a single-pass copy+hash.
-            try:
-                os.link(source,staged)
-                created=True
-                private_file_mode(staged)
-                digest,version=_hash_file(staged)
-                if _version(source.stat())!=version:raise ConflictError('Upload source changed')
-                return size,digest
-            except OSError:
-                if created:
-                    staged.unlink(missing_ok=True);created=False
+            # A hard link is not a durable outbox snapshot: an in-place
+            # edit (or chmod) would also modify the other copy. Hash as we copy.
             digest=hashlib.sha256()
             descriptor=os.open(source,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_BINARY',0))
             with os.fdopen(descriptor,'rb') as src,staged.open('xb') as dst:
@@ -1871,17 +1935,21 @@ class RemoteAttachments:
             value['state']='completed';value['verified']=True;value.pop('error',None)
             for field in ('retry_attempts','next_retry_at','retry_paused'):value.pop(field,None)
             self._job_save(db,value)
+            # A managed copy is a user-retained original, not an LRU entry.
+            # An interrupted/invalid policy must never authorize local deletion.
+            try:managed=self.managed.retain_upload(db,root,value)
+            except (ConflictError,OSError,ValueError,RemoteStorageError):managed=True
         # Staging under `_attachments` backs the pending note link. After promote,
         # keep note-sized images as vault cache so embeds stay local; drop larger
         # / non-image staging so the device keeps membership + thumbnails only.
-        self._drop_upload_staging(root,value)
+        if not managed:self._drop_upload_staging(root,value)
         staged.unlink(missing_ok=True)
         self._connection_ready(root,value['source_id'],context=provider.connection_context)
 
     _NOTE_IMAGE_SUFFIXES=frozenset({'.png','.jpg','.jpeg','.gif','.webp','.bmp','.tif','.tiff','.avif'})
     _NOTE_IMAGE_CACHE_MAX=16*1024*1024
 
-    def _drop_local_original(self,root,*,path,asset_id=''):
+    def _drop_local_original(self,root,*,path,asset_id='',source_version):
         """Drop vault originals after server authority; keep only lightweight previews.
 
         Full originals return only when the user explicitly caches them. Catalog
@@ -1901,7 +1969,7 @@ class RemoteAttachments:
             except Exception:
                 pass
         if vault.is_file():
-            self._remove_cached_file(root,asset_id,vault)
+            self._remove_cached_file(root,asset_id,vault,expected_identity=_json(source_version))
             parent=vault.parent
             try:
                 if parent.is_dir() and not any(parent.iterdir()):
@@ -1916,7 +1984,7 @@ class RemoteAttachments:
         changed=getattr(getattr(self.runtime,'files',None),'changed',None)
         if callable(changed):changed(path)
 
-    def _retain_vault_staging(self,root,*,path,asset_id=''):
+    def _retain_vault_staging(self,root,*,path,asset_id='',source_version):
         """Keep pasted note images as same-origin vault cache after promote."""
         if not path or not asset_id:return False
         if Path(path).suffix.lower() not in self._NOTE_IMAGE_SUFFIXES:return False
@@ -1936,7 +2004,7 @@ class RemoteAttachments:
             pass
         with self.lock,self._db(root) as db:
             row=db.execute('SELECT * FROM assets WHERE id=?',(asset_id,)).fetchone()
-            if not row or not vault.is_file():return False
+            if not row or not vault.is_file() or _version(vault.stat())!=source_version:return False
             self._register_vault_cache(db,row,vault,sha256=row['sha256'] or '',verified=time.time(),alias=path)
         changed=getattr(getattr(self.runtime,'files',None),'changed',None)
         if callable(changed):changed(path)
@@ -1946,8 +2014,11 @@ class RemoteAttachments:
         """Keep note-sized image staging as vault cache; drop other originals."""
         path=value.get('requested_path') or ''
         asset_id=value.get('asset_id','')
-        if self._retain_vault_staging(root,path=path,asset_id=asset_id):return
-        self._drop_local_original(root,path=path,asset_id=asset_id)
+        version=value.get('source_version')
+        if not version:return
+        self._root(root)
+        if self._retain_vault_staging(root,path=path,asset_id=asset_id,source_version=version):return
+        self._drop_local_original(root,path=path,asset_id=asset_id,source_version=version)
 
     def _job_retry_due(self,value):
         if value.get('state') not in {'waiting_for_connection','waiting_for_auth'}:return True
@@ -1990,6 +2061,7 @@ class RemoteAttachments:
                 self.poll_connections()
                 self.poll_scans()
                 self.process_pending()
+                self.managed.tick()
             except Exception:pass  # Persisted job states contain sanitized errors.
 
     def process_pending(self):
@@ -2060,14 +2132,21 @@ class RemoteAttachments:
             if Path(entry).suffix.lower() in project_marker or PurePosixPath(entry).name in SOURCE_MARKERS:
                 project=entry.rpartition('/')[0]
                 if not project or project in {'.',''}:continue
-                if path_key(project)==folder_key:continue
+                if path_key(project)==folder_key:
+                    # A script or project manifest at the attachment root may
+                    # construct sibling paths dynamically. A nested project
+                    # still protects only its own subtree and dependencies.
+                    if (PurePosixPath(entry).name in SOURCE_MARKERS or
+                            Path(entry).suffix.lower() in {'.js','.mjs','.cjs','.ts','.tsx','.jsx','.py'}):
+                        project_roots.add(project)
+                    continue
                 if under(project,folder):project_roots.add(project)
-        websites=getattr(self.runtime,'websites',None)
+        from vault_rag.design_locations import vault_projects
+        websites=self.managed.websites or getattr(self.runtime,'websites',None)
         registered_roots=set()
         if websites:
-            for project in websites.projects:
-                if project.get('vault')!=str(root):continue
-                directory=relative(project.get('directory') or '')
+            for project in vault_projects(websites.projects,root,files.config):
+                directory=project['directory']
                 if not directory or directory in {'.',''}:continue
                 if path_key(directory)==folder_key:continue
                 # Always retain registered HTML trees and their attachment-folder
@@ -2162,6 +2241,14 @@ class RemoteAttachments:
                 if actual:
                     old=db.execute("SELECT id FROM assets WHERE source_id='local' AND path=? AND state!='redirected'",(item['path'],)).fetchone()
                     if old:self._record_redirect(db,old[0],actual[0],item['path'],value['id'])
+        if item['state'] in {'mapped','releasing'}:
+            # An interruption can outlive the server object. A receipt from
+            # the previous attempt is not authority to drop the last original.
+            provider=self._provider(value['source_id'],root,guard=lambda:self._check_job(value))
+            provider.checksum(item['remote_path'],expected_size=item['size'],expected_sha256=item['sha256'],
+                              progress=lambda sent,total:self._report_transfer(
+                                  value,sent=sent,total=total,item=item,phase='verifying'))
+            self._check_job(value)
         # Crash recovery for older releases that moved bytes into a claim file:
         # restore them as a vault-path cache instead of deleting.
         if item.get('release_file'):
@@ -2187,6 +2274,13 @@ class RemoteAttachments:
         if item['state']=='releasing':
             if source.exists() and _hash_file(source)[0]!=item['sha256']:
                 raise ConflictError('A new local source appeared during migration')
+            self._check_job(value)
+            # A server may have been restored without the metadata tree in
+            # between attempts. Re-read (or recreate) the immutable mappings.
+            from vault_rag.attachment_server_references import publish
+            from vault_rag.attachment_server_catalog import publish_member
+            publish(self,root,value['source_id'],item['asset_id'],provider)
+            publish_member(self,root,value['source_id'],item['asset_id'],provider)
             self._check_job(value)
             self._finish_release(value,item);return
         size=item.get('size',0)
@@ -2225,6 +2319,8 @@ class RemoteAttachments:
                                        on_phase=on_phase,
                                        verify_progress=lambda sent,total:self._report_transfer(value,sent=sent,total=total,item=item,phase='verifying'))
             self._check_job(value)
+            if value['kind'] == 'managed':
+                self.managed.progress(root, 'publishing', item['path'])
             # Commit identities before dropping local originals (preview-only default).
             with self.lock,self._db(root) as db:
                 asset_id=self._upsert(db,value['source_id'],result,asset_id=item['asset_id'],sha256=item['sha256'],state='migration_pending')
@@ -2255,12 +2351,18 @@ class RemoteAttachments:
 
     def _finish_release(self,value,item):
         """Authority is on the server; local originals are removed unless the user caches them."""
+        if value['kind']=='managed':
+            with self.lock,self._db(value['root']) as db:
+                self._check_job(value)
+                self._activate_redirects(db,item['asset_id'])
+                self.managed.keep(db,value,item)
+            return
         root=value['root'];self._root(root);item['state']='released';item.pop('release_file',None)
         with self.lock,self._db(root) as db:
             db.execute('UPDATE assets SET state=\'ready\',updated=? WHERE id=?',(time.time(),item['asset_id']))
             self._activate_redirects(db,item['asset_id'])
             self._job_save(db,value)
-        self._drop_local_original(root,path=item['path'],asset_id=item['asset_id'])
+        self._drop_local_original(root,path=item['path'],asset_id=item['asset_id'],source_version=item['source_version'])
 
     def stop(self):
         self.stopped.set();self.wake.set();deadline=time.monotonic()+2

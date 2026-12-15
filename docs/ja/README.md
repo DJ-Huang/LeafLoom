@@ -10,7 +10,7 @@
 
 **[ヘルプセンター](https://dj-huang.github.io/LeafLoom/docs/ja/)** · メモ・添付・デザイン・AI 連携・復元のガイドを検索できます。
 
-**[0.1.11 の新機能：添付の同期と動画の埋め込み](RELEASE_NOTES_0.1.11.md)**
+**[0.1.12 の新機能：添付原本の確認とワークスペースの改善](RELEASE_NOTES_0.1.12.md)**
 
 散らばったメモ、プロジェクト資料、保存したウェブページを、つながる知識ベースへ。**LeafLoom は、オープンソースでローカルファーストのナレッジ管理ツール・個人 Wiki** です。Markdown と HTML、出典をたどれる検索、知識グラフ、MCP、Skill、AI Chat、ChatGPT 連携を一つのワークスペースで使えます。
 
@@ -22,7 +22,7 @@
 
 [使い始める](#使い始める) · [ChatGPT と接続](#chatgpt-でローカルの知識を活用) · [MCP・Skill・AI Chat](#ai-connections) · [利用ガイド](GUIDE.md) · [ドキュメント一覧](../README.md)
 
-![LeafLoom のウェルカム画面：言語の選択、フォルダーを開く、デモを試す](../../assets/screenshots/ja/01-welcome.png)
+![LeafLoom のウェルカム画面：言語の選択、フォルダーを開く、デモを試す](../../assets/screenshots/ja/01-welcome.webp)
 
 **カレンダーノート：** 日々のノート・予定・データベースタスクをまとめ、端末間で予定を同期し、リマインダーを受け取れます。[使い方](GUIDE.md#カレンダーノート)。
 
@@ -55,9 +55,7 @@
 
 [ChatGPT を開く](https://chatgpt.com/) · [ChatGPT Plugins で接続を追加](https://chatgpt.com/plugins) · [公式 Tunnel 設定ガイド](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
 
-![英語のイメージ図：Chat を選び、入力欄で LeafLoom プラグインを使用](../../assets/promo/leafloom-chatgpt.png)
-
-*上図は Chat の利用イメージです。下の設定画面は実際のデスクトップアプリから撮影しています。*
+[ChatGPT の入力欄のイメージ（実際の接続ではありません）](../../assets/promo/leafloom-chatgpt.png)
 
 ### 一度設定すれば、アプリと一緒に接続
 
@@ -67,7 +65,7 @@
 2. ChatGPT でカスタム MCP を追加し、接続方法に **Tunnel** を選び、同じ Tunnel ID を入力して、認証を **認証なし** に設定します。接続をインストールし、会話で **LeafLoom** を選びます。Tunnel を対象の ChatGPT ワークスペースに関連付け、そのワークスペースでカスタム MCP 接続が許可されている必要があります。[公式設定ガイド](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)もご覧ください。
 3. 例えば「このテーマに関するメモを探し、出典を示して」と聞いてみましょう。先に LeafLoom で検索対象のフォルダーを選んでください。初期状態では索引の対象は空です。
 
-![LeafLoom の ChatGPT 接続設定：Tunnel ID、暗号化して保存する App Key、自動接続と接続状態](../../assets/screenshots/ja/showcase-chatgpt-settings.png)
+![LeafLoom の ChatGPT 接続設定：Tunnel ID、暗号化して保存する App Key、自動接続と接続状態](../../assets/screenshots/ja/showcase-chatgpt-settings.webp)
 
 App Key は OS によって暗号化して保存されます。接続はアプリと一緒に起動し、ウィンドウをトレイに閉じても続き、アプリの終了時に停止します。**切断** を選ぶと、再び有効にするまで自動接続を停止します。メモは自分のパソコンに保存され、ツールで取得した結果は ChatGPT に送信されます。
 
@@ -96,43 +94,51 @@ App Key は OS によって暗号化して保存されます。接続はアプ�
 
 整形された本文を直接編集し、`/` コマンド、ブロックのドラッグ、表の編集、画像の貼り付けや添付のドロップを使えます。本文と Markdown ソースで元に戻す履歴を共有し、未変更の原文とプロパティを保持します。通常は自動保存し、AI の下書きは手動で保存します。[Markdown 編集ガイド](GUIDE.md#コマンドで編集)。
 
-![表、タスク、リンク、文書の目次を備えた Markdown プロジェクトメモ](../../assets/screenshots/ja/showcase-markdown.png)
+![表、タスク、リンク、文書の目次を備えた Markdown プロジェクトメモ](../../assets/screenshots/ja/showcase-markdown.webp)
 
 ### 知識グラフでつながりをたどる
 
 バックリンクから判断の背景をたどり、グラフから忘れていたつながりを見つけます。デモでは、知識カード、プロジェクト、読書資料、学習ログの間にある実際のリンクを探索できます。
 
-![読書と思考のスタジオの知識グラフ](../../assets/screenshots/ja/showcase-graph.png)
+![読書と思考のスタジオの知識グラフ](../../assets/screenshots/ja/showcase-graph.webp)
 
 ### AI Chat でメモを深める
 
 原文と対話を並べて、回答中の参照から関連メモへ戻れます。この画面は架空のデモ対話で、外部 AI は呼び出していません。
 
-![読書プロジェクトと参照付きの AI Chat](../../assets/screenshots/ja/showcase-ai.png)
+![読書プロジェクトと参照付きの AI Chat](../../assets/screenshots/ja/showcase-ai.webp)
 
 ### ローカル HTML をそのまま読む
 
 ローカルの `.html`・`.htm` を開き、一度プロジェクトフォルダーを確認すると、関連するスタイル、スクリプト、リソースとともにサイトを実行できます。移動、ダウンロード、任意の SPA ルーティングに対応し、サイドバーの「プレビュー」から既存の HTTP/HTTPS サイトや開発サーバーも開けます。[HTML プロジェクトガイド](GUIDE.md#html-プロジェクトウェブサイトデザインスタジオを開く)。下の HTML 読書室はデモに含まれています。
 
-![LeafLoom 内で表示したローカル HTML の読書室](../../assets/screenshots/ja/showcase-html.png)
+![LeafLoom 内で表示したローカル HTML の読書室](../../assets/screenshots/ja/showcase-html.webp)
 
 ### ワークハブ Skill
 
 複数プロジェクトの作業記録、ローカルタスク、レポートを管理し、必要に応じてオフィス製品の設定や Feishu 接続ができます。「未連携」と表示された製品からの収集・同期はできません。[ワークハブガイド](../WORK_HUB.md)。画像は実際の設定画面です。
 
-![ワークハブの出典とオフィス製品の設定。未連携の製品は明示されています](../../assets/screenshots/ja/showcase-workhub.jpg)
+![ワークハブの出典とオフィス製品の設定。未連携の製品は明示されています](../../assets/screenshots/ja/showcase-workhub.webp)
 
 ### デザインスタジオ
 
+「外部プロジェクトを開く」は保管庫に登録せず、独立したセッションで開きます。初期状態は読み取り専用です。「編集を有効にする」を確認すると元のフォルダーに保存できます。保管庫の添付ファイル設定は適用されません。
+
 空白のボードや内蔵テンプレートから始め、ページとレイヤーを整理して、独立した HTML プロジェクトを書き出せます。画像は実際の新規プロジェクトのテンプレート選択画面です。[デザインスタジオガイド](help/design-studio.md)。
 
-![空白プロジェクトと内蔵テンプレートを表示するデザインスタジオの新規作成画面](../../assets/screenshots/ja/showcase-studio.jpg)
+![空白プロジェクトと内蔵テンプレートを表示するデザインスタジオの新規作成画面](../../assets/screenshots/ja/showcase-studio.webp)
 
 ### 添付ファイル管理
 
-ローカルと設定済みサーバーのファイルをまとめて閲覧・検索し、グループ分け、プレビュー、原本のダウンロードができます。AI 素材検索に使うグループも選べます。画像のデモライブラリには内蔵テンプレートの素材を使用しています。[添付ファイルガイド](help/attachments.md)。
+ローカルと設定済みサーバーのファイルをまとめて閲覧・検索し、グループ分け、プレビュー、原本のダウンロードができます。AI 素材検索に使うグループも選べます。画像は架空の素材を使った例です。[添付ファイルガイド](help/attachments.md)。
 
-![添付ファイル管理に表示されたデモ画像と素材](../../assets/screenshots/ja/showcase-attachments.jpg)
+![添付ファイル管理に表示されたデモ画像と素材](../../assets/screenshots/ja/showcase-attachments.webp)
+
+有効にする前に原本の送信対象を確認できます。既存分の追加と容量解放は個別に選択します。ダウンロード画面には納品履歴と保存済みファイルがまとまっています。
+
+![保存先と自動送信の対象を確認する添付サーバー設定](../../assets/screenshots/ja/showcase-originals.webp)
+
+![架空の納品と保存済みファイルを表示したダウンロード画面](../../assets/screenshots/ja/showcase-downloads.webp)
 
 ## 使い始める
 
@@ -169,7 +175,7 @@ cd LeafLoom
 ```
 
 1. リポジトリをダウンロードまたはクローンし、書き込み可能なフォルダーに展開します。
-2. Node 22+（npm を含む）と uv を用意します。Windows 10/11 x64：`Dev.cmd` をダブルクリック。macOS 14+ Apple Silicon：`Dev.command` をダブルクリックするか `sh Dev.sh` を実行。
+2. Node 22.13+（npm を含む）と uv を用意します。Windows 10/11 x64：`Dev.cmd` をダブルクリック。macOS 14+ Apple Silicon：`Dev.command` をダブルクリックするか `sh Dev.sh` を実行。
 3. 初回は専用 Python 環境と依存関係を準備し、フロントエンドの自動更新が有効なソース版デスクトップを開きます。Dev はインストール版とユーザー設定・モデル・データを共有し、開発依存関係のみ `.cache/desktop-dev/.venv` に保存します。切り替え前に現在のアプリを終了してください。検索モデルは設定から必要に応じて準備します。
 4. 言語を選び、架空のデモを試すか自分のフォルダーを接続して、検索範囲を明示的に選びます。
 

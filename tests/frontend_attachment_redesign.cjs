@@ -7,13 +7,13 @@ const executable=process.env.CHROMIUM_PATH||['/Applications/Google Chrome.app/Co
 let server,browser,page,logs='';const pause=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  const port=await new Promise(resolve=>{const socket=net.createServer();socket.listen(0,'127.0.0.1',()=>{const port=socket.address().port;socket.close(()=>resolve(port));});});
- server=spawn(path.join(root,'.venv/bin/python'),['-u',path.join(root,'tests/attachment_workspace_server.py'),path.join(root,'.cache/attachment-redesign-build')],{cwd:root,env:{...process.env,LEAFLOOM_ATTACHMENT_TEST_PORT:String(port)},stdio:['ignore','pipe','pipe']});
+ server=spawn(process.env.LEAFLOOM_TEST_PYTHON||path.join(root,'.venv/bin/python'),['-u',path.join(root,'tests/attachment_workspace_server.py'),path.join(root,'vault_rag/static')],{cwd:root,env:{...process.env,LEAFLOOM_ATTACHMENT_TEST_PORT:String(port)},stdio:['ignore','pipe','pipe']});
  server.stdout.on('data',d=>logs+=d);server.stderr.on('data',d=>logs+=d);
  let info;for(let i=0;i<150;i++){const line=logs.split('\n').find(l=>l.startsWith('{"fixture": true'));if(line){info=JSON.parse(line);try{await fetch(info.ui);break;}catch{}}if(server.exitCode!==null)throw Error(logs.slice(-2000));await pause(100);}
  assert.ok(info);browser=await chromium.launch({executablePath:executable,headless:true,args:['--no-proxy-server']});
  page=await browser.newPage({baseURL:info.ui,viewport:{width:1440,height:960}});page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',error=>errors.push(error.message));
  let coldRequests=0,delayCold=true;await page.route('**/api/attachments?*',async route=>{coldRequests++;const response=await route.fetch();if(delayCold)await pause(400);await route.fulfill({response});});
- await page.goto('/');await page.getByRole('button',{name:'Attachments',exact:true}).click();
+ await page.goto('/');await page.locator('.sidebar-shortcuts').getByRole('button',{name:'Attachments',exact:true}).click();
  await page.evaluate(()=>{window.__scanTimer=setInterval(()=>window.dispatchEvent(new CustomEvent('vault-data-changed',{detail:{type:'files'}})),40);});
  await page.getByRole('button',{name:'Prepare local catalog',exact:true}).click();
  await page.locator('.aw-card').nth(99).waitFor();await page.evaluate(()=>clearInterval(window.__scanTimer));delayCold=false;assert.ok(coldRequests<15,'Scan events must not restart the initial listing');
@@ -21,7 +21,7 @@ let server,browser,page,logs='';const pause=ms=>new Promise(r=>setTimeout(r,ms))
  const groupSession=await (await page.request.get('/api/session')).json();
  const createdGroup=await page.request.post('/api/attachment-groups',{headers:{'X-Vault-CSRF':groupSession.csrf},data:{root:groupSession.config.root,operation:'create',payload:{name:'PDF collection',rules:{formats:['pdf']}}}});
  assert.equal(createdGroup.status(),200);const pdfGroup=(await createdGroup.json()).groups.find(group=>group.name==='PDF collection');assert.ok(pdfGroup);
- await page.reload();await page.getByRole('button',{name:'Attachments',exact:true}).click();await page.locator('.aw-card').nth(99).waitFor();
+ await page.reload();await page.locator('.sidebar-shortcuts').getByRole('button',{name:'Attachments',exact:true}).click();await page.locator('.aw-card').nth(99).waitFor();
  let releaseGroup;const groupGate=new Promise(resolve=>releaseGroup=resolve);let groupRequests=0,groupFailed=false,statusPolls=0;
  const slowStatus=async route=>{const response=await route.fetch();const data=await response.json();if(data.local_index)data.local_index={...data.local_index,progress:{done:++statusPolls},files:1000+statusPolls};await route.fulfill({response,json:data});};
  const groupedRead=async route=>{
@@ -81,34 +81,37 @@ let server,browser,page,logs='';const pause=ms=>new Promise(r=>setTimeout(r,ms))
  assert.ok((await page.locator('.aw-preview').boundingBox()).width<=370);
  await page.setViewportSize({width:1440,height:960});
  // Preferences survive a reload.
- await page.reload();await page.getByRole('button',{name:'Attachments',exact:true}).click();await page.locator('.aw-preview').waitFor();
+ await page.reload();await page.locator('.sidebar-shortcuts').getByRole('button',{name:'Attachments',exact:true}).click();await page.locator('.aw-preview').waitFor();
  // Server settings expose only connection fields; mock the external server.
  const session=await (await page.request.get('/api/session')).json();
  const storage=await (await page.request.get('/api/attachments/storage?'+new URLSearchParams({root:session.config.root}))).json();
- storage.storages=[{storage_id:'a'.repeat(32),name:'Existing server',base_url:'https://fixture.invalid/',remote_root:'Material',upload_directory:'Uploads',metadata_directory:'Uploads/LeafLoomCatalog/v1',username:'old-account',connection_hint:'official-client',enabled:true,password_saved:true,connection:{state:'scanning',scan_state:'scanning',scanned:735,directories:411,pending_directories:1676,cached_directories:400,scan_mode:'resume'}}];storage.default_storage_id='a'.repeat(32);
+ storage.storages=[{storage_id:'a'.repeat(32),name:'Existing server',base_url:'https://fixture.invalid/',remote_root:'Material',upload_directory:'Uploads',metadata_directory:'Uploads/LeafLoomCatalog/v1',username:'old-account',connection_hint:'official-client',enabled:true,password_saved:true,connection:{state:'scanning',scan_state:'scanning',phase:'checking_directories',scanned:735,directories:411,pending_directories:1676,cached_directories:400,scan_mode:'resume'}}];storage.default_storage_id='a'.repeat(32);
  await page.route(/\/api\/attachments\/storage(?:\?.*)?$/,async route=>{if(route.request().method()==='PUT'){const data=route.request().postDataJSON();storage.storages=data.storages.map(item=>({...item,password_saved:true,connection:{state:'ready'}}));storage.default_storage_id=data.default_storage_id;storage.revision=String(Number(storage.revision)||0)+1;}await route.fulfill({status:200,contentType:'application/json',json:storage});});
  await page.route('**/api/attachments/storage/credentials',route=>route.fulfill({status:200,json:{ok:true}}));
  await page.route('**/api/attachments/storage/test',route=>route.fulfill({status:200,json:{ok:true,state:'ready'}}));
- const metadata={storage_id:'a'.repeat(32),state:'unreachable',code:'connection_unavailable',reason:'server_connect_timeout',operation:'GET',pending:0,checked_at:1700000000};
+ const metadata={storage_id:'a'.repeat(32),state:'unreachable',code:'connection_unavailable',reason:'server_connect_timeout',operation:'GET',pending:0,checked_at:1700000000,next_retry_at:Date.now()/1000+3600};
  await page.route('**/api/asset-library/status?*',route=>route.fulfill({status:200,json:metadata}));
  await page.getByRole('button',{name:'Sync status',exact:true}).click();
- await page.waitForFunction(()=>document.querySelector('.aw-sync-button').textContent.includes('411 dirs'));
- await page.locator('.aw-sync-dialog').getByText('Connection interrupted; retrying automatically',{exact:true}).waitFor();
+ const sync=page.locator('.aw-sync-dialog');
+ await sync.getByText('735 files checked · 411 directories processed · 1,676 directories pending',{exact:true}).waitFor();
+ await sync.getByText('Connection interrupted. Check that the server is online and reachable.',{exact:true}).waitFor();
+ await sync.getByText(/Next automatic retry/).waitFor();
  assert.equal(await page.locator('.aw-sync-dialog .error').count(),0);
- await page.locator('.aw-sync-dialog summary').filter({hasText:'View last connection issue'}).click();
+ await page.locator('.aw-sync-dialog summary').filter({hasText:'Diagnostic details'}).click();
  await page.locator('.aw-sync-dialog').getByText('Connecting to the attachment server timed out before a connection was established. Check that the server and its file-service port are available over your network or VPN.',{exact:true}).waitFor();
- assert.ok((await page.locator('.aw-sync-dialog').innerText()).includes('735 attachments found'));
- assert.ok(!(await page.locator('.aw-sync-dialog').innerText()).includes('connection_unavailable'));
+ await sync.locator('.aw-sync-advanced summary').click();
+ assert.ok((await sync.locator('.aw-sync-details').innerText()).includes('connection_unavailable'));
+ assert.ok(!(await sync.locator('section p').allInnerTexts()).join(' ').includes('connection_unavailable'));
  await page.locator('.aw-sync-dialog').getByText('Resuming the previous scan · 400 directories reused',{exact:true}).waitFor();
  assert.equal(await page.locator('.aw-sync-dialog').getByRole('button',{name:'Check all directories',exact:true}).isDisabled(),true);
  // Current retry state supersedes old diagnostic fields, even with no outbox.
- Object.assign(metadata,{state:'syncing',phase:'connecting',retrying:true});
+ Object.assign(metadata,{state:'syncing',phase:'connecting',retrying:true,next_retry_at:null});
  await page.locator('.aw-sync-dialog').getByText('Reconnecting…',{exact:true}).waitFor();
- assert.equal(await page.locator('.aw-sync-dialog .error').count(),0);assert.equal(await page.locator('.aw-sync-last-error').count(),0);
- Object.assign(metadata,{phase:'syncing'});
- await page.locator('.aw-sync-dialog').getByText('Connection restored; syncing metadata',{exact:true}).waitFor();
- Object.assign(metadata,{state:'ready',retrying:false});
- await page.locator('.aw-sync-dialog section').last().getByText('Synced to server',{exact:true}).waitFor();
+ assert.equal(await page.locator('.aw-sync-dialog .error').count(),0);assert.equal(await sync.locator('.aw-sync-details').count(),0);
+ Object.assign(metadata,{phase:'pulling'});
+ await page.locator('.aw-sync-dialog').getByText('Checking tag, category and metadata updates',{exact:true}).waitFor();
+ Object.assign(metadata,{state:'ready',retrying:false,last_synced_at:Date.now()/1000});
+ await page.locator('.aw-sync-dialog section').last().getByText('Synced',{exact:true}).waitFor();
  assert.equal(await page.locator('.aw-sync-dialog .error').count(),0);assert.ok(!(await page.locator('.aw-sync-dialog').innerText()).includes('timed out'));
  Object.assign(metadata,{state:'auth_required',code:'authentication_required',reason:''});
  await page.locator('.aw-sync-dialog .error').waitFor();
@@ -119,17 +122,19 @@ let server,browser,page,logs='';const pause=ms=>new Promise(r=>setTimeout(r,ms))
  Object.assign(metadata,{state:'ready'});
  await page.locator('.aw-sync-dialog').getByRole('button',{name:'Close',exact:true}).click();
  storage.storages[0].connection.directories=412;storage.storages[0].connection.pending_directories=1675;
- await page.waitForFunction(()=>document.querySelector('.aw-sync-button').textContent.includes('412 dirs'));
+ await page.waitForFunction(()=>document.querySelector('.aw-sync-button').textContent.includes('Syncing'));
+ await page.getByRole('button',{name:'Sync status',exact:true}).click();
+ await sync.getByText(/412 directories processed/).waitFor();
+ await sync.locator('.aw-sync-advanced summary').click();
  storage.storages[0].connection={state:'ready',scan_state:'completed'};let scanRequest;
  await page.route('**/api/attachments/storage/scan',async route=>{scanRequest=route.request().postDataJSON();await route.fulfill({status:200,json:{ok:true}});});
- await page.getByRole('button',{name:'Sync status',exact:true}).click();
  const fullCheck=page.locator('.aw-sync-dialog').getByRole('button',{name:'Check all directories',exact:true});await fullCheck.waitFor();
  await page.waitForFunction(()=>![...document.querySelectorAll('.aw-sync-dialog button')].find(button=>button.textContent==='Check all directories').disabled);
  await Promise.all([page.waitForResponse(response=>response.url().includes('/api/attachments/storage/scan')),fullCheck.click()]);
  assert.equal(scanRequest.force_full,true);assert.equal(scanRequest.storage_id,'a'.repeat(32));
  await page.locator('.aw-sync-dialog').getByRole('button',{name:'Close',exact:true}).click();
  await page.getByRole('button',{name:'Settings',exact:true}).click();await page.getByRole('button',{name:'Attachment servers',exact:true}).click();
- assert.equal(await page.locator('.attachment-storage-tasks').count(),0);assert.equal(await page.locator('.al-settings').count(),0);
+ await page.locator('.attachment-storage-tasks').waitFor();await page.locator('#setting-attachment-automation').waitFor();assert.equal(await page.locator('.al-settings').count(),0);
  await page.getByRole('button',{name:'Add server',exact:true}).click();await page.locator('.as-edit-dialog').waitFor();
  assert.equal(await page.locator('.as-edit-dialog input').count(),4);
  await page.screenshot({path:path.join(output,'server-connection.png')});
@@ -147,8 +152,9 @@ let server,browser,page,logs='';const pause=ms=>new Promise(r=>setTimeout(r,ms))
  // An unresponsive list must become an actionable error, not an endless spinner.
  let release;const held=new Promise(resolve=>release=resolve);
  const block=async route=>{await held;try{await route.abort();}catch{}};
- await page.route('**/api/attachments?*',block);await page.reload();await page.getByRole('button',{name:'Attachments',exact:true}).click();
- await page.locator('.aw-alert').filter({hasText:'Loading the attachment list timed out.'}).waitFor({timeout:25000});
+ await page.route('**/api/attachments?*',block);await page.reload();await page.locator('.sidebar-shortcuts').getByRole('button',{name:'Attachments',exact:true}).click();
+ // All tries the local grid and the saved merged catalog in sequence (20 s each).
+ await page.locator('.aw-alert').filter({hasText:'Loading the attachment list timed out.'}).waitFor({timeout:50000});
  assert.equal(await page.locator('.aw-loading').count(),0);await page.unroute('**/api/attachments?*',block);release();
  await page.locator('.aw-alert').getByRole('button',{name:'Retry',exact:true}).click();await page.locator('.aw-card').nth(99).waitFor();
  assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,screenshots:output,checks:['group switching and scoped loading','failed group reads never show the previous group','group retry with background index progress','live toolbar progress with dialog closed','retry and recovery replace stale errors','authentication failures stay actionable','resumed scan and reused-directory counts','explicit full-check request','localized connection failure reason','slow initial read during scan notifications','list timeout and retry','collapsed detail','overview','cover without original','draft and selection preservation','pagination','narrow drawer','preference','server settings','file tools']}));

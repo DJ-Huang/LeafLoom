@@ -50,6 +50,7 @@ class LocalConfig:
     def __init__(self, directory: Path | None = None):
         self.directory = (directory or state_directory()).resolve()
         protect_private_directory(self.directory)
+        self.workspace_generation = 0  # Session grants must not survive a switch away and back.
         self.path=self.directory/'config.json'; self.lock=threading.RLock(); self._spec_key=None; self._spec=None
         self.data=json.loads(self.path.read_text(encoding='utf-8')) if self.path.exists() else self.defaults()
     @staticmethod
@@ -84,26 +85,29 @@ class LocalConfig:
                     for rel in data[name]:
                         p=Path(data['root'])/rel
                         if p.exists() and (not p.is_dir() or is_link(p) or not p.resolve().is_relative_to(Path(data['root']))):raise ValueError('目录配置不能指向文件、链接或根目录外部')
-            # External design projects stay absolute local directories. Existence
-            # and link checks run when the project is registered or opened, so a
-            # moved directory cannot block unrelated settings from saving.
-            projects=[]
-            for item in data.get('design_external_projects',[]):
-                if not isinstance(item,dict):raise ValueError('外部工程配置格式无效')
-                raw=str(item.get('path','')).strip()
-                p=Path(raw).expanduser()
-                if is_windows() and p.drive.startswith('\\\\'):raise ValueError('不支持网络共享目录中的外部工程')
-                if not raw or not p.is_absolute() or (is_windows() and not p.drive):
-                    raise ValueError('外部工程目录必须是本机绝对路径')
-                resolved=p.resolve()
-                if data.get('root') and (resolved.is_relative_to(Path(data['root'])) or Path(data['root']).is_relative_to(resolved)):
-                    raise ValueError('外部工程不能与已关联目录重叠')
-                if any(path_key(value['path'])==path_key(resolved.as_posix()) for value in projects):
-                    continue
-                projects.append({'path':resolved.as_posix(),'writable':bool(item.get('writable'))})
-            data['design_external_projects']=projects
+            # Legacy external bookmarks are inert. Saving an unrelated setting
+            # must not resolve their paths or grant access on the next launch.
+            if 'design_external_projects' in values:
+                projects=[]
+                for item in data.get('design_external_projects',[]):
+                    if not isinstance(item,dict):raise ValueError('外部工程配置格式无效')
+                    raw=str(item.get('path','')).strip()
+                    p=Path(raw).expanduser()
+                    if is_windows() and p.drive.startswith('\\\\'):raise ValueError('不支持网络共享目录中的外部工程')
+                    if not raw or not p.is_absolute() or (is_windows() and not p.drive):
+                        raise ValueError('外部工程目录必须是本机绝对路径')
+                    resolved=p.resolve()
+                    if data.get('root') and (resolved.is_relative_to(Path(data['root'])) or Path(data['root']).is_relative_to(resolved)):
+                        raise ValueError('外部工程不能与已关联目录重叠')
+                    if any(path_key(value['path'])==path_key(resolved.as_posix()) for value in projects):
+                        continue
+                    projects.append({'path':resolved.as_posix(),'writable':bool(item.get('writable'))})
+                data['design_external_projects']=projects
             data['revision']=uuid.uuid4().hex
-            atomic_write(self.path,json.dumps(data,ensure_ascii=False,indent=2).encode());private_file_mode(self.path);self.data=data
+            atomic_write(self.path,json.dumps(data,ensure_ascii=False,indent=2).encode());private_file_mode(self.path)
+            if self.data.get('root') != data.get('root'):
+                self.workspace_generation += 1
+            self.data=data
             return data
     def path_for(self, rel: str, *, writable=False) -> Path:
         rel=relative(rel);p=self.root/rel

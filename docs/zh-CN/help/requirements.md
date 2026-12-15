@@ -21,7 +21,7 @@
 
 ## 没有成功时
 
-语义检索需要额外准备 BGE-M3。源码开发另需 Node 22+ 与 uv，详见[开发说明](../../DESKTOP.md#source-development)。
+语义检索需要额外准备 BGE-M3。源码开发另需 Node 22.13+ 与 uv，详见[开发说明](../../DESKTOP.md#source-development)。
 
 ## 下一步
 

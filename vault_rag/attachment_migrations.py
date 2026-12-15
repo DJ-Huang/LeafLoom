@@ -196,6 +196,7 @@ class AttachmentMigrations:
 
     def _plan(self, files, job, cancel):
         from vault_rag.attachment_references import plan_references, discover_project_dependencies, OPAQUE_RESOURCE_TYPES
+        from vault_rag.design_locations import vault_projects
         job.update(moves=[],edits=[],documents={},opaque_documents={},blockers=[],exclusions=[],references=[],results=[])
         job['stage']='index';self._save(files,job)
         # One onboarding job prepares the metadata database and migration plan.
@@ -216,7 +217,7 @@ class AttachmentMigrations:
         project_roots={str(PurePosixPath(p).parent) for p in paths if Path(p).suffix.lower() in ('.html','.htm')}
         project_roots={'' if p=='.' else p for p in project_roots}
         if self.websites:
-            project_roots.update(p['directory'] for p in self.websites.projects if p['vault']==job['root'])
+            project_roots.update(p['directory'] for p in vault_projects(self.websites.projects,job['root'],files.config))
         source_roots={p.rpartition('/')[0] for p in paths if PurePosixPath(p).name in SOURCE_MARKERS}
         # Loose scripts and native authoring files also own sibling resources.
         # Their folders are retained, rather than treating their contents as

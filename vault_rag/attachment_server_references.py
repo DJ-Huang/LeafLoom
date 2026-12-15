@@ -14,6 +14,7 @@ from vault_rag.remote_webdav import RemoteStorageError, remote_path
 SCHEMA = 'leafloom.attachment-reference.v1'
 MAX_RECORD = 128 * 1024
 MAX_TOTAL = 16 * 1024 * 1024
+MAX_REFERENCES = 50_000
 
 
 def _directory(remote, root, source_id):
@@ -26,9 +27,7 @@ def _check(remote, root, source_id, directory, provider):
         raise ConflictError('Attachment reference namespace changed')
 
 
-def publish(remote, root, source_id, asset_id, provider, *, verified_directories=None):
-    directory = _directory(remote, root, source_id)
-    _check(remote, root, source_id, directory, provider)
+def _reference_payload(remote, root, source_id, asset_id):
     with remote.lock, remote._db(root) as db:
         row = db.execute('SELECT * FROM assets WHERE id=? AND source_id=?', (asset_id, source_id)).fetchone()
         if not row:
@@ -42,7 +41,13 @@ def publish(remote, root, source_id, asset_id, provider, *, verified_directories
         raise ValueError('Attachment reference record is too large')
     if len(aliases) > 512 or len(ids) > 512:
         raise ValueError('Too many attachment reference aliases')
-    key = hashlib.sha256(data).hexdigest()
+    return hashlib.sha256(data).hexdigest(), data
+
+
+def publish(remote, root, source_id, asset_id, provider, *, verified_directories=None):
+    directory = _directory(remote, root, source_id)
+    _check(remote, root, source_id, directory, provider)
+    key, data = _reference_payload(remote, root, source_id, asset_id)
     if verified_directories is None:
         provider.ensure_directory(directory)
     _check(remote, root, source_id, directory, provider)
@@ -60,10 +65,11 @@ def pull(remote, root, source_id, provider):
         if error.code == 'remote_not_found':
             return 0
         raise
-    records = provider.scan(directory, max_files=10000, max_depth=1, prune_reserved=False, read_ignore=False)
-    # Membership records live in a child namespace and are not references.
-    records = [item for item in records
-               if '/' not in item['path'].removeprefix(directory + '/')]
+    # Do not descend into members/: large catalogs used to exhaust the
+    # reference limit before we could filter the unrelated child records.
+    records = [item for item in provider.list_directory(directory) if not item['is_dir']]
+    if len(records) > MAX_REFERENCES:
+        raise RemoteStorageError('directory_count_limit')
     digests = [item['path'].rsplit('/', 1)[-1][:-5] for item in records]
     with remote.lock, remote._db(root) as db:
         cached = {}
@@ -73,20 +79,27 @@ def pull(remote, root, source_id, provider):
                 'SELECT digest,data FROM reference_records WHERE digest IN (' + ','.join('?' for _ in batch) + ')', batch))
     aliases = {}; identities = {}; total = 0
     accepted = {}
-    for item in records:
-        _check(remote, root, source_id, directory, provider)
+    for index, item in enumerate(records):
+        # Cache hits have no I/O. Check the live workspace every bounded
+        # batch, on every cache miss and on both sides of the transaction.
+        if index % 128 == 0:
+            _check(remote, root, source_id, directory, provider)
         name = item['path'].removeprefix(directory + '/')
         if not re.fullmatch(r'[0-9a-f]{64}\.json', name):
             raise ValueError('Unsupported server attachment reference record')
         if item['size'] > MAX_RECORD or total + item['size'] > MAX_TOTAL:
             raise ValueError('Server attachment references exceed the size limit')
         data = cached.get(name[:-5])
-        if data is None or hashlib.sha256(data).hexdigest() != name[:-5]:
+        reusable = data is not None and hashlib.sha256(data).hexdigest() == name[:-5]
+        if not reusable:
+            _check(remote, root, source_id, directory, provider)
             data = provider.read_bytes(item['path'], max_bytes=MAX_RECORD)
+            if hashlib.sha256(data).hexdigest() != name[:-5]:
+                raise ValueError('Server attachment reference checksum mismatch')
+            accepted[name[:-5]] = data
         total += len(data)
-        if len(data) > MAX_RECORD or total > MAX_TOTAL or hashlib.sha256(data).hexdigest() != name[:-5]:
-            raise ValueError('Server attachment reference checksum mismatch')
-        accepted[name[:-5]] = data
+        if len(data) > MAX_RECORD or total > MAX_TOTAL:
+            raise ValueError('Server attachment references exceed the size limit')
         value = json.loads(data)
         if (not isinstance(value, dict) or set(value) != {'schema', 'path', 'aliases', 'asset_ids'} or
                 value['schema'] != SCHEMA or not isinstance(value['path'], str) or

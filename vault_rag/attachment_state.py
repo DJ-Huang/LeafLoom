@@ -54,7 +54,9 @@ def _copy(source, target):
                         raise ValueError('Legacy attachment database needs recovery; original preserved')
                     if source.name == 'manifest.sqlite':
                         tables = {row[0] for row in new.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                        for table in ('cache', 'ranges'):
+                        # A vault-carried legacy manifest cannot authorize
+                        # uploads, deletion or claim recovery on this device.
+                        for table in ('cache', 'ranges', 'managed_policy', 'managed_originals', 'managed_orphans', 'managed_posters'):
                             if table in tables:
                                 new.execute('DELETE FROM ' + table)
                         new.commit()

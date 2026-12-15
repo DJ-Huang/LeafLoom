@@ -153,3 +153,113 @@
 .work-hub-platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .work-hub-choice { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; font-size: 13px; }
 .setting-row-control .work-hub-choice input { flex: none; width: 16px; height: 16px; padding: 0; margin: 0; }
+
+.attachment-verification,.av-manifest{display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}
+.attachment-verification textarea,.av-manifest textarea{display:block;box-sizing:border-box;width:100%;max-width:100%;font:13px/1.5 monospace;resize:vertical}
+.attachment-verification label textarea,.av-manifest textarea{margin-top:6px}
+.attachment-verification select{min-width:0;max-width:100%}
+.av-receipts{list-style:none;padding:0;margin:0;max-height:18rem;overflow:auto}
+.av-receipts li{padding:9px 0;border-top:1px solid var(--line)}
+.av-receipts li:not([data-result=matched]) strong{color:var(--danger)}
+.av-receipts code{font-size:12px}
+
+/* Shared settings workspace: fixed navigation, one scroll surface, readable
+   labels and a stable action row, including under custom palettes. */
+.settings-shell {
+  --settings-pad: clamp(16px, 3vw, 30px);
+  --settings-tint: color-mix(in srgb, var(--sidebar) 56%, var(--paper));
+  --settings-outline: color-mix(in srgb, var(--accent) 35%, var(--line));
+  color:var(--ink);
+}
+.settings-shell .settings-page-heading {
+  align-items:center; padding:23px var(--settings-pad) 20px; background:var(--paper);
+}
+.settings-shell .settings-page-heading h2 {font-size:22px;line-height:1.27;margin:0 0 4px}
+.settings-shell .settings-page-heading p {max-width:65ch;line-height:1.5}
+.settings-shell .settings-page-heading > .icon-button {margin:0;flex-shrink:0}
+.settings-shell .settings-search {border-color:var(--line);min-height:36px}
+.settings-shell .settings-search:focus-within {border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent)}
+.settings-shell .settings-nav nav > button {color:var(--ink-secondary);min-height:37px;line-height:1.4;font-weight:500;overflow-wrap:anywhere}
+.settings-shell .settings-nav nav > button svg {flex-shrink:0}
+.settings-shell .settings-nav nav > button.active {color:var(--accent);font-weight:650;background:color-mix(in srgb,var(--accent) 11%,var(--paper))}
+.settings-shell .settings-nav-label {font-size:12px;margin:19px 9px 8px;letter-spacing:.01em}
+.settings-shell .settings-nav-foot {color:var(--muted);padding-top:16px}
+.settings-shell .settings-scroll {background:var(--settings-tint);padding:18px var(--settings-pad) 26px;scroll-padding:14px}
+.settings-shell .settings-fields > .setting-group {
+  background:var(--paper);border:1px solid var(--line);border-radius:12px;
+  padding:18px 20px;margin:0 0 14px;scroll-margin:2px;overflow-wrap:anywhere;
+}
+.settings-shell .setting-group-heading {margin-bottom:12px;padding-bottom:12px}
+.settings-shell .setting-group-heading h3 {font-size:15px;line-height:1.42;letter-spacing:-.012em}
+.settings-shell .setting-group-heading p {margin-top:5px;line-height:1.55}
+.settings-shell .setting-row {padding:13px 0;gap:18px}
+.settings-shell .setting-row:last-child {padding-bottom:2px}
+.settings-shell .setting-row + .setting-row {border-color:var(--line)}
+.settings-shell .setting-row-label strong {font-weight:600}
+.settings-shell .setting-row-control :is(input,textarea,select) {
+  background:var(--paper);border-color:var(--line);max-width:100%;color:var(--ink)
+}
+.settings-shell .settings-footer {padding-inline:var(--settings-pad);background:var(--paper)}
+.settings-shell :is(.settings-fields,.settings-nav,.settings-footer) :is(button,input,summary,a,textarea,select):focus-visible,
+.settings-shell .setting-group:focus-visible {
+  outline:2px solid var(--accent);outline-offset:2px;
+}
+.settings-shell .status-notice {color:var(--ink-secondary);background:var(--settings-tint);margin:10px 0;align-items:flex-start}
+.settings-shell .status-notice > div {min-width:0}
+.settings-shell .status-notice.error {color:var(--danger, #b33d2a);background:color-mix(in srgb,#d76346 7%,var(--paper));border-color:color-mix(in srgb,#d76346 30%,var(--line))}
+.settings-shell .status-notice.success {color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--paper));border-color:var(--settings-outline)}
+.settings-shell #setting-attachment-automation {border-color:var(--settings-outline)}
+.settings-shell #setting-attachment-storage .setting-group-heading {border:0;padding-bottom:0}
+.settings-shell .attachment-storage-profile {padding:13px 15px;min-width:0;background:var(--paper)}
+.settings-shell .as-server-address {overflow-wrap:anywhere}
+.settings-shell .attachment-storage-heading {flex-wrap:wrap;row-gap:6px}
+.settings-shell .attachment-storage-heading strong {overflow-wrap:anywhere}
+.settings-shell .attachment-storage-heading .subtle {background:var(--settings-tint);border-radius:6px;padding:2px 6px}
+.settings-shell .settings-nav-heading > strong {line-height:1.35}
+.settings-shell .as-jumps {display:flex;gap:6px;margin-bottom:14px}
+@media (max-width:740px) {
+  .settings-shell .settings-page-heading {padding:14px 13px;gap:9px}
+  .settings-shell .settings-page-heading h2 {font-size:18px}
+  .settings-shell .settings-page-heading p {font-size:12px}
+  .settings-shell .settings-scroll {padding:14px 12px 28px}
+  .settings-shell .settings-fields > .setting-group {padding:15px;margin-bottom:12px}
+  .settings-shell .setting-row {gap:8px;align-items:stretch;flex-direction:column}
+  .settings-shell .setting-row-control {width:100%;min-width:0;flex-wrap:wrap}
+  .settings-shell .settings-nav nav > button {padding:12px;min-height:46px;font-size:14px}
+  .settings-shell .as-jumps {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .settings-shell .as-jumps button {min-width:0;line-height:1.4;padding:6px;overflow-wrap:anywhere}
+}
+
+/* Draft paths, permissions and recovery actions have different hit areas. */
+.settings-shell .draft-path {
+  display:flex;align-items:center;gap:6px;width:100%;min-width:0;
+}
+.settings-shell .draft-path input {flex:1 1 auto;min-width:0;width:100%;font:inherit;font-size:13px;padding:8px 10px}
+.settings-shell .draft-path button {min-height:34px;min-width:34px;padding:6px;flex:none}
+.settings-shell .connected-folder-row {width:100%;align-items:center}
+.settings-shell .connected-folder-row .draft-path {flex:1 1 155px}
+.settings-shell #setting-mcp .setting-row {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start
+}
+.settings-shell #setting-mcp .setting-row-control {
+  min-width:0;width:auto;justify-content:flex-end;align-items:center
+}
+.settings-shell #setting-mcp input[type=checkbox] {
+  width:24px;height:24px;flex:none;margin:0;padding:0;accent-color:var(--accent);cursor:pointer
+}
+.settings-shell #setting-mcp input[type=checkbox]:disabled {cursor:not-allowed}
+.settings-shell .skill-location {color:var(--ink-secondary);font-size:13px}
+.settings-shell .skill-location summary {cursor:pointer;padding:9px 0;width:fit-content}
+.settings-shell .skill-location code, .settings-shell .setting-empty code {
+  display:block;max-width:100%;user-select:text;overflow-wrap:anywhere;white-space:pre-wrap;
+  font-size:12px;background:var(--settings-tint);border-radius:var(--radius);padding:10px
+}
+.settings-shell .record-filter input {min-width:0}
+.settings-shell .setting-empty p {font-size:15px;font-weight:600;color:var(--ink)}
+.settings-shell .setting-empty svg {color:var(--accent)}
+@media(max-width:520px){
+ .settings-shell .record-filter {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .settings-shell .record-filter input {grid-column:1/-1;width:100%}
+ .settings-shell .record-filter button:only-of-type {grid-column:1/-1}
+ .settings-shell .record-filter button {min-height:36px}
+}

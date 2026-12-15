@@ -20,6 +20,12 @@ area.setItem(queue(root,'Projects/Pets'),'{invalid');assert.equal(designQueueSta
 area.setItem(queue(root,'Projects/Pets'),'{}');assert.equal(designQueueStatus(root,'Projects/Pets',area),'corrupt');
 area.setItem(queue(root,'Projects/Pets'),'[{"commands":[]}]');assert.equal(designQueueStatus(root,'Projects/Pets',area),'corrupt');
 const forbidden={...area,getItem(){throw new Error('Storage inaccessible');}};assert.equal(designQueueStatus(root,'Projects/Pets',forbidden),'corrupt');
+const legacy=storage();
+for(const dir of ['D:/Outside', 'd:\\Outside', '/Volumes/Detached']){
+ legacy.setItem(queue(root,dir),'[{"id":"old"}]');
+}
+assert.equal(designQueueStatus(root,undefined,legacy),null);
+assert.equal(legacy.length,3);
 const originals=storage();originals.setItem(draft(root,'Old','cat'),'cat-draft');originals.setItem(draft(root,'Old','dog'),'dog-draft');originals.setItem(draft(other,'Old','cat'),'other-root');
 let moved=rekeyDesignSourceDrafts(root,'Old','New',originals);assert.equal(moved.moved,2);assert.equal(moved.retained,0);assert.equal(moved.failed,false);
 assert.equal(originals.getItem(draft(root,'New','cat')),'cat-draft');assert.equal(originals.getItem(draft(root,'Old','cat')),null);assert.equal(originals.getItem(draft(other,'Old','cat')),'other-root');

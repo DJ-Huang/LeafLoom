@@ -1,6 +1,6 @@
 # Your first steps with LeafLoom
 
-[What changed in 0.1.11 and how to upgrade](RELEASE_NOTES_0.1.11.md)
+[What changed in 0.1.12 and how to upgrade](RELEASE_NOTES_0.1.12.md)
 
 Install or update the bundled **LeafLoom skill** from **Settings → Skill**. In a new local Codex chat, use `$leafloom` to search your knowledge, manage project tasks or capture work. For design, it guides you to **Design Studio**. The skill calls the running app directly. Enable local AI reading in **Settings → AI integration**, and enable writing when you want it to save changes.
 
@@ -24,7 +24,7 @@ Open **Help center** in the app sidebar or [visit the online help center](https:
 
 ## Install and open
 
-**Developers:** In a source checkout, double-click `Dev.cmd` on Windows or `Dev.command` on macOS 14+ Apple Silicon; on Mac, `sh Dev.sh` also works in Terminal. Run `chmod +x Dev.command Dev.sh` once if a copied/downloaded checkout loses execute permissions. You can also run `node scripts/dev-desktop.cjs` on either platform. Requires Node 22+ and uv; the first launch installs dependencies. The desktop runs directly from source and frontend edits update automatically. Dev shares the installed app's settings, models, credentials and desktop data, including its configured backend port (18080 by default). Only development dependencies stay in `.cache/desktop-dev/.venv`; Vite uses port 5173. Quit the running app before switching modes. For isolated testing, explicitly set a disposable `VAULT_RAG_HOME`. After Python/Electron edits, use **LeafLoom → Restart LeafLoom** or the tray menu’s **Restart LeafLoom**. See [source development](../DESKTOP.md#source-development).
+**Developers:** In a source checkout, double-click `Dev.cmd` on Windows or `Dev.command` on macOS 14+ Apple Silicon; on Mac, `sh Dev.sh` also works in Terminal. Run `chmod +x Dev.command Dev.sh` once if a copied/downloaded checkout loses execute permissions. You can also run `node scripts/dev-desktop.cjs` on either platform. Requires Node 22.13+ and uv; the first launch installs dependencies. The desktop runs directly from source and frontend edits update automatically. Dev shares the installed app's settings, models, credentials and desktop data, including its configured backend port (18080 by default). Only development dependencies stay in `.cache/desktop-dev/.venv`; Vite uses port 5173. Quit the running app before switching modes. For isolated testing, explicitly set a disposable `VAULT_RAG_HOME`. After Python/Electron edits, use **LeafLoom → Restart LeafLoom** or the tray menu’s **Restart LeafLoom**. See [source development](../DESKTOP.md#source-development).
 
 On macOS, launching through **Dev.command** or **Dev.sh** also shows the LeafLoom logo and name in the Dock. Use **Restart LeafLoom** to reload desktop source and branding changes.
 
@@ -63,7 +63,9 @@ The welcome page follows your system language, with English as fallback. Select 
 
 Choose **Try the demo** to explore fictional notes in a separate folder. You may edit them; returning preserves edits. Each language has its own demo. Choose **Connect your folder** to use an existing Markdown/Obsidian folder instead. LeafLoom keeps original files in place; it is a file editor, so edits you save change those files.
 
-![Welcome](../../assets/screenshots/en/01-welcome.png)
+![Welcome](../../assets/screenshots/en/01-welcome.webp)
+
+In **Settings**, use the undo button beside a changed connected folder, start note, template or daily notes path to restore only that field. Other draft edits stay put. In **Skill**, expand **Install location** to see where the files would go; this does not install anything. In **History → Note versions**, use **Clear filter** to return to all versions. **Empty Trash** appears only for a nonempty Trash and still requires confirmation.
 
 ## Select what to search
 
@@ -75,6 +77,8 @@ Only `.md` and `.txt` are indexed. Images, videos and other attachments remain b
 
 ## Read, write, find and connect
 
+Home separates **Find a file** from knowledge search. **Filter this folder** searches just the entries already shown in that folder. In **Create and import**, choose a destination once and jump to the relevant action. In a calendar month, use the arrow keys to move and Enter to open the day. On a small screen the menu beside database tabs reaches every view. AI shortcuts fill in a draft for review; they do not send it.
+
 1. Open a Markdown note from the sidebar and edit directly on the formatted page. **View source** opens its Markdown text. Ordinary edits autosave; save conflicts keep your draft so you can review and merge.
 2. Use **New note** to write an idea. Add `[[other note]]` to connect it to another note.
 3. Use `Ctrl/⌘+K` to find a file by name. Use **Knowledge search** for questions and keywords in your notes.
@@ -85,7 +89,7 @@ Only `.md` and `.txt` are indexed. Images, videos and other attachments remain b
 Right-click any folder or filename in the top path bar, including **Vault**, to choose **Copy relative path** or **Copy absolute path**. The relative path starts at the connected vault root (`.` for the root); the absolute path uses the service computer's native path separators. Focus a path and press **Shift+F10** for the same menu, or click the current filename/folder name. Copying an ancestor uses that ancestor's path.
 
 ![Reading](../../assets/screenshots/en/03-reading.png)
-![Knowledge search](../../assets/screenshots/en/04-search.png)
+![Knowledge search](../../assets/screenshots/en/04-search.webp)
 ![Knowledge graph](../../assets/screenshots/en/05-graph.png)
 
 ## Write with commands
@@ -116,7 +120,9 @@ Highlights and comments are **user data**, not a disposable index: back up `.vau
 4. To open an existing website or development server, choose **Preview → Open website** and enter its HTTP/HTTPS URL. LeafLoom does not install dependencies or start a backend. A site may refuse embedding or require sign-in.
 5. Open **Design Studio** from the sidebar or a folder's **New design project here** menu. New projects use a managed visual document; existing `1.1.0` projects keep their layer-review tools and can be converted into a separate editable copy. Choose mobile portrait `720×1560`, mobile landscape `1560×720`, desktop `1440×900` or custom page dimensions.
 
-**External projects and sharing.** In the Design Studio project list, choose **Open external project** and select an existing project folder. It opens read-only; choose **Enable editing** in its menu to allow writes to design files, layer transforms and imported assets in that folder. **Remove from list** only unregisters it and leaves disk files intact. Use **Export project package** from the project menu to share a ZIP, then **Import project** on the project list to create an independent copy in the vault without overwriting an existing folder. The ZIP import limit is 512 MiB (2 GiB unpacked).
+**External projects and sharing.** Open an existing project folder with **Open external project**. This opens the original folder in a standalone session. It does not add a project to the vault, populate its recent list, or enroll those files in attachment indexing, dependency checks, uploads or local release. Start read-only; choose **Enable editing** and confirm the folder to save changes to it. Managed document history is local to the device. Reopen the folder manually after restarting. Older outside entries are left untouched, not used as permissions. A vault project still has its normal controls and protects its dependencies.
+
+For a separate vault copy, export a project ZIP from a vault project and choose **Import project**. Imports never overwrite an existing folder. The ZIP limit is 512 MiB (2 GiB unpacked).
 
 **Source** opens the HTML text. Ordinary edits autosave; if an unsaved draft remains, the website view previews it in a temporary origin without saving it. Companion resources still come from disk. HTML remains browsable independently of the selected search folders and is not indexed for knowledge search.
 
@@ -218,6 +224,25 @@ In **Settings → AI connections**, enable full MCP reading for your local AI cl
 Dev and the installed app use the same MCP address and access settings (normally `http://127.0.0.1:18080/mcp`). After upgrading the server or changing its dedicated credential, reload the connection in the client you use. If you use ChatGPT, refresh its plugin tools too. A cached session can still report legacy access even when a fresh connection has full access; check `vault_index_status.capabilities` as well as the tool list.
 
 ## Attachment manager
+
+**Before moving files to a server:** keep the vault, any pending uploads and a separate copy of the server originals **and** metadata. A copied vault can still show working links and previews while the original is missing. In builds with **Settings → Attachment servers → Check server originals**, save the SHA-256 list from the migration preview’s **Details** before executing. On a fresh device, sync the restored server and check the original paths against that saved list. See [cold restore and failure cases](help/attachments.md).
+
+### Which files uploaded by scripts, paste or copy reach the server?
+
+**Available in 0.1.12 or later.** “List updated” and “Lists and metadata synced” are not proof of an original on the server. **Sync now** refreshes the lists and connected product metadata only. Editor paste/drop and attachment manager uploads use the saved destination for new attachments. Sending actual bytes through MCP `vault_files_update` uses the upload path. Writing a note link via `/leafloom`, copying a file onto disk or indexing a folder does not call that path.
+
+**Which formats can upload automatically?** The managed folder and approved linked-media folders support: AAC AVI AVIF BMP FLAC GIF JPEG JPG M4A M4V MOV MP3 MP4 OGG PDF PNG TIF TIFF WAV WEBM WEBP. The managed folder also supports: 7Z BZ2 DOC DOCX EPUB GZ ICO ODP ODS ODT OTF PPT PPTX RAR TAR TTF WOFF WOFF2 XLS XLSX ZIP. Type settings can narrow this list, not extend it. Custom formats, SVG and UnityPackage are not queued automatically. Outside the managed folder, use an explicit note path. A basename match by guesswork, code sample, external URL or plain-text path does not qualify. Upload eligibility does not imply eligibility for local release. A second possible reference, such as an unresolved short link, a CSS URL or a filename in a .txt note or .base record, can prevent local release but never authorizes an upload.
+
+**Reading progress.** In the top right of **Attachments**, the upper line tracks automatic original uploads; the lower line tracks lists and metadata. Select it for the current file, queue, conflicts and **Retry failed uploads**. The bar counts verified files in this batch, not bytes or all files in the vault. Only a successful read-back and saved link count. Scans have no percentage; a failed upload is not a success, even after restart. **Sync now** only refreshes lists and metadata. Keep backups: a local preview cannot replace a server original.
+
+1. Back up the notes, local originals, server originals and server metadata separately. In **Settings → Attachment servers**, save and connect WebDAV or SMB and check the destination for new attachments. **Automatic original uploads** is off by default. Consent is per vault on this device. Do not enable competing writers on multiple computers sharing a synced folder.
+2. Check the destination in the top card and choose **Set up auto-upload**. This opens **Confirm upload scope** and does not upload anything. The additional folders can stay closed and empty. The managed folder (usually `_attachments`) includes only safe migration formats allowed in your type settings. Optionally enter up to 16 additional vault-relative folders, one per line. In these folders only images, audio, video and PDFs explicitly linked from Markdown notes qualify, e.g. `![[Media/diagram.png]]` or `![chart](../Media/diagram.png)`. No basename guessing. Hidden paths, filesystem links, caches, mapped server copies, protected HTML, design and source project dependencies are excluded. Preview uploads nothing; zero candidates is not evidence of a server copy.
+3. Review paths, sizes and counts. **Confirm auto-upload** can start watching for new files even with no backlog. Leave the existing-files box unchecked to start with new files only. Check it to include the reviewed backlog. While the app is running, checks occur about once a minute. Files must settle for at least 45 seconds. The default batch is eight files per minute, adjustable from 1–32. This limits file count, not bandwidth. The app rechecks eligibility, destination and credentials. The queue survives restart. Scripts should write to a temporary filename and rename it atomically when complete.
+4. **Local original queue** distinguishes queued, retry, conflict and retained states. If disconnected, reconnect and test the connection rather than creating another migration. A partial object is never overwritten or deleted. After prefix verification the retry uses a new object with the same logical ID, and this device excludes the abandoned fragment from scans. Review destination or credential changes before resuming. On a same-path edit, back up both versions, give the new file a unique name and update the note. An old receipt cannot release or replace new bytes. Pause stops transfers and timed removal but does not discard approved pending work.
+5. **Automatically release idle local copies of images, videos and PDFs** is separate and off by default. Choose 1–3650 days (default 30), counted from the latest of upload verification, opening the original in LeafLoom and a local edit. Only queue-managed files in the managed folder with one resolved note reference qualify. The app verifies the server SHA-256, membership, original link, local version, readers and a separate usable preview again. The image limit is the smaller of the disk cache budget and 64 MiB. For video (MP4, M4V, MOV, WebM or AVI) or a PDF up to 32 MiB, keep LeafLoom open to decode an actual frame or first page. Both require correct server reads at the beginning and end. If the codec is unavailable, the preview is blank, verification fails or the file has multiple references, is offline, changed, busy or outside the managed folder, the local original stays.
+6. The device keeps a WebP preview (long edge up to 256 px) outside the vault. It **never substitutes a thumbnail at the original path**. Reopening the unchanged link in LeafLoom requires connectivity, rehydrates the original and restarts retention without uploading it again. Other Markdown readers or folder sync tools may see the file as deleted, and their reads are not reliably tracked. Keep removal off when relying on them. Ordinary on-demand downloads still follow cache limits; manual migration removes verified local originals. Neither is a backup.
+
+**Can’t start?** Open **Upload settings** in the Attachments progress panel or **Original upload settings** in Downloads. A successful connection test checks the server, not the local scope. For an invalid extra folder, correct the indicated entry or clear the extra folders and review again. For a project blocker, check the indicated vault-relative source, encoding, size and read access. Do not remove a project or disable safety checks just to start. A changed target, local file or expired 15-minute review requires another review. No failed review enables uploads.
 
 ### Attachment servers and automatic sync
 

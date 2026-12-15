@@ -10,7 +10,7 @@
 
 **[Help center](https://dj-huang.github.io/LeafLoom/docs/en/)** · Searchable guides for notes, attachments, Design Studio, AI connections and recovery.
 
-**[New in 0.1.11 — attachment sync and video embeds](docs/en/RELEASE_NOTES_0.1.11.md)**
+**[New in 0.1.12 — verified originals and a clearer workspace](docs/en/RELEASE_NOTES_0.1.12.md)**
 
 Turn scattered notes, project docs and saved webpages into a connected knowledge base. **LeafLoom is an open-source, local-first knowledge management workspace and personal wiki** for Markdown and HTML, with source-linked search, a knowledge graph, MCP, Skills, AI Chat and ChatGPT integration.
 
@@ -22,7 +22,7 @@ Check [supported systems and signing status](#get-started) before installing.
 
 [Get started](#get-started) · [Connect ChatGPT](#your-local-knowledge-in-chatgpt) · [MCP, Skills & AI Chat](#ai-connections) · [User guide](docs/en/GUIDE.md) · [Documentation](docs/README.md)
 
-![LeafLoom welcome screen: choose a language, open a folder or try the demo](assets/screenshots/en/01-welcome.png)
+![LeafLoom welcome screen: choose a language, open a folder or try the demo](assets/screenshots/en/01-welcome.webp)
 
 **Calendar notebook:** plan your days, share daily notes, link database tasks, sync plans across computers and receive reminders. [Guide](docs/en/GUIDE.md#calendar-notebook).
 
@@ -55,9 +55,7 @@ Keep a research library, build a project wiki, collect reading notes, or give yo
 
 [Open ChatGPT](https://chatgpt.com/) · [Add a connection in ChatGPT Plugins](https://chatgpt.com/plugins) · [Official Tunnel setup guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
 
-![Illustration of Chat selected with the LeafLoom plugin in the conversation composer](assets/promo/leafloom-chatgpt.png)
-
-*Illustrative Chat experience; the settings below are captured from the actual desktop app.*
+[ChatGPT composer illustration (not a live connection)](assets/promo/leafloom-chatgpt.png)
 
 ### Connect once, start with the app
 
@@ -67,7 +65,7 @@ Before starting, you need an existing OpenAI Tunnel, its runtime App Key and a C
 2. In ChatGPT, add a custom MCP server, choose **Tunnel**, enter the same Tunnel ID and select **No authentication**. Install the connection and select **LeafLoom** in your chat. The Tunnel must be associated with your ChatGPT workspace, which must allow custom MCP connections; see the [official setup guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels).
 3. Ask, for example: “Find my notes about this topic and show the sources.” Choose your searchable folders in LeafLoom first; no folders are indexed by default.
 
-![LeafLoom desktop settings for ChatGPT connection: Tunnel ID, encrypted App Key, automatic connection and connection status](assets/screenshots/en/showcase-chatgpt-settings.png)
+![LeafLoom desktop settings for ChatGPT connection: Tunnel ID, encrypted App Key, automatic connection and connection status](assets/screenshots/en/showcase-chatgpt-settings.webp)
 
 The App Key is encrypted by the operating system. Connections start with LeafLoom, continue while the window is closed to the tray, and stop when you quit. **Disconnect** disables automatic connection until you enable it again. Notes stay on your computer; requested tool results are sent to ChatGPT.
 
@@ -96,43 +94,51 @@ Try the built-in [learning studio](vault_rag/examples/en) from **Try the demo** 
 
 Edit directly on the formatted page: use `/` commands, drag blocks, edit tables, and paste screenshots or drop attachments. Switch to Markdown source with shared undo history; unchanged source and properties are preserved. Ordinary edits autosave, while AI drafts require manual saving. [Markdown editing guide](docs/en/GUIDE.md#write-with-commands).
 
-![Markdown project brief with a table, tasks, linked notes and document outline](assets/screenshots/en/showcase-markdown.png)
+![Markdown project brief with a table, tasks, linked notes and document outline](assets/screenshots/en/showcase-markdown.webp)
 
 ### See how your ideas connect
 
 Follow a backlink to the idea behind a decision, or explore the graph to discover a connection you had forgotten. The starter vault shows real links across concepts, projects, reading notes and journals.
 
-![Knowledge graph of the connected learning studio](assets/screenshots/en/showcase-graph.png)
+![Knowledge graph of the connected learning studio](assets/screenshots/en/showcase-graph.webp)
 
 ### Think alongside your notes with AI Chat
 
 Keep the current note beside a conversation and follow references back to the source. This screenshot uses an explicitly labeled fictional conversation; no external AI was called.
 
-![AI Chat beside a reading project, with references to related notes](assets/screenshots/en/showcase-ai.png)
+![AI Chat beside a reading project, with references to related notes](assets/screenshots/en/showcase-ai.webp)
 
 ### Open local HTML inside your workspace
 
 Open a local `.html` or `.htm` file, confirm its project folder once, and run the website with its companion styles, scripts and resources. Use project navigation, downloads, optional SPA routing, or open an existing HTTP/HTTPS site or development server from **Preview**. [HTML project guide](docs/en/GUIDE.md#open-html-projects-websites-and-design-studio). The HTML reading room below is included in the demo.
 
-![Local HTML reading room previewed inside LeafLoom](assets/screenshots/en/showcase-html.png)
+![Local HTML reading room previewed inside LeafLoom](assets/screenshots/en/showcase-html.webp)
 
 ### Work hub Skill
 
 Keep work records, local tasks and reports across projects. Configure office-platform preferences and connect Feishu when needed; platforms marked as not integrated are not available for collection or sync. [Work hub guide](docs/WORK_HUB.md). The image shows the actual settings panel.
 
-![Work hub source and office-platform settings, with unintegrated platforms labeled](assets/screenshots/en/showcase-workhub.jpg)
+![Work hub source and office-platform settings, with unintegrated platforms labeled](assets/screenshots/en/showcase-workhub.webp)
 
 ### Design Studio
 
+Choose **Open external project** for a standalone session, not a new vault entry. The project starts read-only. **Enable editing** explicitly to save to its original folder. The vault’s attachment rules do not apply.
+
 Start from a blank board or a built-in template, organize pages and layers, and export an independent HTML project. The screenshot shows the actual new-project template picker. [Design Studio guide](docs/en/help/design-studio.md).
 
-![Design Studio new-project dialog with blank project and built-in templates](assets/screenshots/en/showcase-studio.jpg)
+![Design Studio new-project dialog with blank project and built-in templates](assets/screenshots/en/showcase-studio.webp)
 
 ### Attachment management
 
-Browse and search local files and configured servers, organize files into groups, and preview or download originals. Select the groups available for AI asset search. This demo library uses built-in template assets. [Attachment guide](docs/en/help/attachments.md).
+Browse and search local files and configured servers, organize files into groups, and preview or download originals. Select the groups available for AI asset search. The screenshot uses fictional assets. [Attachment guide](docs/en/help/attachments.md).
 
-![Demo images and assets in attachment management](assets/screenshots/en/showcase-attachments.jpg)
+![Demo images and assets in attachment management](assets/screenshots/en/showcase-attachments.webp)
+
+Review original uploads before enabling them. Existing files and optional local-space release need separate consent. The Downloads page brings delivered and saved files together.
+
+![Auto-upload setup showing the saved server and the review button](assets/screenshots/en/showcase-originals.webp)
+
+![Downloads workspace showing fictional deliveries and files](assets/screenshots/en/showcase-downloads.webp)
 
 ## Get started
 
@@ -169,7 +175,7 @@ cd LeafLoom
 ```
 
 1. Download or clone this repository into a writable local folder.
-2. Install Node 22+ (with npm) and uv. Windows 10/11 x64: double-click `Dev.cmd`. macOS 14+ Apple Silicon: double-click `Dev.command` or run `sh Dev.sh`.
+2. Install Node 22.13+ (with npm) and uv. Windows 10/11 x64: double-click `Dev.cmd`. macOS 14+ Apple Silicon: double-click `Dev.command` or run `sh Dev.sh`.
 3. First launch prepares a separate Python environment and dependencies, then opens the source desktop with automatic frontend updates. Dev shares the installed app's user settings, models and data. Only development dependencies stay in `.cache/desktop-dev/.venv`. Quit the running app before switching modes. The local search model is prepared only when requested in settings.
 4. Choose a language, try the fictional demo or connect your folder, then explicitly select what to search.
 

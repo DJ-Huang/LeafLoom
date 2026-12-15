@@ -49,8 +49,8 @@ def plan(config: LocalConfig, websites: HtmlProjects) -> dict:
     folder_key = path_key(folder)
     print('  walking vault…', flush=True)
     paths = {p.relative_to(config.root).as_posix() for p in files.walk(strict=True)}
-    print(f'  {len(paths)} files, {sum(1 for p in websites.projects if p.get("vault")==root)} projects', flush=True)
-    projects = [dict(p) for p in websites.projects if p.get('vault') == root]
+    projects = websites.list(root)['projects']
+    print(f'  {len(paths)} files, {len(projects)} projects', flush=True)
     reserved = {path_key(p) for p in paths}
     moves: list[dict] = []
     registry: list[dict] = []

@@ -7,9 +7,12 @@ const assert = require('node:assert/strict');
 const base = process.env.LEAFLOOM_DEMO_URL || 'http://127.0.0.1:18089';
 assert.equal(base, 'http://127.0.0.1:18089', 'Only the isolated promo fixture is permitted');
 const locales = ['en', 'zh-CN', 'ja'];
+const outputRoot = path.resolve(process.env.LEAFLOOM_SCREENSHOTS_DIR || 'assets/screenshots');
 
 async function main() {
-  const browser = await chromium.launch({headless: true, channel: process.env.LEAFLOOM_BROWSER_CHANNEL || 'chrome'});
+  const browser = await chromium.launch({headless: true, ...(process.env.CHROMIUM_PATH
+    ? {executablePath: process.env.CHROMIUM_PATH}
+    : {channel: process.env.LEAFLOOM_BROWSER_CHANNEL || 'chrome'})});
   const errors = [], captures = [];
   try {
     for (const locale of locales) {
@@ -54,14 +57,17 @@ async function main() {
         const visible = await page.locator('body').innerText();
         assert(!/\/(?:Users|home|private|var\/folders)\/|auth-token|Bearer\s+[a-f0-9]{20}/i.test(visible), 'Private path or token in screenshot');
         assert(!(await page.locator('.index-status').innerText()).includes(text('请先在网页关联一个本地目录')), 'Demo initialization has not settled');
-        const output = path.resolve('assets/screenshots', locale, name + '.png');
+        assert.equal(await page.locator('html').getAttribute('lang'), locale);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+        const output = path.join(outputRoot, locale, name + '.png');
+        fs.mkdirSync(path.dirname(output), {recursive: true});
         await page.screenshot({path: output, animations: 'disabled'});
         captures.push(locale + '/' + name + '.png');
       };
 
       await openProject();
       await page.getByRole('button', {name: text('文档信息'), exact: true}).click();
-      assert.equal(await page.locator('.document:visible .markdown table tbody tr').count(), 3);
+      assert.equal(await page.locator('.document:visible .markdown table tbody tr:has(td)').count(), 3);
       assert.equal(await page.locator('.document:visible .markdown table a').count(), 3);
       assert.equal(await page.locator('.document:visible .markdown input[type=checkbox]').count(), 4);
       await shot('showcase-markdown');
@@ -87,14 +93,22 @@ async function main() {
       await page.getByRole('button', {name: text('关闭 AI 面板'), exact: true}).click();
 
       await open(fixture.showcase.html);
-      await expand('Web');
-      await page.locator('.directory-tree .tree-label').filter({hasText: 'index.html'}).click();
-      const frame = page.frameLocator('.html-preview-frame');
+      const register = page.getByRole('button', {name: text('保存并打开'), exact: true});
+      if (await register.isVisible()) await register.click();
+      const frame = page.frameLocator('.html-preview-frame').frameLocator('iframe');
       await frame.locator('h1').waitFor();
       await frame.locator('svg').waitFor();
       assert.equal(await frame.locator('.cards section').count(), 3);
       assert(await frame.locator('body').evaluate(element => getComputedStyle(element).backgroundColor) === 'rgb(250, 248, 241)', 'Local HTML companion stylesheet did not load');
       await shot('showcase-html');
+
+      await page.getByRole('button', {name: text('知识检索'), exact: true}).click();
+      const search = page.getByRole('textbox', {name: text('检索知识'), exact: true});
+      await search.fill(fixture.query);
+      await page.getByRole('button', {name: text('检索'), exact: true}).click();
+      await page.locator('.search-result').first().waitFor({timeout: 20000});
+      assert(await page.locator('.search-result').count() > 0, 'Knowledge search demo returned no notes');
+      await shot('04-search');
       await context.close();
     }
     assert.deepEqual(errors, []);

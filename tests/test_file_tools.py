@@ -374,7 +374,7 @@ class FileToolsTests(unittest.TestCase):
             progress(1)
             stream.write(b'x')
         with patch('vault_rag.file_operations.download_file', side_effect=fetch):
-            job = self.call('upload', write=True, source='files', files=[dict(file_id='file-x', download_url='https://files.example/signed')])
+            job = self.call('upload', write=True, source='files', files=[dict(file_id='file-x', mime_type='image/png', download_url='https://files.example/signed')])
             self.assertTrue(started.wait(2))
             self.access.configure('local', enabled=True, write=False)
             release.set()

@@ -215,6 +215,16 @@ def design_router(studio, feishu=None):
         body = await request.json(); guard(body)
         return await run(body, workspace.register_external, body['path'])
 
+    @router.get('/external/image')
+    async def external_image(request: Request, directory: str, image: str):
+        from vault_rag.http_cache import conditional_file
+        target = await asyncio.to_thread(documents.standalone_image, directory, image)
+        return conditional_file(target, request, headers={
+            'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+            'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+            'Cross-Origin-Resource-Policy': 'same-origin',
+        })
+
     @router.post('/external/enable')
     async def enable_external(request: Request):
         body = await request.json(); guard(body)

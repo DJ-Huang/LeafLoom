@@ -2,7 +2,8 @@ import {Diagnostic} from './i18n';
 import {t,useLocale} from './i18n';
 import React,{useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {BookOpen,X,FileText,AlertTriangle} from 'lucide-react';
+import {RefreshCw,X,FileText,AlertTriangle} from 'lucide-react';
+import {Logo} from './brand';
 export class LazyBoundary extends React.Component<{children:React.ReactNode},{failed:boolean}>{
  state={failed:false};
  static getDerivedStateFromError(){return {failed:true};}
@@ -44,4 +45,18 @@ export function FormDialog({title,description,fields=[],submitLabel=t("保存"),
  </form></Modal>;
 }
 export function LoadingShell({error,onRetry}:{error:string,onRetry:()=>void}){
- useLocale();return <div className="app" aria-busy="true"><aside className="sidebar"><div className="brand"><BookOpen size={24}/><strong>{t("本地知识库")}</strong></div><div className="skeleton"/><div className="skeleton"/><div className="skeleton"/></aside><main className="main"><div className="tabs">{t("概览")}</div><div className="dashboard"><h1>{t("本地知识库")}</h1><p role="status">{error||t("正在读取目录设置…")}</p>{error&&<button onClick={onRetry}>{t("重新连接")}</button>}<div className="skeleton"/><div className="skeleton"/></div></main></div>;}
+ useLocale();
+ return <div className="app startup-state" aria-busy={!error}>
+  <main className="main">
+   <section className="dashboard" aria-labelledby="startup-title">
+    <div className="startup-brand"><Logo size={36}/><strong>{t("本地知识库")}</strong></div>
+    <h1 id="startup-title" role={error?'alert':'status'}>{t(error?'ui.connectTitle':'正在读取目录设置…')}</h1>
+    {error?<>
+     <p>{t('ui.connectHelp')}</p>
+     <button className="primary" onClick={onRetry}><RefreshCw size={15}/>{t("重新连接")}</button>
+     <details><summary>{t('诊断详情')}</summary><pre>{t(error)}</pre></details>
+    </>:<div className="skeleton" aria-hidden="true"/>}
+   </section>
+  </main>
+ </div>;
+}

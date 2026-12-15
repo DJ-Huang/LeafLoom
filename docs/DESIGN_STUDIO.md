@@ -5,7 +5,16 @@ page, import artwork, arrange elements, reuse a component or embedded page, add
 animation or JavaScript, and export a ZIP. Human edits and AI edits share the
 same versioned document and persistent undo history.
 
-The project home groups designs by directory and provides search, favorites,
+**Open external project** opens the original directory without registering it
+in the vault. It starts read-only. Confirm **Enable editing** to write there
+for this app session; managed-document undo history lives in a separate,
+device-local store. It does not change the project's ID or populate the vault's
+history, shared library, recents or trash. Close and restart to end the grant.
+Selecting another vault also ends it. Old external registrations are inert:
+no directory scan or file removal is needed. Confirmed imports remain distinct
+from opening a project in place.
+
+The project home groups vault designs by directory and provides search, favorites,
 recents, rename, copy, move, archive, and a recoverable recycle bin. Project
 management and shared-library changes have a workspace history. Page and element
 edits use a separate project history.

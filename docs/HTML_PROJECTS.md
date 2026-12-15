@@ -6,6 +6,12 @@ The App keeps a small native adapter for windows, tray, startup and system dialo
 
 ## Opening a project
 
+A Design Studio folder explicitly opened outside the vault uses a temporary
+preview identity. It never enters the saved HTML registry. Previously saved
+outside entries confer no access and are not used to discover dependencies.
+Open the folder directly again after restarting. Keep the project files and
+existing settings; no migration, registry deletion or server reset is needed.
+
 Open an HTML file and confirm its project folder once. Paths are relative to the
 connected knowledge folder; an empty project folder means its root. Select a
 parent folder when the website needs resources outside the entry file's folder.

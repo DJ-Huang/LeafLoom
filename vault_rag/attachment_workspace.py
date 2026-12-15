@@ -16,9 +16,19 @@ import warnings
 import zipfile
 
 from vault_rag.local_state import ConflictError, atomic_write, relative
+from vault_rag.attachment_media_posters import FORMATS
 from vault_rag.attachment_migrations import ASSETS, SOURCE_MARKERS, SOURCE_RESOURCE_TYPES
 from vault_rag.attachment_references import OPAQUE_RESOURCE_TYPES, discover_project_dependencies
+from vault_rag.design_locations import vault_projects
 from vault_rag.remote_webdav import RemoteStorageError
+
+
+def remote_thumbnail(files, root, asset_id, etag, size, mtime, generation):
+    identity = [root, asset_id, etag, size, mtime]
+    if generation:
+        identity.append(generation)
+    key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+    return files.state_path('remote-attachment-thumbnails', key + '.webp')
 
 
 class AttachmentWorkspace:
@@ -41,7 +51,7 @@ class AttachmentWorkspace:
             paths={p.relative_to(files.config.root).as_posix() for p in files.walk(strict=True)}
             scopes={p.rpartition('/')[0] for p in paths if Path(p).suffix.lower() in {'.html','.htm'}|SOURCE_RESOURCE_TYPES or PurePosixPath(p).name in SOURCE_MARKERS}
             if self.migrations.websites:
-                scopes.update(p['directory'] for p in self.migrations.websites.projects if p['vault']==root)
+                scopes.update(p['directory'] for p in vault_projects(self.migrations.websites.projects,root,files.config))
             sources={p for p in paths if Path(p).suffix.lower() not in OPAQUE_RESOURCE_TYPES|{'.md','.markdown'}}
             protected=discover_project_dependencies(files,paths,scopes,reference_sources=sources)['protected']
             protected.update(p for p in paths if Path(p).suffix.lower() not in ASSETS)
@@ -99,6 +109,14 @@ class AttachmentWorkspace:
     def _thumbnail(self,root,path):
         import io
         files=self.files(root);path=relative(path);source=files.config.path_for(path)
+        if self.remote and Path(path).suffix.lower() in FORMATS:
+            item = self.remote.stat(root, path=path)
+            if not item.get('managed_local_override') and item.get('source') == 'remote':
+                poster = self.remote.managed.posters.cached(root, item['asset_id'])
+                if poster:
+                    self.migrations._guard(root)
+                    return poster[0]
+            raise FileNotFoundError('A verified media preview is not available')
         if Path(path).suffix.lower() not in {'.png','.jpg','.jpeg','.gif','.webp','.bmp','.tif','.tiff','.avif'}:
             raise ValueError('Thumbnail format is unsupported')
         remote=False
@@ -108,13 +126,11 @@ class AttachmentWorkspace:
         if self.remote:
             try:item=self.remote.stat(root,path=path)
             except FileNotFoundError:item=None
-            if item and item.get('storage_id',item.get('source_id','local'))!='local':
+            if item and not item.get('managed_local_override') and item.get('storage_id',item.get('source_id','local'))!='local':
                 if item.get('state')=='missing':raise RemoteStorageError('remote_asset_missing','missing')
                 if item['size']>64*1024*1024:raise ValueError('Image is too large for a thumbnail')
-                identity=[root,item['asset_id'],item.get('etag'),item['size'],item.get('mtime')]
-                if item.get('content_generation',0):identity.append(item['content_generation'])
-                key=hashlib.sha256(json.dumps(identity).encode()).hexdigest()
-                target=files.state_path('remote-attachment-thumbnails',key+'.webp')
+                target=remote_thumbnail(files,root,item['asset_id'],item.get('etag'),item['size'],
+                                        item.get('mtime'),item.get('content_generation',0))
                 if target.is_file():
                     self.remote.queue_preview_check(root,item['asset_id'],item.get('last_verified',0))
                     self.migrations._guard(root);self.config.path_for(path)

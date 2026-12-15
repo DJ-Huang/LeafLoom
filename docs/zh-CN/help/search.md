@@ -18,7 +18,7 @@
 6. 首页清单可手动标记完成，也可关闭；侧栏 **新手指南** 可重新打开。
 
 ![阅读](../../../assets/screenshots/zh-CN/03-reading.png)
-![检索](../../../assets/screenshots/zh-CN/04-search.png)
+![检索](../../../assets/screenshots/zh-CN/04-search.webp)
 ![图谱](../../../assets/screenshots/zh-CN/05-graph.png)
 
 ## 完成后的表现

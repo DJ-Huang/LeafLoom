@@ -25,6 +25,7 @@ class Page(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.ids = set()
         self.references = []
+        self.screenshots = []
         self.language = None
         self.feed(content)
 
@@ -34,7 +35,9 @@ class Page(HTMLParser):
             self.ids.add(attrs["id"])
         if tag == "html":
             self.language = attrs.get("lang")
-        for key in ("href", "src"):
+        if tag == "img" and attrs.get("src", "").endswith(".webp"):
+            self.screenshots.append((attrs["src"], attrs.get("alt", "")))
+        for key in ("href", "src", "poster"):
             if key in attrs:
                 self.references.append(attrs[key])
 
@@ -51,17 +54,23 @@ class WebsiteTests(unittest.TestCase):
                 self.assertNotIn("{{", content)
                 self.assertIn('more-feature-grid', content)
                 self.assertIn('WorkHub Skill', content)
-                for shot in ('workhub', 'studio', 'attachments'):
-                    self.assertIn(f'/LeafLoom/assets/{lang}/showcase-{shot}.jpg', content)
+                self.assertEqual({src for src, _ in page.screenshots},
+                                 {f'/LeafLoom/assets/{lang}/{shot}.webp' for shot in site.SHOTS})
+                for src, alt in page.screenshots:
+                    self.assertTrue(alt.strip(), src)
+                    image = (output / src.removeprefix("/LeafLoom/")).read_bytes()
+                    self.assertEqual(image[:4], b"RIFF")
+                    self.assertEqual(image[8:12], b"WEBP")
+                    self.assertLessEqual(len(image), 160_000, src)
                 self.assertIn(f'/LeafLoom/docs/{lang}/design-studio/', content)
                 self.assertIn(f'/LeafLoom/docs/{lang}/attachments/', content)
                 self.assertIn('LeafLoom/blob/main/leafloom/SKILL.md', content)
-                self.assertIn(f"/LeafLoom/assets/{lang}/showcase-markdown.png", content)
+                self.assertIn(f"/LeafLoom/assets/{lang}/showcase-markdown.webp", content)
                 self.assertIn("LeafLoom-1.2.3-windows-x64-setup.exe", content)
                 self.assertIn("LeafLoom-1.2.3-macos-arm64.dmg", content)
                 self.assertIn('aria-current="page"', content)
                 self.assertIn('<video class="hero-shot" controls playsinline preload="none"', content)
-                self.assertIn(f'poster="/LeafLoom/assets/{lang}/showcase-markdown.png"', content)
+                self.assertIn(f'poster="/LeafLoom/assets/{lang}/showcase-markdown.webp"', content)
                 self.assertIn('<source src="/LeafLoom/assets/leafloom-en.mp4" type="video/mp4">', content)
                 self.assertNotIn("autoplay", content)
                 self.assertEqual((output / "assets/leafloom-en.mp4").read_bytes(),
@@ -83,6 +92,25 @@ class WebsiteTests(unittest.TestCase):
             self.assertEqual(urls[:6], [site.DEFAULT_URL + page for _, route, _ in site.LANGUAGES.values() for page in (route, route + "about/")])
             self.assertEqual(len(urls), 6 + 3 * (1 + len(site.Documentation(site.DEFAULT_URL).slugs)))
             self.assertIn(site.DEFAULT_URL + "docs/zh-CN/", urls)
+
+    def test_new_language_screenshots_are_distinct_and_do_not_choose_the_installer_tag(self):
+        release = fixture()
+        release["tag_name"] = "v0.1.11"
+        for asset in release["assets"]:
+            for field in ("name", "browser_download_url"):
+                asset[field] = asset[field].replace("1.2.3", "0.1.11")
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            site.build(output, release)
+            for shot in site.SHOTS:
+                assets = [(output / "assets" / lang / (shot + ".webp")).read_bytes()
+                          for lang in site.LANGUAGES]
+                self.assertEqual(len(set(assets)), len(site.LANGUAGES), shot)
+            for _, route, _ in site.LANGUAGES.values():
+                content = (output / route / "index.html").read_text(encoding="utf-8")
+                self.assertIn("v0.1.11/LeafLoom-0.1.11-windows-x64-setup.exe", content)
+                self.assertIn("v0.1.11/LeafLoom-0.1.11-macos-arm64.dmg", content)
+                self.assertNotIn("releases/download/v0.1.12/", content)
 
     def test_missing_platform_does_not_offer_another_versions_installer(self):
         release = fixture()

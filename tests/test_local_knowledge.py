@@ -175,7 +175,7 @@ class LocalKnowledgeTests(unittest.TestCase):
             self.assertEqual(client.post('/api/html-preview',json={},headers=headers).status_code,400)
             self.assertEqual(client.post('/api/html-preview',json={**payload,'root':'/other'},headers=headers).status_code,409)
             # Restarted processes cannot recover in-memory preview credentials.
-            restarted=create_app(self.config,self.runtime,start_background=False)
+            restarted=create_app(self.config,start_background=False)
             with TestClient(restarted,base_url='http://127.0.0.1:18080') as fresh:
                 self.assertEqual(fresh.get(url).status_code,410)
             other=self.home/'other';other.mkdir();self.config.save({'root':str(other)})

@@ -86,7 +86,7 @@ installers remain in the state directory until removed by the user.
 
 On macOS, the Dev launcher prepares a cached `LeafLoom.app` under `.cache/desktop-dev/apps/`, with the LeafLoom Dock name and logo. It copies the npm Electron runtime, updates bundle metadata and the icon, and applies a local ad-hoc signature. Electron or logo changes prepare a new cached copy; source edits still use the same hot-update workflow. Use **Restart LeafLoom** to pick up branding changes.
 
-Install Node 22+ (with npm) and uv, then double-click **Dev.cmd** on Windows or **Dev.command** on macOS 14+ Apple Silicon, at the repository root. On Mac, you can also run `sh Dev.sh` in Terminal; the Mac entry points include standard Homebrew and uv user locations in PATH. If a downloaded/copied checkout loses execute permissions, run `chmod +x Dev.command Dev.sh` once before double-clicking. Alternatively, run `node scripts/dev-desktop.cjs` on either supported platform. No installer build is required. The first launch needs network access to install the locked Python dependencies and missing npm dependencies; subsequent launches reuse them. After npm lockfile changes, run `npm ci --prefix web` / `npm ci --prefix desktop` for the affected directory.
+Install Node 22.13+ (with npm) and uv, then double-click **Dev.cmd** on Windows or **Dev.command** on macOS 14+ Apple Silicon, at the repository root. On Mac, you can also run `sh Dev.sh` in Terminal; the Mac entry points include standard Homebrew and uv user locations in PATH. If a downloaded/copied checkout loses execute permissions, run `chmod +x Dev.command Dev.sh` once before double-clicking. Alternatively, run `node scripts/dev-desktop.cjs` on either supported platform. No installer build is required. The first launch needs network access to install the locked Python dependencies and missing npm dependencies; subsequent launches reuse them. After npm lockfile changes, run `npm ci --prefix web` / `npm ci --prefix desktop` for the affected directory.
 
 Use **Dev** for source desktop work with hot updates. Stop Dev through its own tray/menu-bar **Quit** or Ctrl+C in its terminal. Installed applications manage their own startup, shutdown and updates.
 
@@ -111,7 +111,7 @@ file API and `/mcp` remain on that one backend. This launcher alone defaults to
 port, credentials or tunnel settings, and merging this support does not require
 changing an existing `http://127.0.0.1:18080/mcp` client address.
 
-Install Node 22+ (with npm), uv and Python 3.12+, then run these commands from the
+Install Node 22.13+ (with npm), uv and Python 3.12+, then run these commands from the
 repository root. On a fresh checkout, create the static directory before editable
 Python installation; Vite supplies the frontend, so a production build is not
 required. These examples use a Unix shell and a disposable development state path.
@@ -166,7 +166,7 @@ Vite separately. Frontend edits use HMR; Python edits require a backend restart.
 ## Build on the target OS
 
 Build Windows on Windows x64, and Mac on Apple Silicon macOS. Build machines need
-Node 22+, Python 3.12+, the uv version pinned in `scripts/runtimes.json`, and native
+Node 22.13+, Python 3.12+, the uv version pinned in `scripts/runtimes.json`, and native
 platform signing tools for signed releases. Use `--uv PATH` if the default uv is
 another version.
 

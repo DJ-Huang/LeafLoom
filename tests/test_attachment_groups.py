@@ -24,6 +24,18 @@ class AttachmentGroupTests(unittest.TestCase):
         self.addCleanup(manager.stop)
         return manager
 
+    def test_worker_recovers_when_a_linked_volume_returns(self):
+        from unittest.mock import Mock, PropertyMock
+        manager = self.manager()
+        remote = Mock()
+        type(remote.config).root = PropertyMock(side_effect=[ValueError('unlinked'), OSError('missing'), self.root])
+        remote._files.return_value.state_path.return_value.exists.return_value = True
+        with (patch.object(manager, 'remote', remote), patch.object(manager, 'wake'),
+              patch.object(manager, 'stopped') as stopped, patch.object(manager, 'sync') as sync):
+            stopped.is_set.side_effect = [False,False,False,False,False,False,True]
+            manager._loop()
+            sync.assert_called_once_with(str(self.root), _background=True)
+
     def test_manual_rules_and_exclusions_are_independent_of_categories(self):
         manager=self.manager()
         self.dav.files['Artwork/cat.png']=b'not opened'

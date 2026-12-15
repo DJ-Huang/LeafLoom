@@ -24,6 +24,8 @@ config=LocalConfig(home/'state');config.save({'root':str(root),'port':port})
 Preferences(config.directory).save({'locale':'en','guide':{'step':'done','dismissed':True}},root=root)
 app=create_app(config,start_background=False,static_dir=Path(sys.argv[1]).resolve())
 app.state.websites.ui_host='127.0.0.1';app.state.websites.ui_origin=f'http://127.0.0.1:{port}'
+from vault_rag.attachment_policy import DEFAULT_EXTENSIONS
+app.state.remote_attachments.save(str(root), {'allowed_extensions': [*DEFAULT_EXTENSIONS, '.fbx']})
 f=app.state.file_operations;f.runtime.catalog.scan();f.runtime.files.attachments.refresh()
 f.attachment_groups.update(str(root),'create',{'name':'Asset models','search_enabled':True,'rules':{'formats':['fbx']}})
 f.asset_deliveries.configure(str(home/'output'),'initial')

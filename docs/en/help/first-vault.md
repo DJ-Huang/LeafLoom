@@ -15,7 +15,7 @@ Practise with the demo; back up real notes before connecting them.
 3. Select folders for knowledge retrieval, or choose to browse for now.
 4. Start exploring. Change the connected folder or search scope later in Settings.
 
-![Welcome screen](../../../assets/screenshots/en/01-welcome.png)
+![Welcome screen](../../../assets/screenshots/en/01-welcome.webp)
 
 ## What to expect
 

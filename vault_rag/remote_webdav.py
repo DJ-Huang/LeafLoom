@@ -150,6 +150,7 @@ class WebDAVSource:
         if response.status_code in {401,403}:self._failed('authentication_required','auth_required')
         if response.status_code in {502,503,504}:self._failed('service_temporarily_unavailable','unreachable')
         if response.status_code in {404,410} and response.status_code not in allowed:raise RemoteStorageError('remote_not_found')
+        if response.status_code==412 and 412 not in allowed:raise RemoteStorageError('remote_version_changed')
         if response.status_code not in allowed:raise RemoteStorageError('unexpected_http_status')
 
     def _request(self, method, path, *, headers=None, content=None, allowed=(200,), limit=2*1024*1024, retry_timeouts=0, timeout=None):
@@ -283,8 +284,23 @@ class WebDAVSource:
         entries=self._propfind('')
         return {'state':'ready','read_verified':True,'upload_verified':False,'entries':len(entries)}
 
+    @staticmethod
+    def _read_conditions(etag,mtime=''):
+        # RFC 9110 §13.1.1: If-Match uses strong comparison, so W/"..."
+        # can never satisfy it. Keep the weak tag for response checks and
+        # revalidate the version after reading instead of retrying a 412.
+        if etag and not etag.startswith('W/'):return {'If-Match':etag}
+        if etag and mtime:
+            try:
+                modified=email.utils.parsedate_to_datetime(mtime)
+                if modified.tzinfo is not None:
+                    return {'If-Unmodified-Since':email.utils.format_datetime(modified,usegmt=True)}
+            except (TypeError,ValueError,OverflowError):
+                pass
+        return {}
+
     def _ignore_bytes(self,path,*,expected_etag=''):
-        headers={'If-Match':expected_etag} if expected_etag else {}
+        headers=self._read_conditions(expected_etag)
         _,reply,data=self._request('GET',path,headers=headers,limit=MAX_IGNORE_BYTES)
         if 'text/html' in reply.get('content-type','').lower():raise RemoteStorageError('ignore_rules_login_page')
         if expected_etag and reply.get('etag',expected_etag)!=expected_etag:raise RemoteStorageError('ignore_rules_changed')
@@ -416,13 +432,17 @@ class WebDAVSource:
         end=min(size-1,end if end is not None else size-1)
         if end-start+1>max_bytes:raise ValueError('Attachment byte range is too large')
         headers={'Range':f'bytes={start}-{end}'}
-        if meta['etag']:headers['If-Match']=meta['etag']
+        headers.update(self._read_conditions(meta['etag'],meta['mtime']))
         _,reply,data=self._request('GET',path,headers=headers,allowed=(206,),limit=max_bytes)
         if 'text/html' in reply.get('content-type','').lower() and Path(path).suffix.lower() not in {'.html','.htm'}:
             raise RemoteStorageError('unexpected_login_page')
         if reply.get('content-range')!=f'bytes {start}-{end}/{size}' or len(data)!=end-start+1:
             raise RemoteStorageError('invalid_range_response')
         if meta['etag'] and reply.get('etag',meta['etag'])!=meta['etag']:raise RemoteStorageError('remote_version_changed')
+        if meta['etag'].startswith('W/'):
+            after=self.stat(path)
+            if (after['size'],after['etag'],after['mtime'])!=(size,meta['etag'],meta['mtime']):
+                raise RemoteStorageError('remote_version_changed')
         return data,meta
 
     def download(self,path,destination,*,expected_size=None,expected_etag=None,max_bytes=None):
@@ -430,7 +450,7 @@ class WebDAVSource:
         if expected_size is not None and meta['size']!=expected_size:raise RemoteStorageError('remote_version_changed')
         if expected_etag and meta['etag']!=expected_etag:raise RemoteStorageError('remote_version_changed')
         if max_bytes is not None and meta['size']>max_bytes:raise RemoteStorageError('cache_object_too_large')
-        headers={'If-Match':meta['etag']} if meta['etag'] else {}
+        headers=self._read_conditions(meta['etag'],meta['mtime'])
         digest=hashlib.sha256();total=0;destination=Path(destination);created=False
         try:
             with self._client() as client, client.stream('GET',self.url(path),headers=headers) as response:
@@ -494,7 +514,7 @@ class WebDAVSource:
     def checksum(self,path,*,expected_size=None,expected_sha256='',progress=None):
         meta=self.stat(path)
         if expected_size is not None and meta['size']!=expected_size:raise RemoteStorageError('remote_version_changed')
-        headers={'If-Match':meta['etag']} if meta['etag'] else {}
+        headers=self._read_conditions(meta['etag'],meta['mtime'])
         digest=hashlib.sha256();total=0
         if progress is not None:progress(0,meta['size'])
         try:

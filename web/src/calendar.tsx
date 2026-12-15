@@ -1,3 +1,4 @@
+import {WorkspaceHeading} from './workspace-heading';
 import React,{lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,Plus,Settings,Bell,Trash2} from 'lucide-react';
 import {api,Config,OpenNote} from './api';
@@ -52,7 +53,25 @@ export function CalendarPage({config,onOpen,notify,onRecord}:{config:Config,onOp
  useEffect(()=>{const c=new AbortController();void read<Page>(overdueQuery,c.signal).then(p=>{setOverdue(p.results);setOverdueNext(p.next_cursor||'');}).catch(e=>{if(e.name!=='AbortError')setError(e.message);});return()=>c.abort();},[root,overdueQuery,epoch]);
  useEffect(()=>{const c=new AbortController();setDaily(undefined);void read<{path:string,exists:boolean}>('calendar/daily?date='+date,c.signal).then(setDaily).catch(e=>{if(e.name!=='AbortError')setError(e.message);});return()=>c.abort();},[root,date,epoch]);
  useEffect(()=>{if(highlight){const node=Array.from(document.querySelectorAll<HTMLElement>('[data-calendar-item]')).find(n=>n.dataset.calendarItem===highlight);node?.scrollIntoView({block:'center'});}},[highlight,items]);
- const select=(value:string)=>{setDate(value);setMobileDetail(true);history.replaceState(null,'','/?view=calendar&date='+value);};
+ const select=(value:string,openDay=true)=>{setDate(value);setMobileDetail(openDay);history.replaceState(null,'','/?view=calendar&date='+value);};
+ const browse=(value:string)=>select(value,false);
+ const calendar=useRef<HTMLDivElement>(null);
+ const back=useRef<HTMLButtonElement>(null);
+ const dayKeys=(event:React.KeyboardEvent<HTMLButtonElement>,index:number)=>{
+  if(event.altKey||event.metaKey||event.ctrlKey)return;
+  const steps:Record<string,number>={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7,Home:-(index%7),End:6-index%7};
+  if(!(event.key in steps))return;
+  event.preventDefault();
+  calendar.current?.querySelectorAll<HTMLButtonElement>('.cal-day')[index+steps[event.key]]?.focus();
+ };
+ const openDay=(value:string)=>{
+  select(value);
+  requestAnimationFrame(()=>{if(back.current?.getClientRects().length)back.current.focus();});
+ };
+ const returnToMonth=()=>{
+  setMobileDetail(false);
+  requestAnimationFrame(()=>calendar.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus());
+ };
  const execute=async(command:Record<string,unknown>)=>{
   if(!settings)throw new Error('calendar.loading');
   const item=items.concat(overdue).find(i=>i.id===command.id);
@@ -72,15 +91,25 @@ export function CalendarPage({config,onOpen,notify,onRecord}:{config:Config,onOp
   {item.kind!=='deadline'&&<button className="icon-button" aria-label={t('calendar.delete')+' '+item.title} disabled={busy||!!item.conflicted} onClick={()=>{setDeleteScope('one');setDeleting(item);}}><Trash2 size={15}/></button>}
  </article>;
  return <section className={'calendar-page '+(mobileDetail?'cal-detail-open':'')} aria-label={t('calendar.title')}>
-  <header className="cal-header"><div><h1>{t('calendar.title')}</h1><p>{t('calendar.subtitle')}</p></div><div className="cal-actions"><button onClick={()=>setSyncOpen(true)}>{t('calendar.syncTitle')}</button><button onClick={()=>setPanel('reminders')}><Bell size={16}/>{t('calendar.reminders')}</button><button onClick={()=>setPanel('trash')}><Trash2 size={16}/>{t('calendar.trash')}</button><button onClick={()=>setSettingsOpen(true)}><Settings size={16}/>{t('calendar.settings')}</button><button className="primary" disabled={!settings} onClick={()=>setEditing(null)}><Plus size={16}/>{t('calendar.new')}</button></div></header>
+  <WorkspaceHeading className="cal-header" title={t('calendar.title')} description={t('calendar.subtitle')}><div className="cal-actions" role="group" aria-label={t('ui.calControls')}>
+   <button onClick={()=>setSyncOpen(true)}>{t('calendar.syncTitle')}</button>
+   <button aria-label={t('calendar.reminders')} title={t('calendar.reminders')} onClick={()=>setPanel('reminders')}><Bell size={16}/><span>{t('calendar.reminders')}</span></button>
+   <button aria-label={t('calendar.trash')} title={t('calendar.trash')} onClick={()=>setPanel('trash')}><Trash2 size={16}/><span>{t('calendar.trash')}</span></button>
+   <button aria-label={t('calendar.settings')} title={t('calendar.settings')} onClick={()=>setSettingsOpen(true)}><Settings size={16}/><span>{t('calendar.settings')}</span></button>
+   <button className="primary" disabled={!settings} onClick={()=>setEditing(null)}><Plus size={16}/>{t('calendar.new')}</button></div></WorkspaceHeading>
   {sync&&(sync.error||sync.pending>0||sync.conflicts.length>0)&&<div className="cal-sync-notice" role="status"><span>{sync.error?t(sync.error):sync.pending?t('calendar.syncPending'):t('calendar.syncConflictCount',{count:sync.conflicts.length})}</span><button onClick={()=>setSyncOpen(true)}>{t('calendar.syncReview')}</button></div>}
   {error&&<p role="alert" className="error"><Diagnostic message={error}/><button onClick={refresh}>{t('calendar.refresh')}</button></p>}
-  <div className="cal-toolbar"><button aria-label={t('calendar.previous')} onClick={()=>select(mode==='month'?dateOf(new Date(localDate(month).getFullYear(),localDate(month).getMonth()-1,1)):plus(date,-30))}><ChevronLeft size={16}/></button><strong>{localDate(date).toLocaleDateString(getLocale(),{year:'numeric',month:'long'})}</strong><button aria-label={t('calendar.next')} onClick={()=>select(mode==='month'?plus(endOfMonth,1):plus(date,30))}><ChevronRight size={16}/></button><button onClick={()=>select(today(settings?.timezone))}>{t('calendar.today')}</button><button aria-pressed={mode==='month'} onClick={()=>{setMode('month');setMobileDetail(false);}}>{t('calendar.month')}</button><button aria-pressed={mode==='agenda'} onClick={()=>setMode('agenda')}>{t('calendar.agenda')}</button><label><input type="checkbox" checked={completed} onChange={e=>setCompleted(e.target.checked)}/>{t('calendar.showCompleted')}</label></div>
-  <div className="cal-layout"><div className="cal-overview">{mode==='month'?<div className="cal-month">
+  <div className="cal-toolbar">
+   <div className="cal-navigation" role="group" aria-label={t('ui.calBrowse')}>
+    <button aria-label={t('calendar.previous')} onClick={()=>browse(mode==='month'?dateOf(new Date(localDate(month).getFullYear(),localDate(month).getMonth()-1,1)):plus(date,-30))}><ChevronLeft size={16}/></button><strong aria-live="polite">{localDate(date).toLocaleDateString(getLocale(),{year:'numeric',month:'long'})}</strong><button aria-label={t('calendar.next')} onClick={()=>browse(mode==='month'?plus(endOfMonth,1):plus(date,30))}><ChevronRight size={16}/></button><button onClick={()=>browse(today(settings?.timezone))}>{t('calendar.today')}</button>
+   </div>
+   <div className="cal-mode" role="group" aria-label={t('ui.calMode')}><button aria-pressed={mode==='month'} onClick={()=>{setMode('month');setMobileDetail(false);}}>{t('calendar.month')}</button><button aria-pressed={mode==='agenda'} onClick={()=>setMode('agenda')}>{t('calendar.agenda')}</button></div>
+   <label><input type="checkbox" checked={completed} onChange={e=>setCompleted(e.target.checked)}/>{t('calendar.showCompleted')}</label></div>
+  <div className="cal-layout"><div className="cal-overview">{mode==='month'?<div className="cal-month" ref={calendar} role="group" aria-label={t('ui.dayHint')}>
    {Array.from({length:7},(_,i)=><div className="cal-weekday" key={i}>{new Date(2024,0,1+i).toLocaleDateString(getLocale(),{weekday:'short'})}</div>)}
-   {Array.from({length:42},(_,i)=>{const value=plus(first,i),entries=items.filter(r=>r.date===value);return <button key={value} className={'cal-day '+(value===date?'selected ':'')+(value===today(settings?.timezone)?'today ':'')+(value.slice(0,7)!==month.slice(0,7)?'muted':'')} aria-label={value} aria-pressed={value===date} onClick={()=>select(value)}><span>{localDate(value).getDate()}</span>{entries.slice(0,3).map(item=><span className={'cal-chip '+item.kind+(item.completed?' completed':'')} key={item.id+item.occurrence}>{item.start} {item.title}</span>)}{entries.length>3&&<small>+{entries.length-3}</small>}</button>;})}
+   {Array.from({length:42},(_,i)=>{const value=plus(first,i),entries=items.filter(r=>r.date===value);return <button key={value} className={'cal-day '+(value===date?'selected ':'')+(value===today(settings?.timezone)?'today ':'')+(value.slice(0,7)!==month.slice(0,7)?'muted':'')} aria-label={value} aria-pressed={value===date} tabIndex={value===date?0:-1} onKeyDown={event=>dayKeys(event,i)} onClick={()=>openDay(value)}><span>{localDate(value).getDate()}</span>{entries.slice(0,3).map(item=><span className={'cal-chip '+item.kind+(item.completed?' completed':'')} key={item.id+item.occurrence}>{item.start} {item.title}</span>)}{entries.length>3&&<small>+{entries.length-3}</small>}</button>;})}
   </div>:<div className="cal-agenda"><h2>{t('calendar.upcoming')}</h2>{items.map(row)}{!items.length&&<p>{t('calendar.empty')}</p>}{next&&<button onClick={()=>void more(items,query,next,setItems,setNext)}>{t('calendar.more')}</button>}<h2>{t('calendar.overdue')}</h2>{overdue.map(row)}{!overdue.length&&<p>{t('calendar.empty')}</p>}{overdueNext&&<button onClick={()=>void more(overdue,overdueQuery,overdueNext,setOverdue,setOverdueNext)}>{t('calendar.more')}</button>}</div>}</div>
-  <aside className="cal-detail"><button className="cal-back" onClick={()=>setMobileDetail(false)}>{t('calendar.back')}</button><h2>{localDate(date).toLocaleDateString(getLocale(),{month:'long',day:'numeric',weekday:'long'})}</h2><div className="cal-section-title"><h3>{t('calendar.dayItems')}</h3><button disabled={!settings} onClick={()=>setEditing(null)}><Plus size={15}/>{t('calendar.new')}</button></div>{items.filter(r=>r.date===date).map(row)}{!items.some(r=>r.date===date)&&<p className="subtle">{t('calendar.empty')}</p>}
+  <aside className="cal-detail"><button className="cal-back" ref={back} onClick={returnToMonth}>{t('calendar.back')}</button><h2>{localDate(date).toLocaleDateString(getLocale(),{month:'long',day:'numeric',weekday:'long'})}</h2><div className="cal-section-title"><h3>{t('calendar.dayItems')}</h3><button disabled={!settings} onClick={()=>setEditing(null)}><Plus size={15}/>{t('calendar.new')}</button></div>{items.filter(r=>r.date===date).map(row)}{!items.some(r=>r.date===date)&&<p className="subtle">{t('calendar.empty')}</p>}
   <h3>{t('calendar.dailyNote')}</h3>{daily?.exists?<div className="cal-note"><Suspense fallback={<p>{t('calendar.loading')}</p>}><DocumentPane key={daily.path} path={daily.path} vaultRoot={root} onOpen={onOpen} notify={notify} onRecord={onRecord}/></Suspense></div>:<button disabled={!daily||busy} onClick={()=>void run(async()=>{const result=await api('daily',{date,workspace_revision:settings?.workspace_revision});sessionStorage.setItem('edit:'+result.path,'1');setDaily({path:result.path,exists:true});})}>{t('calendar.createNote')}</button>}</aside></div>
   {syncOpen&&<SyncPanel root={root} close={()=>setSyncOpen(false)} changed={refresh}/>}
   {editing!==undefined&&settings&&<ItemDialog item={editing} date={date} workspace={settings.workspace_revision} save={execute} close={()=>setEditing(undefined)}/>}

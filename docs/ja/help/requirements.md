@@ -21,7 +21,7 @@ Windows 10/11 x64、または macOS 14 以降の Apple Silicon を用意しま�
 
 ## うまくいかないとき
 
-意味検索には BGE-M3 が別途必要です。ソース開発には Node 22+ と uv が必要です。[開発手順](../../DESKTOP.md#source-development)を参照してください。
+意味検索には BGE-M3 が別途必要です。ソース開発には Node 22.13+ と uv が必要です。[開発手順](../../DESKTOP.md#source-development)を参照してください。
 
 ## 次のステップ
 

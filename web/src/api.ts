@@ -3,7 +3,7 @@ export function setCsrf(value:string){csrf=value;}
 export type Note={path:string,root?:string,text:string,etag:string,metadata:Record<string,any>};
 export type Config={root:string|null,revision?:string,include_roots:string[],exclude_roots:string[],rules_roots:string[],wiki_roots:string[],estimation_roots:string[],write_targets:Record<string,string>,homepage:string,templates:string,daily_folder:string,port:number};
 export type OpenNote=(path:string,anchor?:string)=>void;
-export type Session={config:Config,csrf:string,suggested_root:string,service_instance_id:string,catalog_version:number,demo?:boolean};
+export type Session={pending_media_preview?:boolean,config:Config,csrf:string,suggested_root:string,service_instance_id:string,catalog_version:number,demo?:boolean};
 export type Change={type?:string,root?:string,config_revision?:string,service_instance_id?:string,catalog_version?:number,paths?:string[],reset?:boolean,design_transforms?:{directory:string,board_id:string,transforms:Record<string,any>}};
 type Cached={value:any,etag?:string,bytes:number,valid:boolean};
 type Pending={promise:Promise<any>,controller:AbortController,users:number,settled:boolean};
@@ -77,7 +77,7 @@ export async function api<T=any>(path:string,body?:any,method?:string,options:{s
    });
    response=await fetchRead();data=await response.json();
   }
-  if(!response.ok&&response.status!==304)throw Object.assign(new Error(data.error||(response.status===404&&path==='trash/clear'?"当前后台服务尚未加载清空功能，请重启服务后重试":typeof data.detail==='string'?data.detail:"操作未完成")),{conflict:response.status===409,status:response.status});
+  if(!response.ok&&response.status!==304)throw Object.assign(new Error(data.error||(response.status===404&&path==='trash/clear'?"当前后台服务尚未加载清空功能，请重启服务后重试":typeof data.detail==='string'?data.detail:"操作未完成")),{conflict:response.status===409,status:response.status,review:data.error_code==='original_review'?data.review:undefined});
   if(readable&&scope+'\n'+resource===key&&(versions.get(key)||0)===generation)remember(key,{value:data,etag:response.headers.get('ETag')||previous?.etag,bytes:typeof data.text==='string'?data.text.length*2+512:JSON.stringify(data).length*2,valid:true});
   if(verb!=='GET'&&verb!=='HEAD'&&!data.dry_run&&data.changed!==false&&!path.startsWith('ai/')&&!path.startsWith('html-')&&!path.startsWith('feishu')&&!path.startsWith('skills/')&&!['activity','preferences','demo','query','knowledge-search','bases/query','html-preview','choose-directory','model-directory/open','model-prepare','reindex'].includes(path)){
    const recordOnly=path==='bases/commands'&&body?.command?.type?.startsWith('record.')&&body.command.type!=='record.move';

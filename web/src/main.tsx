@@ -22,6 +22,7 @@ import {StorageMigrationNotice} from './storage-migration';
 import {HtmlPreview} from './html-preview';
 import {PresenterAudience} from './design-presenter-audience';
 import './workspace.css';
+import './workspace-surfaces.css';
 const CreateDatabaseDialog=lazy(()=>import('./base').then(module=>({default:module.CreateDatabaseDialog})));
 const AttachmentDownloads=lazy(()=>import('./attachment-downloads').then(module=>({default:module.AttachmentDownloads})));
 const Attachments=lazy(()=>import('./attachments').then(module=>({default:module.Attachments})));
@@ -34,6 +35,11 @@ function DocumentPane(props:React.ComponentProps<typeof import('./document')['Do
  useEffect(()=>{let alive=true;void(documentModule||(documentModule=import('./document'))).then(module=>{if(alive)setComponent(()=>module.DocumentPane);}).catch(error=>{if(alive)setError(String(error));});return()=>{alive=false;};},[]);
  if(error)return <div className="empty-state">{<Diagnostic message={error}/>}<button onClick={()=>window.location.reload()}>{t("重新加载页面")}</button></div>;
  const Component=component;return Component?<Component {...props}/>:<p className="pad subtle">{t("正在打开内容…")}</p>;
+}
+function prepareMediaPreviews(root?:string|null){
+ if(root)void import('./attachment-media-posters').then(module=>module.preparePosters(root)).catch(()=>{
+  // A cancelled preview lease leaves the original in place for the next check.
+ });
 }
 const FileSearch=lazy(()=>import('./search').then(module=>({default:module.FileSearch})));
 const KnowledgeSearch=lazy(()=>import('./search').then(module=>({default:module.KnowledgeSearch})));
@@ -48,7 +54,7 @@ const within=(path:string,parent:string)=>path===parent||path.startsWith(parent+
 function App(){
  useEffect(()=>{
   let last=0;
-  const activity=()=>{if(document.hidden||Date.now()-last<1000)return;last=Date.now();void api('activity',{}).catch(()=>{});};
+  const activity=()=>{if(!session.current||document.hidden||Date.now()-last<1000)return;last=Date.now();void api('activity',{}).catch(()=>{});};
   const events=['pointerdown','pointermove','wheel','touchmove','keydown','focus'];
   for(const event of events)window.addEventListener(event,activity,{passive:true});
   return()=>{for(const event of events)window.removeEventListener(event,activity);};
@@ -78,7 +84,7 @@ function App(){
  const resetWorkspace=useCallback(()=>{setFileToolsFolder(undefined);setDownloadsVisited(false);setAttachmentsVisited(false);setTabs([]);setActive('');setView('home');setKnowledgeVisited(false);setBackToKnowledge(false);setGraphVisited(false);setBackToGraph(false);setCurrentFolder('');setQuickSearch(false);setOperation(undefined);setMenu(undefined);setCandidates(undefined);setMobileOpen(false);history.replaceState(null,'','/');},[]);
  const loadSession=useCallback(async()=>{
   const request=++sessionRequest.current;
-  try{const next=await api<Session>('session');if(request!==sessionRequest.current)return;const previous=session.current,scopeChanged=applySession(next);session.current=next;setConfig(value=>JSON.stringify(value)===JSON.stringify(next.config)?value:next.config);setSuggestion(next.suggested_root);setConnectionError('');
+  try{const next=await api<Session>('session');if(request!==sessionRequest.current)return;const previous=session.current,scopeChanged=applySession(next);session.current=next;if(next.pending_media_preview)prepareMediaPreviews(next.config.root);setConfig(value=>JSON.stringify(value)===JSON.stringify(next.config)?value:next.config);setSuggestion(next.suggested_root);setConnectionError('');
    if(!previous){const params=new URLSearchParams(location.search),target=params.get('note'),folder=params.get('folder');if(target&&next.config.root){setTabs([target]);setActive(target);setView('document');}else if(folder!==null&&next.config.root){setCurrentFolder(folder);setView('folder');}else if(params.get('view')==='calendar'){setView('calendar');}else if(params.get('view')==='knowledge'){setView('knowledge');setKnowledgeVisited(true);}else if(params.get('view')==='downloads'){setView('downloads');setDownloadsVisited(true);}else if(params.get('view')==='attachments'){setView('attachments');setAttachmentsVisited(true);}else if(params.get('view')==='web'){setView('web');}else if(params.get('view')==='design'){setView('design');}else if(params.get('view')==='graph'){setView('graph');setGraphVisited(true);}}
    else if(previous.config.root!==next.config.root)resetWorkspace();
    if(scopeChanged&&previous)invalidate({reset:true});
@@ -86,7 +92,7 @@ function App(){
   }catch(error){if(request===sessionRequest.current)setConnectionError((error as Error).message);}
  },[resetWorkspace]);
  useEffect(()=>{void loadSession();let alive=true;const events=new EventSource('/api/events');let connected=false;
-  events.onmessage=event=>{if(!alive)return;try{const change=JSON.parse(event.data);if(change.type==='status'){updateStatus(change.status);return;}if(change.type==='reset'){if(connected)invalidate({reset:true});connected=true;void loadSession();return;}if(change.type==='config'||change.service_instance_id!==session.current?.service_instance_id||change.config_revision!==session.current?.config.revision){void loadSession();return;}if(change.type==='files'||change.type==='calendar')invalidate(change);}catch{setConnectionError(t("服务通知暂不可用，请刷新数据"));}};
+  events.onmessage=event=>{if(!alive)return;try{const change=JSON.parse(event.data);if(change.type==='status'){updateStatus(change.status);return;}if(change.type==='reset'){if(connected)invalidate({reset:true});connected=true;void loadSession();return;}if(change.type==='config'||change.service_instance_id!==session.current?.service_instance_id||change.config_revision!==session.current?.config.revision){void loadSession();return;}if(change.type==='original-progress'){window.dispatchEvent(new Event('leafloom-original-progress'));return;}if(change.type==='attachment-preview'){prepareMediaPreviews(session.current?.config.root);return;}if(change.type==='files'||change.type==='calendar')invalidate(change);}catch{setConnectionError(t("服务通知暂不可用，请刷新数据"));}};
   events.onopen=()=>{if(alive)setConnectionError('');};events.onerror=()=>{if(alive)setConnectionError(t("与本地服务的连接中断，正在重试；你的草稿仍保留"));};
   const close=()=>events.close();window.addEventListener('pagehide',close);const resume=()=>{if(events.readyState===EventSource.CLOSED)window.location.reload();};window.addEventListener('pageshow',resume);
   return()=>{alive=false;events.close();window.removeEventListener('pagehide',close);window.removeEventListener('pageshow',resume);};
@@ -144,7 +150,7 @@ function App(){
   sessionStorage.setItem('edit:'+created.path,'1');setBackToKnowledge(false);setBackToGraph(false);selectDocument(created.path);changed();
  };
  const fields:FormField[]=operation?.kind==='delete'?[]:operation?[{name:'name',label:operation.kind==='move'?t("目标路径（相对知识库根目录）"):t("名称"),required:true,value:operation.kind==='rename'?fileName(operation.path!):operation.kind==='move'?operation.path:t("未命名.md")}]:[];
- if(!config)return <LoadingShell error={connectionError} onRetry={()=>void loadSession()}/>;
+ if(!config)return <LoadingShell error={connectionError} onRetry={()=>{setConnectionError('');void loadSession();}}/>;
  if(!config.root)return <><Welcome config={config} onSaved={saved} notify={notify}/>{toast&&<div role="status" className="toast">{toast}</div>}</>;
  return <div className="app">
   <Sidebar width={preferences.sidebarWidth} collapsed={preferences.sidebarCollapsed} mobileOpen={mobileOpen} onToggle={toggleSidebar} onWidth={sidebarWidth=>setPreferences({sidebarWidth})} onDismiss={()=>setMobileOpen(false)}>
@@ -170,10 +176,10 @@ function App(){
    {connectionError&&<div role="status" className="connection-banner">{<Diagnostic message={connectionError}/>}<button onClick={refreshData}>{t("刷新数据")}</button></div>}
    <div className="workspace-topbar"><button className="icon-button sidebar-toggle" aria-label={t("切换导航")} aria-controls="workspace-sidebar" aria-expanded={narrow?mobileOpen:!preferences.sidebarCollapsed} onClick={toggleSidebar}><PanelLeft size={17}/></button><PathNavigation root={config.root} view={view} path={view==='document'?active:currentFolder} onFolder={showFolder} notify={notify}/><button className="ai-open-button" aria-expanded={aiOpen} onClick={()=>setAiOpen(value=>!value)}><MessageSquare size={15}/>{t("AI 对话")}</button></div>
    {view==='calendar'&&<LazyBoundary><Suspense fallback={<p className="pad subtle">{t('calendar.loading')}</p>}><CalendarPage key={config.root} config={config} onOpen={openFile} notify={notify} onRecord={record}/></Suspense></LazyBoundary>}
-   {view==='home'&&<Dashboard config={config} recent={preferences.recent} onOpen={openFile} onCreate={()=>newFile('file')} onKnowledge={showKnowledge} onDaily={()=>void daily()} onDesign={()=>showDesign()} guideContent={<GettingStarted guide={guide} onGuide={saveGuide} onAction={action=>{if(action==='create')newFile('file');else if(action==='search'||action==='source')showKnowledge();else if(action==='graph')showGraph();else if(action==='ai'){setAiOpen(true);setAiVisited(true);}else if(config.homepage)openFile(config.homepage);else showFolder('');}}/>}/>}
-   {attachmentsVisited&&<LazyBoundary><Suspense fallback={view==='attachments'?<p className="pad subtle">{t('aw.loading')}</p>:null}><Attachments key={config.root} root={config.root!} active={view==='attachments'} onDownloads={showDownloads} onOpen={path=>openFile(path)} onChanged={changed}/></Suspense></LazyBoundary>}
-   {downloadsVisited&&<LazyBoundary><Suspense fallback={view==='downloads'?<p className="pad subtle">{t('aw.loading')}</p>:null}><AttachmentDownloads key={config.root} root={config.root!} active={view==='downloads'}/></Suspense></LazyBoundary>}
-   {view==='web'&&<HtmlPreview path="" root={config.root} active/>}
+   {view==='home'&&<Dashboard config={config} recent={preferences.recent} onOpen={openFile} onBrowse={()=>showFolder('')} onFind={()=>setQuickSearch(true)} onCreate={()=>newFile('file')} onKnowledge={showKnowledge} onDaily={()=>void daily()} onDesign={()=>showDesign()} guideContent={<GettingStarted guide={guide} onGuide={saveGuide} onAction={action=>{if(action==='create')newFile('file');else if(action==='search'||action==='source')showKnowledge();else if(action==='graph')showGraph();else if(action==='ai'){setAiOpen(true);setAiVisited(true);}else if(config.homepage)openFile(config.homepage);else showFolder('');}}/>}/>}
+   {attachmentsVisited&&<LazyBoundary><Suspense fallback={view==='attachments'?<p className="pad subtle">{t('aw.loading')}</p>:null}><Attachments key={config.root} root={config.root!} active={view==='attachments'} onDownloads={showDownloads} onStorage={()=>openSettings({section:'files',targetId:'attachment-automation'})} onOpen={path=>openFile(path)} onChanged={changed}/></Suspense></LazyBoundary>}
+   {downloadsVisited&&<LazyBoundary><Suspense fallback={view==='downloads'?<p className="pad subtle">{t('aw.loading')}</p>:null}><AttachmentDownloads key={config.root} root={config.root!} active={view==='downloads'} onStorage={()=>openSettings({section:'files',targetId:'attachment-automation'})}/></Suspense></LazyBoundary>}
+   {view==='web'&&<HtmlPreview path="" root={config.root} active onFind={()=>setQuickSearch(true)}/>}
    {view==='design'&&<LazyBoundary><Suspense fallback={<p className="pad subtle">{t('正在加载设计工作台画板…')}</p>}><DesignStudio root={config.root} active={view==='design'} initialFolder={currentFolder} createInFolder={designCreateFolder} onClearCreateInFolder={()=>setDesignCreateFolder(undefined)} onOpenNote={openFile} onOpenFolder={showFolder} notify={notify} refresh={refresh}/></Suspense></LazyBoundary>}
    {view==='folder'&&<FolderView key={config.root+'\n'+currentFolder} path={currentFolder} onOpen={openFile} onFolder={showFolder} onCreate={()=>newFile('file')} onCreateDesign={folder=>showDesign(folder)} refresh={refresh} manage={manage}/>}
    {knowledgeVisited&&<LazyBoundary><Suspense fallback={view==='knowledge'?<p className="pad subtle">{t("正在打开知识检索…")}</p>:null}><KnowledgeSearch key={config.root} active={view==='knowledge'} revision={config.revision} onOpen={path=>{setBackToKnowledge(true);setBackToGraph(false);void open(path);}} onSettings={()=>openSettings({section:'index',targetId:'scope'})}/></Suspense></LazyBoundary>}

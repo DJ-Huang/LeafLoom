@@ -455,14 +455,22 @@ class AssetLibraryTests(unittest.TestCase):
             db.executemany('INSERT INTO events VALUES(?,?,?,?,?,?,?,1)',
                           [(value['event_id'],'state',value['entity'],'[]',json.dumps(value['payload']),data,sha)
                            for value,data,sha,item in events])
-        provider=Mock();provider.scan.return_value=[item for value,data,sha,item in events]
+        # Match the sharded directory traversal used by real providers. Keep all
+        # earlier immutable events visible while adding a newer descendant.
+        items = [dict(item, is_dir=False) for value,data,sha,item in events]
+        def listing(path):
+            if path == directory:
+                return [{'path': directory + '/00', 'is_dir': True}]
+            self.assertEqual(path, directory + '/00')
+            return items
+        provider=Mock();provider.list_directory.side_effect=listing
         provider.read_bytes.side_effect=AssertionError('Known product events must not be downloaded again')
         self.assertEqual(self.library._pull(self.root,provider,context),0)
         with self.library._read_db(self.root) as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM entities').fetchone()[0],1200)
             before=db.execute("SELECT state FROM entities WHERE id='product:1'").fetchone()[0]
         value,data,sha,item=product_event(5000,1,'changed projection',[events[0][0]['event_id']])
-        provider.scan.return_value=[item];provider.read_bytes.side_effect=None;provider.read_bytes.return_value=data
+        items.append(dict(item, is_dir=False));provider.read_bytes.side_effect=None;provider.read_bytes.return_value=data
         original_project=self.library._project
         def revoke_after_projection(db):
             original_project(db)
