@@ -50,6 +50,10 @@ class LoopbackRestore(unittest.TestCase):
             # input stream that reaches EOF at Content-Length, not TCP close.
             stream = environ['wsgi.input']
             environ['wsgi.input'] = BytesIO(stream.read(int(environ.get('CONTENT_LENGTH') or 0)))
+            if getattr(self, 'before_http', None):
+                response = self.before_http(environ, start_response)
+                if response is not None:
+                    return response
             return app(environ, start_response)
 
         server = make_server('127.0.0.1', 0, bounded, handler_class=QuietHandler)

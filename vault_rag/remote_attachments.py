@@ -1620,6 +1620,8 @@ class RemoteAttachments:
         previous_phase=(value.get('transfer') or {}).get('phase') or ''
         current_phase=phase if phase is not None else previous_phase
         phase_changed=phase is not None and current_phase!=previous_phase
+        if value.get('kind') == 'managed' and current_phase and item:
+            self.managed.progress(value['root'], current_phase, item['path'])
         # During readback, the file is already on the server; keep overall bytes at
         # released+size while file_bytes track the verify download.
         if current_phase=='verifying':
@@ -2313,6 +2315,8 @@ class RemoteAttachments:
                                        on_phase=on_phase,
                                        verify_progress=lambda sent,total:self._report_transfer(value,sent=sent,total=total,item=item,phase='verifying'))
             self._check_job(value)
+            if value['kind'] == 'managed':
+                self.managed.progress(root, 'publishing', item['path'])
             # Commit identities before dropping local originals (preview-only default).
             with self.lock,self._db(root) as db:
                 asset_id=self._upsert(db,value['source_id'],result,asset_id=item['asset_id'],sha256=item['sha256'],state='migration_pending')

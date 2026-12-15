@@ -1,0 +1,72 @@
+/* Keep the catalog and original queue together without conflating their status. */
+.aw-compact-header .aw-header-actions .aw-sync-button {
+  display: inline-grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  justify-content: start;
+  column-gap: 7px;
+  row-gap: 1px;
+  height: auto;
+  min-height: 42px;
+  max-width: min(100%, 252px);
+  padding: 5px 10px;
+  text-align: left;
+  line-height: 1.26;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+}
+.aw-sync-button > svg {grid-row: 1 / span 2; color:var(--primary)}
+.aw-sync-button .op-catalog {font-size: 11px; color:var(--muted); font-weight:400}
+.aw-sync-button .op-label, .aw-sync-button .op-catalog {grid-column:2; min-width:0; overflow-wrap:anywhere}
+.aw-sync-button .op-label {font-size:12px; font-weight:600}
+.aw-sync-button .op-meter {grid-column:1 / -1; margin-top:3px}
+.op-meter {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border: none;
+  border-radius: 3px;
+  accent-color: var(--primary);
+  overflow: hidden;
+}
+.op-meter::-webkit-progress-bar {background: color-mix(in srgb,var(--primary) 12%,var(--line))}
+.op-meter::-webkit-progress-value {background: var(--primary); border-radius: 3px}
+.aw-sync-dialog .aw-original-queue {
+  display:grid;
+  gap:10px;
+  margin-bottom:20px;
+  padding:14px;
+  border-radius:12px;
+  border:1px solid var(--line);
+  background:color-mix(in srgb, var(--primary) 3%, transparent);
+  font-size:13px;
+  line-height:1.55;
+  overflow-wrap:anywhere;
+}
+.aw-original-queue :is(p, dl, dd, ul) {margin:0}
+.aw-original-queue :is(.op-heading, .op-summary, .op-retry) {
+  display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap
+}
+.aw-original-queue :is(.op-heading strong,.op-problem) {display:flex;align-items:center;gap:7px}
+.aw-original-queue .op-heading strong {font-size:15px}
+.aw-original-queue button {font-size:12px;min-height:30px;white-space:normal}
+.aw-original-queue .op-summary strong {font-size:14px;color:var(--primary);font-variant-numeric:tabular-nums}
+.aw-original-queue :is(.op-summary span,.op-history,.setting-detail,li span:last-child,.op-retry span,dt) {
+  color:var(--muted);font-size:12px
+}
+.aw-original-queue dl {display:grid;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.aw-original-queue dl div {padding:8px;border:1px solid var(--line);border-radius:8px}
+.aw-original-queue dd {font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.aw-original-queue ul {list-style:none;padding:0}
+.aw-original-queue li {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:6px;padding-block:6px;border-top:1px solid var(--line)}
+.aw-original-queue .op-current {display:grid;gap:2px}
+.aw-original-queue .op-problem svg {flex-shrink:0}
+.aw-sync-dialog .aw-sync-overview > div {display:grid;gap:4px}
+.aw-sync-dialog .aw-sync-overview > div span {color:var(--muted);font-size:12px}
+@media(max-width:540px){
+  .aw-original-queue dl {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .aw-original-queue li {grid-template-columns:1fr;gap:2px}
+  .aw-compact-header .aw-header-actions .aw-sync-button {order:5;flex:1 0 100%;max-width:100%;grid-template-columns:16px minmax(0,1fr) minmax(0,1fr)}
+  .aw-sync-button .op-catalog {grid-column:3;text-align:right}
+  .aw-sync-button > svg {grid-row:1}
+}

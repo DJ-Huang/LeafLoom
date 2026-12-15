@@ -553,6 +553,39 @@ class ManagedOriginalTests(unittest.TestCase):
                 self.assertNotIn('released', self.status(peer)['counts'])
                 self.assertFalse(any(method=='DELETE' for method,_ in peer.dav.calls))
 
+    def test_progress_counts_this_batch_only_and_summary_never_walks_the_library(self):
+        peer = self.client_for()
+        self.old(peer)
+        self.enable(peer, existing=False)
+        mgr = peer.remote.managed
+        mgr.tick()
+        self.assertEqual(self.status(peer)['progress']['total'], 0)
+        self.old(peer, '_attachments/Next.png')
+        mgr.tick()
+        mgr.tick()
+        with patch.object(auto, 'discover', side_effect=AssertionError('Unexpected scan')):
+            status = peer.request('GET', URL, params={'root': str(peer.root), 'summary': 'true'}).json()
+        self.assertEqual(status['items'], [])
+        self.assertEqual(status['counts'], {'excluded': 1, 'retained': 1})
+        progress = status['progress']
+        self.assertEqual((progress['verified'], progress['total']), (1, 1))
+
+    def test_external_replacement_after_release_cannot_inherit_old_receipt(self):
+        peer = self.client_for()
+        path = self.old(peer)
+        peer.put(NOTE, TEXT)
+        self.enable(peer, cleanup=True)
+        mgr = peer.remote.managed
+        mgr.tick()
+        self.expire(peer)
+        mgr.tick()
+        self.assertFalse(path.exists())
+        path.write_bytes(b'manual replacement')
+        mgr.tick()
+        self.assertEqual(self.status(peer)['counts'], {'conflict': 1})
+        self.assertEqual(self.status(peer)['progress']['verified'], 0)
+        self.assertEqual(path.read_bytes(), b'manual replacement')
+
     def test_stopping_during_verification_preserves_the_only_local_original(self):
         peer = self.client_for()
         path = self.old(peer)

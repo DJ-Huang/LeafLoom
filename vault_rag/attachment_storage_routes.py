@@ -289,8 +289,8 @@ def attachment_storage_router(remote, runtime, workspace):
         return await asyncio.to_thread(remote.start_scan,body['root'],storage_id(body['storage_id']),force_full=force_full)
 
     @router.get('/api/attachments/storage/automation')
-    async def automatic_status(root: str):
-        return await asyncio.to_thread(remote.managed.status, root)
+    async def automatic_status(root: str, summary: bool = False):
+        return await asyncio.to_thread(remote.managed.status, root, summary_only=summary)
 
     @router.get('/api/attachments/storage/automation/preview')
     async def preview_source(request: Request, root: str, token: str):
@@ -322,7 +322,7 @@ def attachment_storage_router(remote, runtime, workspace):
                 and body.get('confirmed') is True):
             return await asyncio.to_thread(remote.managed.enable, root, body['token'], body['include_existing'],
                                            body['cleanup'], body['days'], body['batch'], media=body.get('media', False))
-        if action in ('stop', 'check') and keys == {'revision'}:
+        if action in ('stop', 'check', 'retry') and keys == {'revision'}:
             return await asyncio.to_thread(remote.managed.action, root, body['revision'], action)
         raise ValueError('Preview and explicitly confirm the original transfer policy')
 

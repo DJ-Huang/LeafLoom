@@ -79,6 +79,7 @@ class ManagedOriginals:
         self.next_check = {}
         self.epochs = {}
         self.running = None
+        self.activity = None
 
     def _binding(self, root):
         r = self.remote
@@ -108,7 +109,36 @@ class ManagedOriginals:
         if credential[2] != policy['credential']:
             raise ConflictError('Review the new credentials first')
 
-    def status(self, root):
+    def progress(self, root, phase='', path=''):
+        """Small, coalescible wake-up. Never put filenames or counts into SSE."""
+        next_task = (root, phase, path) if phase else None
+        if next_task == self.activity:
+            return
+        self.activity = next_task
+        publish = getattr(self.remote.runtime, 'publish', None)
+        if callable(publish):
+            try:
+                publish('original-progress')
+            except Exception:
+                pass  # A disconnected UI must never interrupt a transfer.
+
+    def _snapshot(self, db, root, policy):
+        # Only ever inspect the current bounded list (<=32 paths). A restarted
+        # process has no active phase until its worker actually resumes.
+        keys = policy.get('transfer_paths', [])
+        snapshot = {'total': len(keys), 'verified': 0, 'phase': '', 'current': ''}
+        active = self.activity
+        if policy['enabled'] and active and active[0] == root:
+            snapshot.update(phase=active[1], current=active[2])
+        if keys:
+            snapshot['verified'] = db.execute("""
+                SELECT count(*) FROM managed_originals
+                WHERE path IN (SELECT value FROM json_each(?)) AND source=? AND binding=?
+                AND state IN ('retained','releasing','released') AND length(sha256)=64 AND asset_id IS NOT NULL
+            """, (_json(keys), policy['source'], policy['binding'])).fetchone()[0]
+        return snapshot
+
+    def status(self, root, *, summary_only=False):
         _require(root)
         r = self.remote
         r._root(root)
@@ -118,7 +148,7 @@ class ManagedOriginals:
         with r.lock, r._db(root) as db:
             policy = _policy(db)
             summary = dict(db.execute("SELECT state, count(*) FROM managed_originals GROUP BY state"))
-            rows = db.execute("""
+            rows = [] if summary_only else db.execute("""
                 SELECT path, state, reason, due FROM managed_originals
                 WHERE state NOT IN ('excluded', 'released')
                 ORDER BY CASE state WHEN 'conflict' THEN 0 WHEN 'retry' THEN 1
@@ -127,6 +157,10 @@ class ManagedOriginals:
             result = {k: policy[k] for k in ('enabled', 'revision', 'folders', 'days', 'cleanup', 'batch')}
             result.update(media=policy.get('media', False), counts=summary, items=[dict(row) for row in rows], source=policy.get('source', ''),
                           running=self.running == root, checked=policy.get('checked'), issue=policy.get('issue', ''))
+            result['progress'] = self._snapshot(db, root, policy)
+            if summary.get('retry'):
+                retry = db.execute("SELECT MIN(due) FROM managed_originals WHERE state='retry'").fetchone()[0]
+                result['retry_at'] = max(retry, policy.get('last_batch', 0) + INTERVAL)
             if policy['enabled']:
                 try:
                     credential = r.credentials.get(policy['source'])
@@ -242,7 +276,12 @@ class ManagedOriginals:
                 self.review = None
                 db.execute("UPDATE managed_originals SET state='retry' WHERE state='uploading'")
                 _save(db, policy)
-            elif action == 'check':
+            elif action in ('check', 'retry'):
+                if action == 'retry':
+                    self.epochs.setdefault(root, policy['revision'])
+                    self._check(root, policy)
+                    db.execute("UPDATE managed_originals SET due=? WHERE state='retry' AND binding=?",
+                               (time.time(), policy['binding']))
                 self.next_check[root] = 0
             else:
                 raise ValueError('Unknown automatic transfer action')
@@ -341,7 +380,12 @@ class ManagedOriginals:
                             VALUES(?,?,?,?,'pending',?,?)
                         """, (key, _json(entry['identity']), policy['source'], policy['binding'], now, now + SETTLE))
                     continue
-                if old['state'] in {'released', 'excluded', 'conflict'}:
+                if old['state'] == 'released':
+                    # Our own restore atomically marks the alias retained. An
+                    # unexpected replacement must not inherit the old receipt.
+                    db.execute("UPDATE managed_originals SET state='conflict',reason='changed' WHERE path=? AND state='released'", (key,))
+                    continue
+                if old['state'] in {'excluded', 'conflict'}:
                     continue
                 if old['identity'] != _json(entry['identity']):
                     db.execute("UPDATE managed_originals SET state='conflict',reason='changed' WHERE path=?", (key,))
@@ -360,6 +404,14 @@ class ManagedOriginals:
                 SELECT * FROM managed_originals WHERE state IN ('pending','retry','uploading')
                 AND due<=? AND source=? AND binding=? ORDER BY due,path LIMIT ?
             """, (now, policy['source'], policy['binding'], policy['batch'])).fetchall()
+            if work:
+                # Keep a partially verified batch across network failures and
+                # restarts. New arrivals start a new batch; excluded backlog,
+                # maintenance and old server inventory never enter the count.
+                selected = [row['path'] for row in work]
+                previous = policy.get('transfer_paths', [])
+                if not set(selected).issubset(previous):
+                    policy['transfer_paths'] = selected
             if policy['cleanup'] and len(work) < policy['batch']:
                 # Local release never precedes a successfully verified upload.
                 # Scope, type, activity and preview checks happen in _retire.
@@ -583,12 +635,14 @@ class ManagedOriginals:
             touched = False
             try:
                 self._check(root, policy)
+                self.progress(root, 'discovering')
                 snapshot = self._candidates(root, policy['folders'], review_links)
                 for row in self._schedule(root, policy, snapshot, now):
                     self._check(root, policy)
                     if not r.worker_lock.acquire(blocking=False):
                         break
                     try:
+                        self.progress(root, 'maintenance' if row['state']=='retained' else 'hashing', row['path'])
                         if row['state'] == 'retained':
                             self._retire(root, policy, row, snapshot[0].get(row['path']))
                         else:
@@ -626,4 +680,5 @@ class ManagedOriginals:
                 r._publish_scan(root, policy['source'], force=True)
         finally:
             self.running = None
+            self.progress(root)
             self.mutex.release()

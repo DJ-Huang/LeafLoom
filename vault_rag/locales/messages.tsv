@@ -2333,9 +2333,9 @@ ag.ruleHint.formats|png, pdf, zip|png, pdf, zip|png, pdf, zip
 ag.ruleHint.categories|输入已有分类名称|Enter existing category names|既存の分類名を入力
 ag.ruleHint.tags|输入标签名称|Enter tag names|タグ名を入力
 ag.manualCount|手动加入 {included} 项，手动排除 {excluded} 项|{included} manually included, {excluded} excluded|手動追加 {included} 件、除外 {excluded} 件
-ag.pending|{count} 项变更待同步|{count} changes pending sync|{count} 件の変更が同期待ち
-ag.synced|已同步服务器|Synced to server|サーバーに同期済み
-ag.local|已保存在知识库|Saved in vault|保管庫に保存済み
+ag.pending|{count} 项分组变更待同步|Pending group changes: {count}|グループの変更 {count} 件が同期待ち
+ag.synced|分组已同步|Groups synced|グループ同期済み
+ag.local|分组已保存在本地|Groups saved locally|グループは端末に保存済み
 ag.conflict|分组存在并发冲突|Group has conflicting changes|グループに変更の競合があります
 ag.conflictHelp|各版本均已保留。核对以下版本后，可用当前表单内容明确解决冲突。|All versions are retained. Review the versions below before explicitly resolving the conflict with this form.|各バージョンは保持されています。以下を確認し、このフォームの内容で競合を解決できます。
 ag.resolve|我已核对，用当前内容解决冲突|I reviewed the versions; resolve using this content|確認済み。この内容で競合を解決する
@@ -3349,3 +3349,31 @@ ao.progress|传输中或等待 {pending} · 待重试 {retry} · 冲突 {conflic
 ao.daysMedia|闲置 {days} 天后，符合条件的图片、视频和 PDF 仅保留本地缩略图。|Eligible images, videos and PDFs keep a local thumbnail after {days} idle days.|対象の画像・動画・PDF は未使用期間が {days} 日を過ぎると端末にサムネイルのみを残します。
 ao.reason.preview|等待应用生成视频画面或 PDF 首页，暂时保留原件|Waiting for a video frame or PDF first page. Original kept.|動画フレームまたは PDF の先頭ページを準備中です。原本は保持されます。
 ao.reason.unsupportedPreview|无法生成有效预览，已保留本地原件|Preview unavailable. Local original kept.|プレビューを作成できないため、端末の原本を保持しました。
+op.heading|原件上传|Original uploads|原本のアップロード
+op.library|目录与资料|List and metadata|一覧とメタデータ
+op.settings|上传设置|Upload settings|送信設定
+op.off|原件自动上传未开启|Auto-upload off|原本の自動送信はオフ
+op.paused|原件自动上传已暂停|Auto-upload paused|原本の自動送信を一時停止
+op.idle|原件 · 等待新增|Originals · Waiting for files|原本・追加待ち
+op.unknown|原件状态暂不可用|Original status unavailable|原本の状態を取得できません
+op.loading|正在读取原件状态|Checking original status|原本の状態を確認中
+op.checking|正在检查新增原件|Checking for new originals|追加された原本を確認中
+op.batch|本批原件已验 {verified} / {total}|Originals verified: {verified} of {total} in batch|今回の原本確認済み {verified} / {total} 件
+op.files|本批已核验的原件数|Verified originals in this batch|今回の検証済み原本数
+op.complete|上批已验 {count} 个原件|Last batch: {count} verified|前回の原本確認済み {count} 件
+op.offline|原件 · 服务器不可用|Originals · Server unavailable|原本・サーバーに接続できません
+op.conflict|原件 · {count} 个需核对|Originals · Review {count}|原本・要確認 {count} 件
+op.queued|原件 · {count} 个等待上传|Originals · {count} queued|原本・送信待ち {count} 件
+op.retry|原件 · {count} 个待重试|Originals · Retry pending: {count}|原本・再試行待ち {count} 件
+op.working|传输或核验|In progress|処理中
+op.hashing|正在核对本机文件|Checking local file|端末上のファイルを確認中
+op.probing|正在检查服务器副本|Checking server copy|サーバー上のコピーを確認中
+op.uploading|正在上传|Uploading|アップロード中
+op.verifying|正在回读并核验|Reading back and verifying|読み戻して検証中
+op.publishing|正在保存原件链接|Saving the original link|原本のリンクを保存中
+op.retryAt|下次重试不早于 {time}|Next retry no earlier than {time}|次回の再試行は {time} 以降
+op.retryNow|重试失败项|Retry failed uploads|失敗した送信を再試行
+op.retryFailed|重试未启动，请检查服务器和上传设置。|Retry could not start. Check the server and upload settings.|再試行できません。サーバーと送信設定を確認してください。
+op.history|本机记录：保留完整副本 {held} · 仅保留缩略图 {released} · 未纳入旧文件 {excluded}|Device history: {held} full copies · {released} thumbnails only · {excluded} existing files not selected|端末の記録：原本保持 {held} 件・サムネイルのみ {released} 件・既存ファイル対象外 {excluded} 件
+op.catalog|目录与资料：{state}|List and metadata: {state}|一覧とメタデータ：{state}
+op.scope|进度按本批文件数计算，原件回读核验并保存链接后才计入。下方「立即同步」仅更新目录与资料。|Files count only after server readback and link registration. Sync now below updates only the list and metadata.|サーバーからの読み戻しとリンク登録が完了した原本だけを数えます。下の「今すぐ同期」は一覧とメタデータのみを更新します。

@@ -1,8 +1,9 @@
 import {useEffect, useRef, useState} from 'react';
-import {AlertCircle, CheckCircle2, Clock3, Loader2, RefreshCw} from 'lucide-react';
+import {AlertCircle, CheckCircle2, Clock3, CloudUpload, Loader2, RefreshCw} from 'lucide-react';
 import {api} from './api';
 import {t, useLocale} from './i18n';
 import {Modal} from './ui';
+import {OriginalMeter, OriginalPanel, originalCaption, useOriginalProgress} from './attachment-progress';
 
 type Failure = {state?: string; code?: string; reason?: string; operation?: string; checked_at?: number};
 type Connection = Failure & {
@@ -17,7 +18,6 @@ type Metadata = Failure & {
  pending?: number; outbox?: Record<string, number>;
 };
 type Storage = {storage_id: string; name: string; enabled: boolean; membership_mode?: string; connection?: Connection};
-type OriginalStatus = {enabled: boolean; counts: Record<string, number>; issue: string};
 type SyncState = 'working' | 'waiting' | 'ready' | 'retry' | 'failed' | 'paused';
 type RequestFailure = Failure & {lastSuccess?: number};
 
@@ -87,12 +87,13 @@ function SyncIssue({issue, metadata = false, retryAt, stamp}: {
  </>;
 }
 
-export function AttachmentServerRefresh({root}: {root: string}) {
+export function AttachmentServerRefresh({root, active, onStorage}: {root:string; active:boolean; onStorage:()=>void}) {
  const locale = useLocale();
  const [open, setOpen] = useState(false);
  const [storages, setStorages] = useState<Storage[]>();
  const [metadata, setMetadata] = useState<Metadata>();
- const [originals, setOriginals] = useState<OriginalStatus | null>();
+ const originals = useOriginalProgress(root, active, open);
+ const label = originalCaption(originals, locale);
  const [pollFailed, setPollFailed] = useState(false);
  const [failures, setFailures] = useState<Record<string, RequestFailure>>({});
  const [starting, setStarting] = useState<string[]>([]);
@@ -126,6 +127,7 @@ export function AttachmentServerRefresh({root}: {root: string}) {
  }, [root]);
 
  useEffect(() => {
+  if (!active) return;
   const controller = new AbortController();
   let polling = false;
   const poll = async () => {
@@ -134,22 +136,21 @@ export function AttachmentServerRefresh({root}: {root: string}) {
    try {
     const query = '?' + new URLSearchParams({root});
     const options = {signal: controller.signal, force: true};
-    const [servers, library, queue] = await Promise.allSettled([
+    const [servers, library] = await Promise.allSettled([
      api<{storages: Storage[]}>('attachments/storage' + query, undefined, 'GET', options),
      api<Metadata>('asset-library/status' + query, undefined, 'GET', options),
-     open ? api<OriginalStatus>('attachments/storage/automation' + query, undefined, 'GET', options) : undefined,
     ]);
     if (controller.signal.aborted) return;
     if (servers.status === 'fulfilled') setStorages(servers.value.storages);
     if (library.status === 'fulfilled') setMetadata(library.value);
-    setOriginals(queue.status === 'fulfilled' ? queue.value : null);
     setPollFailed(servers.status === 'rejected' || library.status === 'rejected');
    } finally {polling = false;}
   };
   void poll();
   const timer = window.setInterval(() => void poll(), fastPoll ? 2000 : 15000);
-  return () => {controller.abort(); window.clearInterval(timer);};
- }, [root, fastPoll, refresh, open]);
+  document.addEventListener('visibilitychange', poll);
+  return () => {controller.abort(); window.clearInterval(timer); document.removeEventListener('visibilitychange', poll);};
+ }, [root, active, fastPoll, refresh, open]);
 
  const targets = enabled.filter(item => !paused(item) && !needsCredentials(item.connection) && attachmentState(item) !== 'working');
  const metadataSource = enabled.find(item => item.storage_id === metadataTask?.storage_id);
@@ -212,28 +213,27 @@ export function AttachmentServerRefresh({root}: {root: string}) {
   states.includes('waiting') ? 'sc.waiting' : states.includes('paused') ? 'sc.paused' :
   !enabled.length ? 'sc.metadataReady' : metadataTask ? 'sc.catalogReady' : 'sc.attachmentListUpdated');
 
+ const catalogLabel = enabled.length || metadataTask ?
+  (working || failed || retrying || states.includes('waiting') ? t('op.catalog', {state:title}) : title) : title;
+ const originalsBusy = !!originals?.enabled && !!originals.progress?.phase;
  return <>
-  <button className="aw-sync-button" onClick={() => setOpen(true)} aria-label={t('aw.syncDetails')} title={title}>
-   {working ? <Loader2 size={15} className="aw-spin"/> : failed ? <AlertCircle size={15}/> :
+  <button className="aw-sync-button" onClick={() => setOpen(true)} aria-label={t('aw.syncDetails')}
+    aria-describedby="aw-original-label aw-catalog-label" aria-haspopup="dialog" aria-expanded={open} title={label+' · '+catalogLabel}>
+   {originalsBusy ? <CloudUpload size={15}/> :
+    originals?.enabled && (originals.issue || originals.counts.conflict || originals.counts.retry) ?
+     <AlertCircle size={15}/> : working ? <Loader2 size={15} className="aw-spin"/> : failed ? <AlertCircle size={15}/> :
     states.includes('ready') && !retrying && !states.includes('waiting') ? <CheckCircle2 size={15}/> : <Clock3 size={15}/>}
-   <span aria-live="polite">{title}</span>
+   <span className="op-label" id="aw-original-label">{label}</span>
+   <span className="op-catalog" id="aw-catalog-label">{catalogLabel}</span>
+   <OriginalMeter queue={originals}/>
   </button>
   {open && <Modal title={t('aw.syncDetails')} onClose={() => setOpen(false)} className="aw-sync-dialog"><div className="pad">
+   <OriginalPanel root={root} queue={originals} settings={()=>{setOpen(false);onStorage();}}/>
    <div className="aw-sync-overview">
-    <strong>{title}</strong>
+    <div><strong>{t('op.library')}</strong><span>{title}</span></div>
     {(enabled.length > 0 || metadataTask) && <button className="primary" disabled={!!starting.length || !!advancedBusy || (!targets.length && !canSyncMetadata)}
      onClick={syncNow}><RefreshCw size={14}/>{t('aw.syncNow')}</button>}
    </div>
-   <aside className="aw-original-queue">
-    <strong>{t(originals === null ? 'ao.statusError' : !originals ? 'ao.queue' : originals.enabled ? 'ao.on' : 'ao.off')}</strong>
-    {originals?.issue && <p role="status">{t('ao.issue.' + originals.issue)}</p>}
-    {originals && Object.keys(originals.counts).length > 0 && <p>{t('ao.progress', {
-     pending: number((originals.counts.pending || 0) + (originals.counts.uploading || 0)),
-     retry: number(originals.counts.retry || 0), conflict: number(originals.counts.conflict || 0),
-     done: number((originals.counts.retained || 0) + (originals.counts.released || 0)),
-    })}</p>}
-    <p className="setting-detail">{t('sc.scopeHelp')}</p>
-   </aside>
    {pollFailed && <p role="alert" className="error">{t('sc.error.status')}</p>}
    {scans.map(({item, issue, state}) => {
     const c = item.connection;
