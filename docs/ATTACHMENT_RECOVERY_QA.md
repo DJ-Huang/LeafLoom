@@ -45,7 +45,7 @@ node tests/frontend_media_posters.cjs
 LEAFLOOM_H264_TEST=1 node tests/frontend_media_posters.cjs
 ```
 
-The WebDAV integration covers Skill note creation/update and explicit MCP/editor uploads with automation off, background discovery after opt-in, an independent upload-and-restore round trip, and real HTTP reads around the 64 MiB threshold. A plain disk copy or a Skill-authored link is not an explicit upload. The background-worker case only shortens scheduling delays; it does **not** call the worker manually. Unit cases deliberately control time and inject faults, including an unchanged-size and unchanged-mtime replacement across restart, a partial PUT, lost publication, offline recovery, stale consent, collisions, removed sources, unsupported dependencies, shared references, active reads and conflicting claims.
+The WebDAV integration covers Skill note creation/update and explicit MCP/editor uploads with automation off, background discovery after opt-in, an independent upload-and-restore round trip, and real HTTP reads around the 64 MiB threshold. A plain disk copy or a Skill-authored link is not an explicit upload. The background-worker case only shortens scheduling delays; it does **not** call the worker manually. Unit cases deliberately control time and inject faults, including an unchanged-size and unchanged-mtime replacement across restart, a partial PUT, lost publication, offline recovery, stale consent, collisions, removed sources, unsupported dependencies, shared references, unresolved basename links, CSS URLs, possible plain-text and database references, active reads and conflicting claims. Conservative checks during local release do not expand permission to upload.
 
 ### Separate preview and original checks
 

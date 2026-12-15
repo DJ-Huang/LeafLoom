@@ -222,7 +222,7 @@ Dev 与安装版使用同一个 MCP 地址和权限配置（通常为 `http://12
 
 **未发布源码，0.1.11 安装包没有此开关。** 附件页的「列表已更新」或「列表与资料已同步」不代表服务器保存了每份本地原件。「立即同步」只刷新列表和已绑定的商品资料。接入服务器后，编辑器粘贴、拖放和附件管理上传会使用已保存的新附件位置。MCP 的 `vault_files_update` 发送实际文件时走上传通道；`/leafloom` 只写笔记链接、直接复制文件或普通目录扫描，不会单独触发这条上传通道。
 
-**自动上传支持哪些格式？** 受管目录与指定媒体目录均支持：AAC AVI AVIF BMP FLAC GIF JPEG JPG M4A M4V MOV MP3 MP4 OGG PDF PNG TIF TIFF WAV WEBM WEBP。受管目录还支持：7Z BZ2 DOC DOCX EPUB GZ ICO ODP ODS ODT OTF PPT PPTX RAR TAR TTF WOFF WOFF2 XLS XLSX ZIP。文件类型设置只能缩小自动上传范围。自定义扩展名、SVG 和 UnityPackage 不会因此进入自动队列。指定媒体目录还需要笔记里的明确路径；只写文件名让应用猜测、代码示例、外部链接和纯文本路径都不算。可上传不代表会释放本机副本。
+**自动上传支持哪些格式？** 受管目录与指定媒体目录均支持：AAC AVI AVIF BMP FLAC GIF JPEG JPG M4A M4V MOV MP3 MP4 OGG PDF PNG TIF TIFF WAV WEBM WEBP。受管目录还支持：7Z BZ2 DOC DOCX EPUB GZ ICO ODP ODS ODT OTF PPT PPTX RAR TAR TTF WOFF WOFF2 XLS XLSX ZIP。文件类型设置只能缩小自动上传范围。自定义扩展名、SVG 和 UnityPackage 不会因此进入自动队列。指定媒体目录还需要笔记里的明确路径；只写文件名让应用猜测、代码示例、外部链接和纯文本路径都不算。可上传不代表会释放本机副本。短链接、样式中的路径、.txt 笔记或 .base 记录里的同名文件可能是另一处引用。它们只会阻止释放本地原件，不会授权上传。
 
 **如何看进度。** **附件管理** 右上角，上行是原件自动上传，下行是目录与资料。点击可查看当前文件、排队、冲突和 **重试失败项**。进度条按本批文件数计算，不按字节，也不拿全库总数作分母。只有从服务器读回核验并保存链接，才计入「本批原件已验」。扫描中不显示百分比，失败后重启也不会把失败项算作成功。**立即同步** 只更新目录与资料。请单独备份原件，缩略图不能替代服务器上的原始文件。
 

@@ -394,7 +394,8 @@ class ManagedOriginalTests(unittest.TestCase):
                 self.assertEqual(self.preview(peer)['count'], 0)
 
     def test_cleanup_fails_closed_on_faults_changes_shared_and_active_or_recent_copies(self):
-        for fault in ('offline', 'missing', 'corrupt', 'catalog', 'reference', 'busy', 'shared', 'unlinked', 'unreadable', 'changed', 'recent', 'broken'):
+        for fault in ('offline', 'missing', 'corrupt', 'catalog', 'reference', 'busy', 'shared',
+                      'short-name', 'css', 'text', 'database', 'unlinked', 'unreadable', 'changed', 'recent', 'broken'):
             with self.subTest(fault=fault):
                 peer = self.client_for()
                 path = self.old(peer, data=b'invalid-image' if fault == 'broken' else image())
@@ -423,6 +424,14 @@ class ManagedOriginalTests(unittest.TestCase):
                     self.addCleanup(peer.remote.acquire_cache_read(root, asset))
                 elif fault == 'shared':
                     peer.put('Notebook/Other.md', TEXT)
+                elif fault == 'short-name':
+                    peer.put('Notebook/Other.md', '![[Coast.png|160]]')
+                elif fault == 'css':
+                    peer.put('Notebook/Other.md', '<div style="background:url(../_attachments/Coast.png)"></div>')
+                elif fault == 'text':
+                    peer.put('Notebook/Other.txt', 'See ../_attachments/Coast%2Epng')
+                elif fault == 'database':
+                    peer.put('Notebook/Other.base', '{"cover":"_attachments/Coast.png"}')
                 elif fault == 'changed':
                     path.write_bytes(b'replacement')
                 elif fault == 'recent':

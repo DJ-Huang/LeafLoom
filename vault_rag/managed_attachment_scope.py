@@ -63,8 +63,12 @@ def safe_file(config, key):
     return path, info
 
 
-def _notes(files, paths):
+def _notes(files, paths, release_path=''):
     """Resolve explicit note destinations only. Ignore examples and external URLs."""
+    # The last pre-release pass has a stricter rule than upload discovery.
+    # A guessed or unsupported reference cannot grant permission to upload,
+    # but it can prevent the last local copy from being removed.
+    basename = PurePosixPath(release_path).name.casefold()
     hits = Counter()
     complete = True
     canonical = {}
@@ -72,7 +76,8 @@ def _notes(files, paths):
         key = path_key(path)
         canonical[key] = path if key not in canonical else None
     for name in paths:
-        if Path(name).suffix.lower() not in {'.md', '.markdown'}:
+        suffix = Path(name).suffix.lower()
+        if suffix not in {'.md', '.markdown'} and not (basename and suffix in {'.txt', '.base'}):
             continue
         try:
             source, before = safe_file(files.config, name)
@@ -89,25 +94,32 @@ def _notes(files, paths):
         except (UnicodeError, FileNotFoundError):
             complete = False
             continue
+        if suffix in {'.txt', '.base'}:
+            # Plain notes and database records can hold paths in formats that
+            # Markdown resolution cannot prove safe. Never count these as hits.
+            if basename in unquote(html.unescape(text)).casefold():
+                complete = False
+            continue
         for begin, end, syntax in _spans(text, '.md'):
-            if syntax not in {'wiki', 'markdown', 'html'}:
-                continue
             raw = text[begin:end].strip().strip('<>')
             if syntax == 'html':
                 raw = html.unescape(raw)
             target = unquote(split_link(raw)[0])
-            if (not target or target.startswith(('/', '\\')) or '\\' in target
-                    or re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*:', target)):
+            if not target or re.match(r'^(?:https?:|data:|mailto:|//)', target, re.I):
                 continue
-            # The normal resolver deliberately falls back to basename search.
-            # Pass an empty name index so such guesses never authorize a transfer.
-            links = files.resolve(raw, name, paths=paths, names={}, canonical=canonical)
+            # Passing an empty name index disables normal basename fallback.
+            links = []
+            if (syntax in {'wiki', 'markdown', 'html'} and not target.startswith('/')
+                    and '\\' not in target and not re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*:', target)):
+                links = files.resolve(raw, name, paths=paths, names={}, canonical=canonical)
             if len(links) == 1:
                 hits[links[0]] += 1
+            elif basename and basename in target.casefold():
+                complete = False
     return hits, complete
 
 
-def discover(remote, root, additional, *, need_links=False):
+def discover(remote, root, additional, *, need_links=False, release_path=''):
     """A bounded snapshot, not a perpetual grant. Recheck it before each batch."""
     remote._root(root)
     files = remote._files()
@@ -157,7 +169,7 @@ def discover(remote, root, additional, *, need_links=False):
     if boundary['blockers']:
         raise ConflictError('Resolve unreadable project dependencies before automatic uploads')
     protected = boundary['protected']
-    links, complete = _notes(files, paths - protected) if roots or need_links else (Counter(), False)
+    links, complete = _notes(files, paths - protected, release_path) if roots or need_links else (Counter(), False)
     candidates = {}
     for name in sorted(paths - protected):
         ext = PurePosixPath(name).suffix.lower()

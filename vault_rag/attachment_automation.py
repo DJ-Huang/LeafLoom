@@ -564,7 +564,7 @@ class ManagedOriginals:
         provider = r._provider(policy['source'], root, guard=lambda: self._check(root, policy))
         # Detect a second note, project dependency or edit during the remote
         # checksum, then recheck the remote version just before claiming.
-        if discover(r, root, policy['folders'], need_links=True).get(key) != candidate:
+        if discover(r, root, policy['folders'], need_links=True, release_path=key).get(key) != candidate:
             raise ConflictError('Reference changed during verification')
         if media:
             # Never accept cached bytes, a server ignoring Range, or a response
