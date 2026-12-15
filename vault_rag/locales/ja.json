@@ -3015,7 +3015,7 @@
   "site.studio_alt": "空白プロジェクトと内蔵テンプレートを表示するデザインスタジオの新規作成画面",
   "site.studio_caption": "新規デザインプロジェクトと内蔵テンプレート",
   "site.attachments_alt": "添付ファイル管理に表示されたデモ画像と素材",
-  "site.attachments_caption": "内蔵テンプレートの素材を使ったデモ添付ライブラリ",
+  "site.attachments_caption": "架空の素材を使ったデモ添付ライブラリ",
   "design.elementActions": "要素の操作",
   "design.copyElementContext": "要素の位置情報をコピー",
   "design.copyElementsContext": "{count} 個の要素の位置情報をコピー",
@@ -3411,5 +3411,12 @@
   "ui.folderPath": "フォルダーのパス",
   "ui.undoPath": "「{label}」の変更を取り消す",
   "ui.installLocation": "インストール先",
-  "ui.noVersions": "このパスに保存済みのバージョンはありません"
+  "ui.noVersions": "このパスに保存済みのバージョンはありません",
+  "site.originals_title": "送信前に対象を確認",
+  "site.originals_body": "添付サーバーを選び、対象ファイルを確認してから送信を有効にできます。既存分の追加と容量解放は別の設定です。一覧の同期では原本を検証しません。",
+  "site.originals_alt": "架空の保存先と自動送信の設定ボタンを表示した LeafLoom の添付サーバー設定",
+  "site.transfers_title": "納品とダウンロードをひとつの画面で",
+  "site.transfers_body": "AI 素材の納品、準備済みファイル、転送中のダウンロードを同じ画面で確認できます。原本の送信設定は別に開けます。ダウンロードや一覧の表示はサーバー原本の確認とは別です。",
+  "site.transfers_alt": "現行の LeafLoom ダウンロード画面に表示された架空の納品ファイルとダウンロード",
+  "site.screenshot_caption": "スクリーンショットは 0.1.12 の実際の画面です。架空のデータを使っています。上の英語動画は以前の版で撮影しました。"
 }

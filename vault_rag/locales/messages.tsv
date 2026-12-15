@@ -3054,7 +3054,7 @@ site.workhub_caption|工作中枢配置界面|Work hub settings|ワークハブ�
 site.studio_alt|设计工作台的新建项目窗口，显示空白项目和内置模板|The Design Studio new project dialog showing a blank project and built-in templates|空白プロジェクトと内蔵テンプレートを表示するデザインスタジオの新規作成画面
 site.studio_caption|新建设计项目与内置模板|New design project and built-in templates|新規デザインプロジェクトと内蔵テンプレート
 site.attachments_alt|附件管理中列出的演示图片和素材|Demo images and assets listed in attachment management|添付ファイル管理に表示されたデモ画像と素材
-site.attachments_caption|使用内置模板素材的演示附件库|Demo attachment library using built-in template assets|内蔵テンプレートの素材を使ったデモ添付ライブラリ
+site.attachments_caption|使用虚构素材的演示附件库|Demo attachment library with fictional assets|架空の素材を使ったデモ添付ライブラリ
 
 design.elementActions|控件操作|Element actions|要素の操作
 design.copyElementContext|复制控件定位信息|Copy element location|要素の位置情報をコピー
@@ -3454,3 +3454,10 @@ ui.folderPath|本地目录路径|Local folder path|フォルダーのパス
 ui.undoPath|还原「{label}」的未保存更改|Revert changes to {label}|「{label}」の変更を取り消す
 ui.installLocation|安装路径|Install location|インストール先
 ui.noVersions|此路径没有保存的版本|No saved versions at this path|このパスに保存済みのバージョンはありません
+site.originals_title|上传前先核对范围|Review before uploading|送信前に対象を確認
+site.originals_body|选择附件服务器，预览将处理哪些文件，再确认是否开启。已有文件补传和空间释放均需单独选择。目录同步不等于原件已上传。|Choose an attachment server, review eligible files, then decide whether to enable uploads. Including existing files and reclaiming space are separate choices. List sync does not verify originals.|添付サーバーを選び、対象ファイルを確認してから送信を有効にできます。既存分の追加と容量解放は別の設定です。一覧の同期では原本を検証しません。
+site.originals_alt|LeafLoom 附件服务器设置，显示虚构目标和开启自动上传入口|LeafLoom attachment server settings showing a fictional destination and the auto-upload setup button|架空の保存先と自動送信の設定ボタンを表示した LeafLoom の添付サーバー設定
+site.transfers_title|交付和下载，统一管理|Deliveries and downloads in one place|納品とダウンロードをひとつの画面で
+site.transfers_body|在同一页面查看 AI 素材交付、已经就绪和正在处理的下载。另有原件上传设置入口，不把下载或目录状态当作服务器原件凭证。|Find AI asset deliveries, ready files and active downloads in one workspace. Access original upload settings separately; a download or catalog entry is not proof of a server original.|AI 素材の納品、準備済みファイル、転送中のダウンロードを同じ画面で確認できます。原本の送信設定は別に開けます。ダウンロードや一覧の表示はサーバー原本の確認とは別です。
+site.transfers_alt|新版 LeafLoom 下载页中的虚构素材交付和下载示例|Fictional asset deliveries and downloads in the current LeafLoom workspace|現行の LeafLoom ダウンロード画面に表示された架空の納品ファイルとダウンロード
+site.screenshot_caption|截图来自 0.1.12 实际界面，使用虚构资料。上方英文视频来自较早版本。|Screenshots show the real 0.1.12 interface with fictional data. The English video above was recorded with an earlier version.|スクリーンショットは 0.1.12 の実際の画面です。架空のデータを使っています。上の英語動画は以前の版で撮影しました。

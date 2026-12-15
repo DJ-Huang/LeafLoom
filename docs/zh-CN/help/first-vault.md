@@ -15,7 +15,7 @@
 3. 在检索范围中勾选参与知识检索的目录，或选择 **暂时只浏览**。
 4. 选择 **开始探索**。之后可在设置中切换目录与检索范围。
 
-![欢迎页](../../../assets/screenshots/zh-CN/01-welcome.png)
+![欢迎页](../../../assets/screenshots/zh-CN/01-welcome.webp)
 
 ## 完成后的表现
 

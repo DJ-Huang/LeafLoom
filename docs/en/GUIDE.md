@@ -1,6 +1,6 @@
 # Your first steps with LeafLoom
 
-[What changed in 0.1.11 and how to upgrade](RELEASE_NOTES_0.1.11.md)
+[What changed in 0.1.12 and how to upgrade](RELEASE_NOTES_0.1.12.md)
 
 Install or update the bundled **LeafLoom skill** from **Settings → Skill**. In a new local Codex chat, use `$leafloom` to search your knowledge, manage project tasks or capture work. For design, it guides you to **Design Studio**. The skill calls the running app directly. Enable local AI reading in **Settings → AI integration**, and enable writing when you want it to save changes.
 
@@ -63,7 +63,7 @@ The welcome page follows your system language, with English as fallback. Select 
 
 Choose **Try the demo** to explore fictional notes in a separate folder. You may edit them; returning preserves edits. Each language has its own demo. Choose **Connect your folder** to use an existing Markdown/Obsidian folder instead. LeafLoom keeps original files in place; it is a file editor, so edits you save change those files.
 
-![Welcome](../../assets/screenshots/en/01-welcome.png)
+![Welcome](../../assets/screenshots/en/01-welcome.webp)
 
 In **Settings**, use the undo button beside a changed connected folder, start note, template or daily notes path to restore only that field. Other draft edits stay put. In **Skill**, expand **Install location** to see where the files would go; this does not install anything. In **History → Note versions**, use **Clear filter** to return to all versions. **Empty Trash** appears only for a nonempty Trash and still requires confirmation.
 
@@ -77,7 +77,7 @@ Only `.md` and `.txt` are indexed. Images, videos and other attachments remain b
 
 ## Read, write, find and connect
 
-**Unreleased source:** Home separates **Find a file** from knowledge search. **Filter this folder** searches just the entries already shown in that folder. In **Create and import**, choose a destination once and jump to the relevant action. In a calendar month, use the arrow keys to move and Enter to open the day. On a small screen the menu beside database tabs reaches every view. AI shortcuts fill in a draft for review; they do not send it.
+Home separates **Find a file** from knowledge search. **Filter this folder** searches just the entries already shown in that folder. In **Create and import**, choose a destination once and jump to the relevant action. In a calendar month, use the arrow keys to move and Enter to open the day. On a small screen the menu beside database tabs reaches every view. AI shortcuts fill in a draft for review; they do not send it.
 
 1. Open a Markdown note from the sidebar and edit directly on the formatted page. **View source** opens its Markdown text. Ordinary edits autosave; save conflicts keep your draft so you can review and merge.
 2. Use **New note** to write an idea. Add `[[other note]]` to connect it to another note.
@@ -89,7 +89,7 @@ Only `.md` and `.txt` are indexed. Images, videos and other attachments remain b
 Right-click any folder or filename in the top path bar, including **Vault**, to choose **Copy relative path** or **Copy absolute path**. The relative path starts at the connected vault root (`.` for the root); the absolute path uses the service computer's native path separators. Focus a path and press **Shift+F10** for the same menu, or click the current filename/folder name. Copying an ancestor uses that ancestor's path.
 
 ![Reading](../../assets/screenshots/en/03-reading.png)
-![Knowledge search](../../assets/screenshots/en/04-search.png)
+![Knowledge search](../../assets/screenshots/en/04-search.webp)
 ![Knowledge graph](../../assets/screenshots/en/05-graph.png)
 
 ## Write with commands
@@ -229,7 +229,7 @@ Dev and the installed app use the same MCP address and access settings (normally
 
 ### Which files uploaded by scripts, paste or copy reach the server?
 
-**Unreleased source; the 0.1.11 installer has no such switch.** “List updated” and “Lists and metadata synced” are not proof of an original on the server. **Sync now** refreshes the lists and connected product metadata only. Editor paste/drop and attachment manager uploads use the saved destination for new attachments. Sending actual bytes through MCP `vault_files_update` uses the upload path. Writing a note link via `/leafloom`, copying a file onto disk or indexing a folder does not call that path.
+**Available in 0.1.12 or later.** “List updated” and “Lists and metadata synced” are not proof of an original on the server. **Sync now** refreshes the lists and connected product metadata only. Editor paste/drop and attachment manager uploads use the saved destination for new attachments. Sending actual bytes through MCP `vault_files_update` uses the upload path. Writing a note link via `/leafloom`, copying a file onto disk or indexing a folder does not call that path.
 
 **Which formats can upload automatically?** The managed folder and approved linked-media folders support: AAC AVI AVIF BMP FLAC GIF JPEG JPG M4A M4V MOV MP3 MP4 OGG PDF PNG TIF TIFF WAV WEBM WEBP. The managed folder also supports: 7Z BZ2 DOC DOCX EPUB GZ ICO ODP ODS ODT OTF PPT PPTX RAR TAR TTF WOFF WOFF2 XLS XLSX ZIP. Type settings can narrow this list, not extend it. Custom formats, SVG and UnityPackage are not queued automatically. Outside the managed folder, use an explicit note path. A basename match by guesswork, code sample, external URL or plain-text path does not qualify. Upload eligibility does not imply eligibility for local release. A second possible reference, such as an unresolved short link, a CSS URL or a filename in a .txt note or .base record, can prevent local release but never authorizes an upload.
 

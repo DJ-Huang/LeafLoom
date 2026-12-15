@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.md) · [中文](docs/zh-CN/CHANGELOG.md) · [日本語](docs/ja/CHANGELOG.md)
 
-## Unreleased
+## 0.1.12 - 2026-12-15
 
 - Open outside projects as standalone sessions instead of vault registrations. Preserve explicit in-place edits and keep stale external entries out of attachment scope reviews, uploads, release and trash.
 - Revert one changed folder field without losing other drafts. Keep permission boxes by their labels, collapse the Skill install path, clear a history filter and show Empty Trash only when there are records.

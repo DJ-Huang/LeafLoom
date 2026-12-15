@@ -3015,7 +3015,7 @@
   "site.studio_alt": "设计工作台的新建项目窗口，显示空白项目和内置模板",
   "site.studio_caption": "新建设计项目与内置模板",
   "site.attachments_alt": "附件管理中列出的演示图片和素材",
-  "site.attachments_caption": "使用内置模板素材的演示附件库",
+  "site.attachments_caption": "使用虚构素材的演示附件库",
   "design.elementActions": "控件操作",
   "design.copyElementContext": "复制控件定位信息",
   "design.copyElementsContext": "复制 {count} 个控件定位信息",
@@ -3411,5 +3411,12 @@
   "ui.folderPath": "本地目录路径",
   "ui.undoPath": "还原「{label}」的未保存更改",
   "ui.installLocation": "安装路径",
-  "ui.noVersions": "此路径没有保存的版本"
+  "ui.noVersions": "此路径没有保存的版本",
+  "site.originals_title": "上传前先核对范围",
+  "site.originals_body": "选择附件服务器，预览将处理哪些文件，再确认是否开启。已有文件补传和空间释放均需单独选择。目录同步不等于原件已上传。",
+  "site.originals_alt": "LeafLoom 附件服务器设置，显示虚构目标和开启自动上传入口",
+  "site.transfers_title": "交付和下载，统一管理",
+  "site.transfers_body": "在同一页面查看 AI 素材交付、已经就绪和正在处理的下载。另有原件上传设置入口，不把下载或目录状态当作服务器原件凭证。",
+  "site.transfers_alt": "新版 LeafLoom 下载页中的虚构素材交付和下载示例",
+  "site.screenshot_caption": "截图来自 0.1.12 实际界面，使用虚构资料。上方英文视频来自较早版本。"
 }

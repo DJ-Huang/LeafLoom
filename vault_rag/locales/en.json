@@ -3015,7 +3015,7 @@
   "site.studio_alt": "The Design Studio new project dialog showing a blank project and built-in templates",
   "site.studio_caption": "New design project and built-in templates",
   "site.attachments_alt": "Demo images and assets listed in attachment management",
-  "site.attachments_caption": "Demo attachment library using built-in template assets",
+  "site.attachments_caption": "Demo attachment library with fictional assets",
   "design.elementActions": "Element actions",
   "design.copyElementContext": "Copy element location",
   "design.copyElementsContext": "Copy locations of {count} elements",
@@ -3411,5 +3411,12 @@
   "ui.folderPath": "Local folder path",
   "ui.undoPath": "Revert changes to {label}",
   "ui.installLocation": "Install location",
-  "ui.noVersions": "No saved versions at this path"
+  "ui.noVersions": "No saved versions at this path",
+  "site.originals_title": "Review before uploading",
+  "site.originals_body": "Choose an attachment server, review eligible files, then decide whether to enable uploads. Including existing files and reclaiming space are separate choices. List sync does not verify originals.",
+  "site.originals_alt": "LeafLoom attachment server settings showing a fictional destination and the auto-upload setup button",
+  "site.transfers_title": "Deliveries and downloads in one place",
+  "site.transfers_body": "Find AI asset deliveries, ready files and active downloads in one workspace. Access original upload settings separately; a download or catalog entry is not proof of a server original.",
+  "site.transfers_alt": "Fictional asset deliveries and downloads in the current LeafLoom workspace",
+  "site.screenshot_caption": "Screenshots show the real 0.1.12 interface with fictional data. The English video above was recorded with an earlier version."
 }

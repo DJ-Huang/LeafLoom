@@ -18,7 +18,7 @@
 6. ホームのチェックリストは任意です。完了をマークし、閉じたり、**はじめてのガイド** から開き直したりできます。
 
 ![閲覧](../../../assets/screenshots/ja/03-reading.png)
-![知識検索](../../../assets/screenshots/ja/04-search.png)
+![知識検索](../../../assets/screenshots/ja/04-search.webp)
 ![知識グラフ](../../../assets/screenshots/ja/05-graph.png)
 
 ## 完了後の状態

@@ -3,6 +3,7 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import tempfile
+import tomllib
 import unittest
 from urllib.parse import unquote, urlsplit
 from unittest.mock import patch
@@ -81,17 +82,18 @@ class DocumentationTests(unittest.TestCase):
                 if parsed.fragment:
                     self.assertIn(unquote(parsed.fragment), pages[target].ids, (path, link))
 
-    def test_release_notes_route_points_to_current_v0111(self):
+    def test_release_notes_route_points_to_current_version(self):
+        current = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
         self.assertEqual(
             self.docs.navigation["sources"]["release-notes"],
-            "docs/{lang}/RELEASE_NOTES_0.1.11.md",
+            "docs/{lang}/RELEASE_NOTES_" + current + ".md",
         )
         for lang in LANGUAGES:
             article = self.docs.articles[lang, "release-notes"]
-            self.assertIn("LeafLoom 0.1.11", article["title"])
+            self.assertIn(f"LeafLoom {current}", article["title"])
             html = (self.output / "docs" / lang / "release-notes/index.html").read_text()
-            self.assertIn(f"docs/{lang}/RELEASE_NOTES_0.1.11.md", html)
-            for version in ("0.1.3", "0.1.4", "0.1.5", "0.1.6", "0.1.7"):
+            self.assertIn(f"docs/{lang}/RELEASE_NOTES_{current}.md", html)
+            for version in ("0.1.3", "0.1.4", "0.1.5", "0.1.6", "0.1.7", "0.1.11"):
                 self.assertTrue((ROOT / "docs" / lang / f"RELEASE_NOTES_{version}.md").is_file())
 
     def test_custom_prefix_and_language_links_retain_article(self):

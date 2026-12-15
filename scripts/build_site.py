@@ -23,7 +23,9 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/DJ-Huang/LeafLoom"
 DEFAULT_URL = "https://dj-huang.github.io/LeafLoom/"
 LANGUAGES = {"en": ("English", "", "en_US"), "zh-CN": ("中文", "zh-CN/", "zh_CN"), "ja": ("日本語", "ja/", "ja_JP")}
-SHOTS = ("showcase-markdown", "showcase-graph", "showcase-html", "04-search", "showcase-ai")
+SHOTS = ("showcase-markdown", "showcase-graph", "showcase-html", "04-search", "showcase-ai",
+         "showcase-workhub", "showcase-studio", "showcase-attachments",
+         "showcase-originals", "showcase-downloads")
 
 
 def release_json(path: str):
@@ -170,11 +172,11 @@ def build(output: Path, release: dict, base_url: str = DEFAULT_URL) -> None:
             platforms.append(f'<article class="platform"><h3>{t(platform)}</h3><p>{requirement}</p>{download_button(platform)}<div class="platform-meta"><span>{version_link} · {size}</span>{checksum_link}</div></article>')
 
         features = []
-        for number, key, shot in (("01", "markdown", "showcase-markdown"), ("02", "graph", "showcase-graph"), ("03", "html", "showcase-html"), ("04", "search", "04-search")):
-            features.append(f'<article class="feature"><div class="feature-copy"><span class="feature-index">{number} /</span><h3>{t(key + "_title")}</h3><p>{t(key + "_body")}</p></div><figure><img src="{escape(base)}assets/{lang}/{shot}.png" width="1800" height="1125" loading="lazy" alt="{t(key + "_alt")}"></figure></article>')
+        for number, key, shot in (("01", "markdown", "showcase-markdown"), ("02", "graph", "showcase-graph"), ("03", "html", "showcase-html"), ("04", "search", "04-search"), ("05", "originals", "showcase-originals"), ("06", "transfers", "showcase-downloads")):
+            features.append(f'<article class="feature"><div class="feature-copy"><span class="feature-index">{number} /</span><h3>{t(key + "_title")}</h3><p>{t(key + "_body")}</p></div><figure><img src="{escape(base)}assets/{lang}/{shot}.webp" width="1800" height="1125" loading="lazy" alt="{t(key + "_alt")}"></figure></article>')
         more_features = "".join(
             f'<article><h3>{t(key + "_title")}</h3><p>{t(key + "_body")}</p>' +
-            f'<figure><a href="{escape(base)}assets/{lang}/showcase-{key}.jpg"><img src="{escape(base)}assets/{lang}/showcase-{key}.jpg" loading="lazy" alt="{t(key + "_alt")}"></a><figcaption>{t(key + "_caption")}</figcaption></figure>' +
+            f'<figure><a href="{escape(base)}assets/{lang}/showcase-{key}.webp"><img src="{escape(base)}assets/{lang}/showcase-{key}.webp" loading="lazy" alt="{t(key + "_alt")}"></a><figcaption>{t(key + "_caption")}</figcaption></figure>' +
             (f'<a class="text-link" href="{base}docs/{lang}/{slug}/">{t("learn_more")} <span aria-hidden="true">↗</span></a>' if slug else f'<a class="text-link" href="{REPO}/blob/main/leafloom/SKILL.md">{t("learn_more")} <span aria-hidden="true">↗</span></a>') +
             '</article>'
             for key, slug in (("workhub", ""), ("studio", "design-studio"), ("attachments", "attachments"))
@@ -215,9 +217,7 @@ def build(output: Path, release: dict, base_url: str = DEFAULT_URL) -> None:
         target = assets_dir / lang
         target.mkdir(exist_ok=True)
         for shot in SHOTS:
-            shutil.copy2(ROOT / f"assets/screenshots/{lang}/{shot}.png", target / f"{shot}.png")
-        for shot in ("workhub", "studio", "attachments"):
-            shutil.copy2(ROOT / f"assets/screenshots/{lang}/showcase-{shot}.jpg", target / f"showcase-{shot}.jpg")
+            shutil.copy2(ROOT / f"assets/screenshots/{lang}/{shot}.webp", target / f"{shot}.webp")
     help_urls = Documentation(base_url).build(output)
     urls = "".join(f"<url><loc>{escape(url)}</loc></url>" for url in
                    [base_url + page for _, route, _ in LANGUAGES.values() for page in (route, route + "about/")] + help_urls)

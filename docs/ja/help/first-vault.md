@@ -15,7 +15,7 @@
 3. 知識検索の対象を選ぶか、閲覧だけで始めます。
 4. 探索を開始します。対象と範囲は設定で変更できます。
 
-![ようこそ画面](../../../assets/screenshots/ja/01-welcome.png)
+![ようこそ画面](../../../assets/screenshots/ja/01-welcome.webp)
 
 ## 完了後の状態
 
