@@ -63,12 +63,15 @@ class LoopbackRestore(unittest.TestCase):
         with patch.object(RemoteAttachments, '_loop', return_value=None):
             manager = RemoteAttachments(config)
         self.addCleanup(manager.stop)
+        self.connect(manager, root)
+        return root, manager
+
+    def connect(self, manager, root):
         manager.save(str(root), {'sources': [{
             'id': SOURCE, 'username': 'leafloom', 'base_url': self.url, 'allow_private_http': True,
             'upload_directory': 'Incoming', 'membership_mode': 'app_only',
         }], 'default_source': SOURCE})
         manager.set_credentials(SOURCE, 'leafloom', SECRET)
-        return root, manager
 
     def test_copy_both_stores_and_verify_uncached_http(self):
         root, manager = self.client('source')

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import hashlib
 import json
 import platform
 import sqlite3
@@ -38,7 +39,7 @@ def measure(operation, repeat=1):
     return result, {'median_ms': statistics.median(samples), 'samples_ms': samples}
 
 
-def benchmark(count, repeat, notes_only=False):
+def benchmark(count, repeat, notes_only=False, with_references=False):
     with tempfile.TemporaryDirectory(prefix='leafloom-catalog-') as temp:
         root = Path(temp).resolve() / 'vault'
         root.mkdir()
@@ -67,12 +68,12 @@ def benchmark(count, repeat, notes_only=False):
             remote = RemoteAttachments(config)
         try:
             return {'rows': count, 'notes_scan': note_scan, 'notes_search': note_search,
-                    **benchmark_members(count, repeat, remote, files, str(root))}
+                    **benchmark_members(count, repeat, remote, files, str(root), with_references)}
         finally:
             remote.stop()
 
 
-def benchmark_members(count, repeat, remote, files, root):
+def benchmark_members(count, repeat, remote, files, root, with_references):
     dav = FakeDAV()
     remote.transports[SOURCE] = httpx.MockTransport(dav)
     remote.save(root, {'sources': [{'id': SOURCE, 'username': 'leafloom', 'membership_mode': 'app_only',
@@ -80,6 +81,9 @@ def benchmark_members(count, repeat, remote, files, root):
     remote.set_credentials(SOURCE, 'leafloom', SECRET)
     members = 'Incoming/LeafLoomCatalog/v1/attachments/v1/members'
     dav.directories.add(members)
+    references = members.rsplit('/', 1)[0]
+    if with_references:
+        dav.directories.add(references)
     for n in range(count):
         suffix, mime = [('png', 'image/png'), ('mp4', 'video/mp4'), ('pdf', 'application/pdf')][n % 3]
         logical = f'_attachments/{n % 40:02d}/Study {n:05d}.{suffix}'
@@ -87,9 +91,14 @@ def benchmark_members(count, repeat, remote, files, root):
                'mtime': 'Wed, 21 Oct 2026 00:00:00 GMT', 'etag': '"fixture"', 'sha256': ''}
         digest, data, _ = _record_payload(remote, root, SOURCE, f'{n + 1:032x}', row, [logical])
         dav.files[f'{members}/{digest}.json'] = data
+        if with_references:
+            payload = {'schema': 'leafloom.attachment-reference.v1', 'path': row['path'],
+                       'aliases': [logical], 'asset_ids': [f'{n + 1:032x}', f'{n + count + 1:032x}']}
+            data = json.dumps(payload, separators=(',', ':'), sort_keys=True).encode()
+            dav.files[f'{references}/{hashlib.sha256(data).hexdigest()}.json'] = data
     catalog = AttachmentCatalog(files.attachments, remote)
     catalog.presentation = AttachmentPresentation(None, None)  # Ungrouped production path.
-    stats = {}
+    stats = {'reference_records': count if with_references else 0}
     for name in ('cold_pull', 'warm_pull'):
         dav.calls.clear()
         with patch.object(remote, '_db', wraps=remote._db) as opened:
@@ -97,7 +106,7 @@ def benchmark_members(count, repeat, remote, files, root):
             stats[name]['manifest_opens'] = opened.call_count
         assert result['members'] == count
         gets = sum(method == 'GET' for method, _ in dav.calls)
-        assert gets == (count if name == 'cold_pull' else 0)
+        assert gets == (count + stats['reference_records'] if name == 'cold_pull' else 0)
         stats[name]['metadata_gets'] = gets
         stats[name]['requests'] = dict(collections.Counter(method for method, _ in dav.calls))
     dav.calls.clear()
@@ -107,6 +116,9 @@ def benchmark_members(count, repeat, remote, files, root):
     assert filtered['total'] == filtered['result_summary']['files'] == 1
     _, stats['resolve_20'] = measure(
         lambda: [remote.stat(root, asset_id=f'{1 + n * count // 20:032x}') for n in range(20)], repeat)
+    if with_references:
+        for n in (1, max(1, count // 2), count):
+            assert remote.stat(root, asset_id=f'{count + n:032x}')['asset_id'] == f'{n:032x}'
     assert not dav.calls, 'listing or resolving metadata fetched a remote object'
     return stats
 
@@ -116,9 +128,10 @@ if __name__ == '__main__':
     parser.add_argument('--sizes', type=int, nargs='+', default=[100, 2000])
     parser.add_argument('--repeat', type=int, default=3)
     parser.add_argument('--notes-only', action='store_true', help='Run only note scan and four search shapes')
+    parser.add_argument('--with-references', action='store_true', help='Include immutable legacy ID maps')
     args = parser.parse_args()
     if not 1 <= args.repeat <= 50 or not all(1 <= n <= 30000 for n in args.sizes):
         parser.error('Use 1–30,000 rows and 1–50 samples.')
     for size in args.sizes:
         print(json.dumps({'python': platform.python_version(), 'sqlite': sqlite3.sqlite_version,
-                          **benchmark(size, args.repeat, args.notes_only)}), flush=True)
+                          **benchmark(size, args.repeat, args.notes_only, args.with_references)}), flush=True)

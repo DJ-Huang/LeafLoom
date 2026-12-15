@@ -1,6 +1,7 @@
 """Never mistake metadata, cached bytes, or an interrupted job for an original."""
 import hashlib
 import json
+import time
 import unittest
 from unittest.mock import patch
 
@@ -39,6 +40,30 @@ class IntegrityTests(unittest.TestCase):
             self.assertFalse(any(method in {'PUT', 'DELETE'} for method, _ in self.dav.calls))
         with self.assertRaises(InterruptedError):
             sync_catalog(self.manager, root, SOURCE, guard=lambda: self.fail_if_publishing())
+
+    def test_normal_app_only_refresh_cannot_republish_stale_device_data(self):
+        root = str(self.root)
+        self.dav.files['Incoming/a.png'] = b'original'
+        self.manager.scan(root, SOURCE)
+        sync_catalog(self.manager, root, SOURCE)
+        settings = self.manager._settings(root)
+        settings['sources'][0]['membership_mode'] = 'app_only'
+        self.manager.save(root, settings)
+        for remove in (False, True):
+            if remove:
+                self.dav.files.clear()
+            self.dav.calls.clear()
+            self.manager.start_scan(root, SOURCE)
+            deadline = time.monotonic() + 10
+            while (root, SOURCE) in self.manager.scan_threads:
+                if time.monotonic() > deadline:
+                    self.fail('Catalog pull did not finish')
+                time.sleep(.01)
+            self.assertEqual(self.manager.status(root)['sources'][0]['connection']['scan_state'], 'completed')
+            self.assertFalse(any(method in {'GET', 'PUT', 'DELETE', 'MKCOL'} for method, _ in self.dav.calls))
+            self.assertFalse(any(path == 'Incoming/a.png' for _, path in self.dav.calls))
+            if remove:
+                self.assertEqual(self.dav.files, {})
 
     @staticmethod
     def fail_if_publishing():

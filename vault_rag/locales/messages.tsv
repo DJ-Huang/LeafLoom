@@ -2349,6 +2349,8 @@ ag.selectionChanged|所选附件已变化，请重新选择。|The selected atta
 ag.sourceInfo|来源资料|Source information|出典情報
 ag.sourceLink|查看来源页面|Open source page|出典ページを開く
 dl.title|下载|Downloads|ダウンロード
+media.originalUnavailable|无法打开图片原件|Cannot open the original image|画像の原本を開けません
+media.checkOriginal|请确认原件仍在、连接正常且图片格式受支持。使用附件服务器时，可在「设置 → 附件服务器」核验原件。|Check that the file exists, the connection works and the format is supported. For remote files, verify the original in Settings → Attachment servers.|原本、接続、画像形式を確認してください。サーバーの原本は「設定 → 添付サーバー」で検証できます。
 dl.verified|已校验|Verified|検証済み
 dl.packed|打包完成|ZIP ready|ZIP 作成済み
 dl.overview|保存下载的附件和压缩包，查看 AI 交付的文件。|Save attachments and ZIP files, and check files delivered by AI.|添付ファイルや ZIP を保存し、AI が保存したファイルを確認できます。

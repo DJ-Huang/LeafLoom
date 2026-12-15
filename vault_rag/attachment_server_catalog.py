@@ -177,7 +177,7 @@ def pull_members(remote, root, source_id, provider):
         if not reusable:
             data = provider.read_bytes(item['path'], max_bytes=MAX_RECORD)
         total += len(data)
-        if len(data) > MAX_RECORD or total > MAX_TOTAL or hashlib.sha256(data).hexdigest() != name[:-5]:
+        if len(data) > MAX_RECORD or total > MAX_TOTAL or (not reusable and hashlib.sha256(data).hexdigest() != name[:-5]):
             raise ValueError('Attachment catalog checksum mismatch')
         value = json.loads(data)
         required = {'schema', 'asset_id', 'path', 'size', 'mtime', 'etag', 'mime', 'sha256', 'aliases'}

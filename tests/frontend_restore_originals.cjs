@@ -1,0 +1,104 @@
+// Optional: install WsgiDAV in a disposable test environment. This test opens
+// the actual note link, not an inventory row, a thumbnail or a mocked API.
+'use strict';
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const {root,fixture} = require('./render_fixture.cjs');
+const {chromium} = require('../desktop/node_modules/playwright-core');
+const out=path.join(root,'.cache/render-audit/restore');
+fs.mkdirSync(out,{recursive:true});
+
+async function run(browser, scenario) {
+  const server=await fixture('attachment_restore','LEAFLOOM_ATTACHMENT_TEST_PORT',{LEAFLOOM_RESTORE_CASE:scenario});
+  const context=await browser.newContext({baseURL:server.ui,viewport:{width:1360,height:930}});
+  const page=await context.newPage();
+  page.setDefaultTimeout(10000);
+  const facts=async()=>(await page.request.get('/api/restore-fixture')).json();
+  const errors=[];
+  page.on('pageerror', error => errors.push(error.message));
+  const screenshot=async state=>page.screenshot({path:path.join(out,scenario+'-'+state+'.png'),animations:'disabled'});
+  try {
+    await page.goto('/');
+    const session=await (await page.request.get('/api/session')).json();
+    const headers={'X-Vault-CSRF':session.csrf};
+    const start=await facts();
+    const root=session.config.root;
+    assert.deepEqual([start.cache,start.ranges,start.alias_exists,start.note_unchanged],[0,0,false,true]);
+    assert.equal(start.original_exists,scenario!=='missing');
+    const result=await page.request.post('/api/attachments/storage/scan',{headers,data:{root,storage_id:start.storage_id}});
+    assert.equal(result.status(),200,await result.text());
+    let connection;
+    for(let i=0;i<150;i++) {
+      const status=await page.request.get('/api/attachments/storage?'+new URLSearchParams({root}));
+      connection=(await status.json()).storages[0].connection;
+      if(['completed','failed','cancelled'].includes(connection.scan_state)) break;
+      await page.waitForTimeout(80);
+    }
+    assert.equal(connection.scan_state,'completed',JSON.stringify(connection));
+    await page.goto('/?note=note.md');
+    const link=page.locator('.rich-prose a').filter({hasText:'Open original'});
+    await link.waitFor();
+    assert.equal(await link.getAttribute('href'),start.name);
+    const cold=await facts();
+    assert.deepEqual([cold.mapping_preserved,cold.cache,cold.ranges,cold.alias_exists,cold.note_unchanged],
+      [true,0,0,false,true],JSON.stringify(cold));
+    let delivered='', mediaStatus;
+    // Do not render deliberately corrupted bytes. Use the independent pre-
+    // migration manifest to detect same-length corruption before any preview.
+    if(scenario!=='mismatch') {
+      const resolve=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/resolve');
+      const media=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/media',{timeout:7000}).catch(()=>null);
+      await link.click({modifiers:['Control']});
+      const resolved=await (await resolve).json();
+      assert.deepEqual(resolved.candidates,[start.name]);
+      const response=await media;
+      assert.ok(response,'The original note link must load the actual media endpoint');
+      mediaStatus=response.status();
+      if(scenario==='matched'){
+        assert.equal(mediaStatus,200);
+        delivered=crypto.createHash('sha256').update(await response.body()).digest('hex');
+        assert.equal(delivered,start.sha256);
+        await page.waitForFunction(()=>document.querySelector('.media-view img')?.naturalWidth===620);
+      } else {
+        assert.equal(mediaStatus,404);
+        assert.equal((await response.json()).error_code,'remote_asset_missing');
+        await page.locator('.media-view [role=alert]').waitFor();
+      }
+      await screenshot('note-link');
+    }
+    await page.locator('.sidebar-tools button').first().click();
+    await page.locator('.settings-nav nav button').nth(2).click();
+    const scope=page.locator('.attachment-verification');
+    await scope.locator('#attachment-verification-input').fill(start.sha256+'  '+start.name);
+    const checked=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/attachments/storage/verify');
+    await scope.getByRole('button',{name:'Read and check originals',exact:true}).click();
+    const receipt=await (await checked).json();
+    assert.equal(receipt.status,scenario,JSON.stringify(receipt));
+    if(scenario==='matched')assert.equal(receipt.sha256,delivered);
+    await scope.locator('[data-result='+scenario+']').waitFor();
+    await scope.locator('.av-receipts').scrollIntoViewIfNeeded();
+    await screenshot('verification');
+    const final=await facts();
+    assert.ok(final.note_unchanged);
+    if(scenario!=='matched') assert.deepEqual([final.cache,final.ranges,final.alias_exists],[0,0,false]);
+    assert.deepEqual(errors,[]);
+    return {scenario,cold,mediaStatus,delivered,verified:receipt.status,final};
+  } catch(error) {
+    await screenshot('failed').catch(()=>{});
+    throw error;
+  } finally {await context.close();server.close();}
+}
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-proxy-server']});
+  const report=[];
+  try {
+    for(const scenario of ['matched','missing','mismatch']){
+      report.push(await run(browser,scenario));
+      console.log('Independent HTTP cold restore:',scenario);
+    }
+  } finally {
+    fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser.close();
+  }
+})().catch(error=>{console.error(error);process.exitCode=1;});

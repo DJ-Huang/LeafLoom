@@ -504,7 +504,9 @@ class RemoteAttachments:
                     callback=self.on_scan_completed
                     if callable(callback):callback(root,source_id)
             if previous.get('next_scan_at',0)>now:continue
-            if mode=='app_only':self.start_catalog_sync(root,source_id)
+            # New uploads and migrations publish when committed. Periodic pulls
+            # must not republish stale entries to a restored or incomplete server.
+            if mode=='app_only':self.start_catalog_sync(root,source_id,publish_local=False)
             else:self.start_scan(root,source_id)
             return
 
@@ -974,7 +976,7 @@ class RemoteAttachments:
         self._root(root)
         source=self._source(source_id,root)
         if source.get('membership_mode','discover')=='app_only' and not force_full:
-            return self.start_catalog_sync(root,source_id,guard=guard)
+            return self.start_catalog_sync(root,source_id,guard=guard,publish_local=False)
         if source.get('scan_paused',False):raise ValueError('Resume automatic directory checks before scanning')
         if self.stopped.is_set():raise InterruptedError('Attachment storage stopped')
         key=(str(root),source_id)
