@@ -15,7 +15,7 @@ from pathlib import PurePosixPath
 
 from vault_rag.local_state import ConflictError, under
 from vault_rag.attachment_media_posters import FORMATS, PDF_LIMIT, MediaPosters, verify_ranges
-from vault_rag.managed_attachment_scope import discover, folders, identity, safe_file
+from vault_rag.managed_attachment_scope import ReviewProblem, discover, folders, identity, safe_file
 from vault_rag.platform_support import is_link, move_exclusive
 from vault_rag.remote_webdav import RemoteStorageError
 
@@ -76,6 +76,7 @@ class ManagedOriginals:
         self.posters = MediaPosters(self)
         self.mutex = threading.Lock()
         self.review = None
+        self.review_generation = 0
         self.next_check = {}
         self.epochs = {}
         self.running = None
@@ -86,10 +87,10 @@ class ManagedOriginals:
         settings = r._settings(root)
         source = settings['default_source']
         if not source or source == 'local':
-            raise ValueError('Choose and save a default attachment server first')
+            raise ReviewProblem('target')
         item = r._source(source, root)
         if not item.get('enabled', True):
-            raise ValueError('The default server must be enabled')
+            raise ReviewProblem('target')
         # The metadata namespace and attachment folder matter even when
         # ordinary upload journals would tolerate a settings change.
         value = [source, r._source_revision(item), item['metadata_directory'],
@@ -196,24 +197,39 @@ class ManagedOriginals:
     def preview(self, root, extra, expected_source=None):
         _require(root)
         r = self.remote
-        source, binding = self._binding(root)
-        if expected_source is not None and source != expected_source:
-            raise ConflictError('Save and review the current default server')
+        # Starting a new review invalidates the former approval even if the
+        # replacement fails. Never fall back to an older successful scope.
+        with r.lock:
+            self.review = None
+            self.review_generation += 1
+            generation = self.review_generation
+            if str(r.config.root) != root:
+                raise ReviewProblem('vault', 409)
+            source, binding = self._binding(root)
+            if expected_source is not None and source != expected_source:
+                raise ReviewProblem('target', 409)
+            current = r.credentials.get(source)
+            if not current or current[3] != 'local':
+                raise ReviewProblem('credentials')
         extra = folders(r.config, extra)
         snapshot = self._candidates(root, extra, False)
         candidates, aliases, _ = snapshot
         records = self._new_records(snapshot)
         with r.lock, r._db(root) as db:
+            # A timed-out client can start another review while the old one
+            # is finishing. A late result must never restore the old scope.
+            if generation != self.review_generation:
+                raise ReviewProblem('changed', 409)
             credential = r.credentials.get(source)
-            if not credential or credential[3] != 'local':
-                raise ValueError('Connect the saved default server first')
+            if not credential or credential[3] != 'local' or credential[2] != current[2]:
+                raise ReviewProblem('credentials', 409)
             if self._binding(root) != (source, binding):
                 raise ConflictError('Attachment settings changed during review')
             token = uuid.uuid4().hex
             self.review = {'root': root, 'token': token, 'records': records, 'source': source, 'folders': extra,
                            'binding': binding, 'credential': credential[2], 'expires': time.monotonic() + 900,
                            'revision': _policy(db)['revision']}
-        return {'token': token, 'source': source, 'count': len(records), 'bytes': sum(v[2] for v in records.values()),
+        return {'changed': False, 'token': token, 'source': source, 'count': len(records), 'bytes': sum(v[2] for v in records.values()),
                 'paths': list(records), 'folders': extra, 'existing': len(aliases.keys() & candidates.keys()),
                 'managed_folder': r.config.data.get('attachment_folder', '_attachments')}
 
@@ -231,7 +247,7 @@ class ManagedOriginals:
         # A new file arriving while the confirmation is visible is not silently
         # reclassified as a future upload. Require a new, accurate preview.
         if self._new_records(self._candidates(root, review['folders'], False)) != review['records']:
-            raise ConflictError('Local files changed since the preview')
+            raise ReviewProblem('changed', 409)
         now = time.time()
         with r.lock, r._db(root) as db:
             if (self.review is not review or time.monotonic() > review['expires']

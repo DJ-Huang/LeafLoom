@@ -10,17 +10,44 @@ import copy
 import hashlib
 import json
 import re
+import sqlite3
 import threading
 import uuid
 from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, Request
-from starlette.responses import Response, StreamingResponse
+from starlette.responses import JSONResponse, Response, StreamingResponse
 
 from vault_rag.attachment_policy import DEFAULT_EXTENSIONS
 from vault_rag.local_state import ConflictError
+from vault_rag.managed_attachment_scope import ReviewProblem
 from vault_rag.remote_webdav import RemoteStorageError, validate_source, is_private_http_host
 from vault_rag.http_cache import conditional_file
+
+
+async def _review_call(operation, *args, **kwargs):
+    """Never return absolute local paths, URLs or raw exception strings."""
+    try:
+        return await asyncio.to_thread(operation, *args, **kwargs)
+    except ReviewProblem as exc:
+        problem = exc
+    except PermissionError:
+        problem = ReviewProblem('access', 403)
+    except TimeoutError:
+        problem = ReviewProblem('timeout', 504)
+    except (InterruptedError, sqlite3.OperationalError):
+        problem = ReviewProblem('busy', 503)
+    except OSError:
+        problem = ReviewProblem('scan')
+    except ConflictError:
+        problem = ReviewProblem('changed', 409)
+    except ValueError:
+        problem = ReviewProblem('settings')
+    detail = {'kind': problem.kind, 'line': problem.line}
+    if problem.kind == 'project' and problem.project:
+        detail['project'] = problem.project
+    return JSONResponse({'error': 'Original review did not complete', 'error_code': 'original_review',
+                         'review': detail}, status_code=problem.status)
 
 
 def storage_id(value):
@@ -313,15 +340,15 @@ def attachment_storage_router(remote, runtime, workspace):
         action, root = body.get('action'), body.get('root')
         keys = set(body) - {'action', 'root'}
         if action == 'preview' and keys == {'folders', 'storage_id'}:
-            return await asyncio.to_thread(remote.managed.preview, root, body['folders'], storage_id(body['storage_id']))
+            return await _review_call(remote.managed.preview, root, body['folders'], storage_id(body['storage_id']))
         if action == 'claim-preview' and not keys:
             return await asyncio.to_thread(remote.managed.posters.claim, root)
         if action == 'finish-preview' and keys == {'token', 'image'}:
             return await asyncio.to_thread(remote.managed.posters.finish, root, body['token'], body['image'])
         if (action == 'enable' and keys - {'media'} == {'token', 'include_existing', 'cleanup', 'days', 'batch', 'confirmed'}
                 and body.get('confirmed') is True):
-            return await asyncio.to_thread(remote.managed.enable, root, body['token'], body['include_existing'],
-                                           body['cleanup'], body['days'], body['batch'], media=body.get('media', False))
+            return await _review_call(remote.managed.enable, root, body['token'], body['include_existing'],
+                                      body['cleanup'], body['days'], body['batch'], media=body.get('media', False))
         if action in ('stop', 'check', 'retry') and keys == {'revision'}:
             return await asyncio.to_thread(remote.managed.action, root, body['revision'], action)
         raise ValueError('Preview and explicitly confirm the original transfer policy')

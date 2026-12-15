@@ -30,18 +30,29 @@ LINKED_MEDIA = frozenset({
 LIMIT = 100_000
 
 
+class ReviewProblem(ValueError):
+    """Only a typed cause and bounded, vault-relative diagnostics reach the UI."""
+
+    def __init__(self, kind, status=400, *, line=None, project=''):
+        super().__init__('Original review did not complete')
+        self.kind, self.status, self.line, self.project = kind, status, line, project
+
+
 def folders(config, values):
     if not isinstance(values, list) or len(values) > 16:
-        raise ValueError('Choose up to 16 linked media folders')
+        raise ReviewProblem('folderLimit')
     result = []
-    for value in values:
-        if (not isinstance(value, str) or not value or value != relative(value)
-                or any(part.casefold() in HIDDEN or part.startswith('.') or '*' in part
-                       for part in PurePosixPath(value).parts)):
-            raise ValueError('Use a named relative media folder')
-        folder = config.path_for(value)
-        if folder == config.root or not folder.is_dir():
-            raise ValueError('Choose an existing media folder below the vault')
+    for line, value in enumerate(values, 1):
+        try:
+            if (not isinstance(value, str) or not value or value != relative(value)
+                    or any(part.casefold() in HIDDEN or part.startswith('.') or '*' in part
+                           for part in PurePosixPath(value).parts)):
+                raise ValueError()
+            folder = config.path_for(value)
+            if folder == config.root or not folder.is_dir():
+                raise ValueError()
+        except (OSError, ValueError):
+            raise ReviewProblem('folder', line=line) from None
         if value not in result:
             result.append(value)
     return sorted(result)
@@ -124,12 +135,26 @@ def discover(remote, root, additional, *, need_links=False, release_path=''):
     remote._root(root)
     files = remote._files()
     config = files.config
-    managed = relative(config.data.get('attachment_folder', '_attachments'))
-    if not managed or not PurePosixPath(managed).parts:
-        raise ValueError('An attachment subfolder is required')
-    config.path_for(managed)
+    try:
+        managed = relative(config.data.get('attachment_folder', '_attachments'))
+        if not managed or any(p.casefold() in HIDDEN for p in PurePosixPath(managed).parts):
+            raise ValueError()
+        # A new library may not have its attachment folder yet. A file at this
+        # location (including an ancestor), however, makes monitoring impossible.
+        path = config.path_for(managed)
+        while path != config.root:
+            if path.exists() and not path.is_dir():
+                raise ValueError()
+            path = path.parent
+    except (ValueError, OSError):
+        raise ReviewProblem('managed') from None
     roots = folders(config, additional)
     allowed = extensions_for(files)
+    if not any(PurePosixPath('item' + suffix).suffix in MIGRATION_EXTENSIONS for suffix in allowed):
+        raise ReviewProblem('types')
+    excluded = tuple(config.data.get('exclude_roots', []))
+    if any(under(managed, base) for base in excluded):
+        raise ReviewProblem('excluded')
     stats, paths, projects, denied, checked_dirs = {}, set(), set(), set(), set()
     websites = getattr(remote.managed, 'websites', None)
     for project in getattr(websites, 'projects', []):
@@ -138,17 +163,20 @@ def discover(remote, root, additional, *, need_links=False, release_path=''):
     # Root-level project files must not implicitly authorize all of their
     # siblings. Protect their dependency graph, not every unrelated note.
     dependencies = set()
-    for path in files.walk(stats=stats, strict=True):
+    # Don't let a large, previously materialized server cache consume the
+    # local review budget. Excluded roots are never reviewed as upload sources.
+    skip = (*excluded, managed + '/_remote')
+    for path in files.walk(stats=stats, strict=True, exclude_roots=skip):
         if remote.stopped.is_set():
             raise InterruptedError('Stopped')
-        if len(stats) > LIMIT:
-            raise ValueError('Automatic attachment review limit exceeded')
         name = path.relative_to(config.root).as_posix()
         parts = PurePosixPath(name).parts
-        if any(x.casefold() in HIDDEN or x.startswith('.') for x in parts):
+        if (any(x.casefold() in HIDDEN or x.startswith('.') for x in parts)
+                or any(under(name, base) for base in excluded)):
+            stats.pop(path, None)
             continue
-        if any(under(name, excluded) for excluded in config.data.get('exclude_roots', [])):
-            continue
+        if len(stats) > LIMIT:
+            raise ReviewProblem('limit')
         for index in range(1, len(parts)):
             parent = '/'.join(parts[:index])
             if parent not in checked_dirs:
@@ -167,7 +195,11 @@ def discover(remote, root, additional, *, need_links=False, release_path=''):
     paths = {name for name in paths if not any(under(name, base) for base in denied)}
     boundary = discover_project_dependencies(files, paths, projects, reference_sources=dependencies & paths)
     if boundary['blockers']:
-        raise ConflictError('Resolve unreadable project dependencies before automatic uploads')
+        # The source is a previously enumerated file, never the external
+        # target, provider response, or the exception text in a blocker.
+        first = boundary['blockers'][0].get('path')
+        project = first if first in paths and len(first) <= 512 and first.isprintable() else ''
+        raise ReviewProblem('project', 409, project=project)
     protected = boundary['protected']
     links, complete = _notes(files, paths - protected, release_path) if roots or need_links else (Counter(), False)
     candidates = {}

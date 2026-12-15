@@ -103,6 +103,105 @@ class ManagedOriginalTests(unittest.TestCase):
         self.assertFalse(self.status(peer)['enabled'])
         self.assertFalse(originals(peer))
 
+    def test_preview_accepts_empty_extra_folders_and_zero_backlog_without_consent(self):
+        for create in (False, True):
+            with self.subTest(previous_file=create):
+                peer = self.client_for()
+                if create:
+                    self.old(peer)
+                root = str(peer.root)
+                self.assertEqual(peer.request('POST', '/api/attachments/storage/test',
+                                              json={'root':root, 'storage_id':SOURCE}).json()['state'], 'ready')
+                review = self.preview(peer, [])
+                self.assertFalse(review['changed'])
+                self.assertEqual(review['count'], int(create))
+                self.assertFalse(self.status(peer)['enabled'])
+                self.assertEqual(originals(peer), {})
+                self.post(peer, 'enable', token=review['token'], include_existing=False,
+                          cleanup=False, media=False, days=30, batch=8, confirmed=True)
+                peer.remote.managed.tick()
+                self.assertEqual(originals(peer), {})
+                self.old(peer, '_attachments/New.png')
+                peer.remote.managed.tick()
+                peer.remote.managed.tick()
+                self.assertEqual(list(originals(peer).values()), [image()])
+                self.assertEqual(self.status(peer)['counts'].get('excluded', 0), int(create))
+
+    def test_actionable_scope_failures_are_local_sanitized_and_do_not_reuse_consent(self):
+        for reason, code in (('folder',400), ('managed',400), ('credentials',400), ('project',409),
+                             ('limit',400), ('vault',409), ('access',403), ('timeout',504), ('scan',400)):
+            with self.subTest(reason=reason):
+                peer = self.client_for()
+                previous = self.preview(peer)
+                root = str(peer.root)
+                values = {'root':root, 'action':'preview', 'storage_id':SOURCE, 'folders':[]}
+                private = 'private-' + SECRET
+                if reason == 'folder':
+                    peer.put('Media/a.png', image())
+                    values['folders'] = ['Media', 'Missing']
+                elif reason == 'managed':
+                    peer.put('_attachments', b'blocked by file')
+                elif reason == 'credentials':
+                    peer.remote.credentials.clear()
+                elif reason == 'vault':
+                    values['root'] = 'old-' + root
+                elif reason == 'project':
+                    peer.put('Site/index.html', b'\xff\xfe')
+                elif reason == 'limit':
+                    self.old(peer)
+                from vault_rag import managed_attachment_scope as scope
+                faults = {'access':PermissionError(private), 'timeout':TimeoutError(private), 'scan':OSError(private)}
+                with patch.object(scope, 'LIMIT', 0 if reason == 'limit' else scope.LIMIT), \
+                        patch.object(scope, 'discover_project_dependencies',
+                                     side_effect=faults.get(reason, scope.discover_project_dependencies)):
+                    result = peer.request('POST', URL, json=values, expected=code)
+                expected = {'kind':reason, 'line':2 if reason=='folder' else None}
+                if reason == 'project':
+                    expected['project'] = 'Site/index.html'
+                self.assertEqual(result.json()['review'], expected)
+                self.assertNotIn(SECRET, result.text)
+                self.assertNotIn(root, result.text)
+                self.assertNotIn('token', result.json())
+                self.post(peer, 'enable', expected=409, token=previous['token'], include_existing=True,
+                          cleanup=False, media=False, days=30, batch=8, confirmed=True)
+                self.assertFalse(self.status(peer)['enabled'])
+                self.assertEqual(originals(peer), {})
+
+    def test_preview_prunes_cache_but_never_promises_an_excluded_or_disabled_scope(self):
+        from vault_rag import managed_attachment_scope as scope
+        peer = self.client_for()
+        self.old(peer)
+        for i in range(4):
+            peer.put(f'_attachments/_remote/old/{i}.png', image())
+            peer.put(f'_attachments/cache/{i}.png', image())
+        with patch.object(scope, 'LIMIT', 1):
+            self.assertEqual(self.preview(peer)['paths'], [PATH])
+        with patch.dict(peer.remote.config.data, {'exclude_roots': ['_attachments']}):
+            self.assertEqual(self.post(peer, 'preview', storage_id=SOURCE, folders=[],
+                                       expected=400)['review']['kind'], 'excluded')
+        with patch.object(scope, 'extensions_for', return_value=('.svg', '.exe')):
+            self.assertEqual(self.post(peer, 'preview', storage_id=SOURCE, folders=[],
+                                       expected=400)['review']['kind'], 'types')
+        self.assertFalse(self.status(peer)['enabled'])
+
+    def test_late_preview_cannot_restore_an_earlier_scope_after_a_failed_retry(self):
+        from vault_rag.managed_attachment_scope import ReviewProblem
+        peer = self.client_for()
+        worker = peer.remote.managed
+        root = str(peer.root)
+        snapshot = worker._candidates(root, [], False)
+
+        def reordered(*_):
+            with self.assertRaises(ReviewProblem):
+                worker.preview(root, ['Missing'], SOURCE)
+            return snapshot
+
+        with patch.object(worker, '_candidates', side_effect=reordered), self.assertRaises(ReviewProblem) as stale:
+            worker.preview(root, [], SOURCE)
+        self.assertEqual(stale.exception.kind, 'changed')
+        self.assertIsNone(worker.review)
+        self.assertFalse(self.status(peer)['enabled'])
+
     def test_scope_managed_and_explicitly_reviewed_linked_media_only(self):
         peer = self.client_for()
         self.old(peer)
