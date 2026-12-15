@@ -194,7 +194,7 @@ class ModelInstallTests(unittest.TestCase):
         from vault_rag.platform_support import open_directory
         directory=self.model.path
         self.assertFalse(directory.exists())
-        with patch('vault_rag.platform_support.is_windows',return_value=True),patch('os.startfile') as startfile:
+        with patch('vault_rag.platform_support.is_windows',return_value=True),patch('os.startfile',create=True) as startfile:
             open_directory(directory)
         self.assertTrue(directory.is_dir())
         startfile.assert_called_once_with(str(directory.resolve()))

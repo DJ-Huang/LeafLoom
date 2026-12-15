@@ -102,12 +102,12 @@ class OfficialSourceTests(unittest.TestCase):
 
     def test_system_proxy_uses_only_local_os_settings_and_validated_https_targets(self):
         with patch('vault_rag.unity_asset_store.sys.platform','darwin'),patch('urllib.request.getproxies',side_effect=AssertionError('Environment proxy must not be read')):
-            with patch('urllib.request.getproxies_macosx_sysconf',return_value={'https':'http://127.0.0.1:7897'}):
+            with patch('urllib.request.getproxies_macosx_sysconf',create=True,return_value={'https':'http://127.0.0.1:7897'}):
                 self.assertEqual(_system_https_proxy(),('127.0.0.1',7897))
-            with patch('urllib.request.getproxies_macosx_sysconf',return_value={}):self.assertIsNone(_system_https_proxy())
+            with patch('urllib.request.getproxies_macosx_sysconf',create=True,return_value={}):self.assertIsNone(_system_https_proxy())
             for value in ('http://user:secret@127.0.0.1:7897','http://192.168.0.1:7897','http://proxy.invalid:7897',
                           'https://127.0.0.1:7897','http://127.0.0.1:7897/path','http://127.0.0.1:7897?query=1'):
-                with self.subTest(proxy=value),patch('urllib.request.getproxies_macosx_sysconf',return_value={'https':value}),self.assertRaises(OfficialSourceError):_system_https_proxy()
+                with self.subTest(proxy=value),patch('urllib.request.getproxies_macosx_sysconf',create=True,return_value={'https':value}),self.assertRaises(OfficialSourceError):_system_https_proxy()
         response=Mock(status=200);response.getheader.side_effect=lambda key,default=None:{'Content-Type':'text/html','Content-Encoding':'identity'}.get(key,default)
         response.read.return_value=b'<html>Public page</html>'
         connection=Mock();connection.getresponse.return_value=response

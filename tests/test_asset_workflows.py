@@ -27,6 +27,8 @@ class AssetWorkflowTests(unittest.TestCase):
         Image.new('RGB',(16,12),'green').save(picture,'PNG')
         self.data = picture.getvalue()
         self.put('Materials/苔藓岩石.png',self.data)
+        from vault_rag.attachment_policy import DEFAULT_EXTENSIONS
+        self.app.state.remote_attachments.save(str(self.root), {'allowed_extensions': [*DEFAULT_EXTENSIONS, '.fbx']})
         self.put('Models/rock.fbx',b'fictional-model')
         self.app.state.runtime.files.attachments.refresh()
         self.files = self.app.state.file_operations
