@@ -341,6 +341,8 @@ def attachment_storage_router(remote, runtime, workspace):
             raise ValueError('Invalid original transfer request')
         action, root = body.get('action'), body.get('root')
         keys = set(body) - {'action', 'root'}
+        if action == 'diagnose' and keys == {'path'}:
+            return await _review_call(remote.managed.diagnose, root, body['path'])
         if action == 'preview' and keys == {'folders', 'storage_id'}:
             return await _review_call(remote.managed.preview, root, body['folders'], storage_id(body['storage_id']))
         if action == 'claim-preview' and not keys:

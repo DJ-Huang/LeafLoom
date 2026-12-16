@@ -3479,3 +3479,24 @@ av.noEnabledServer|没有启用的附件服务器，本次未核验原件。|No 
 av.browse|浏览索引（前 100 条）|Browse index (first 100)|索引を表示（先頭 100 件）
 av.browseNext|浏览下一页|Browse next page|次のページを表示
 av.inputPreserved|浏览索引不会覆盖你输入的清单。要改用索引路径，请先清空输入框。|Browsing the index keeps your entries. Clear this box first to fill it from the index.|索引を表示しても入力した一覧は保持されます。索引から入力するには、この欄を先に空にしてください。
+ao.diagnosisTitle|为什么这个附件没上传？|Why hasn’t this attachment uploaded?|この添付ファイルが送信されない理由
+ao.diagnosisHelp|输入一个库内文件路径，检查它的上传状态或未入队原因。不上传、不改设置，也不测试服务器连接。|Enter one vault-relative file path to see its upload status or why it is not queued. This does not upload, change settings or test the connection.|保管庫内の相対パスを1件入力すると、アップロード状況や待ち行列に入らない理由を確認できます。転送、設定変更、接続テストは行いません。
+ao.diagnosisPath|附件路径（相对于知识库）|Attachment path relative to the vault|保管庫からの相対パス
+ao.diagnosisCheck|检查附件|Check attachment|添付を確認
+ao.diagnosisRecorded|以上是队列最近一次记录的状态，不会重新读取服务器。|This is the last recorded queue state. The server was not reread.|最後に記録された待ち行列の状態です。サーバーは再確認していません。
+ao.diagnosisFailed|未能检查这个附件，请稍后重试。|Could not check this attachment. Try again.|この添付を確認できませんでした。再試行してください。
+ao.error.diagnosticPath|请输入库内相对路径，不要使用绝对路径或链接。|Enter a vault-relative path, not an absolute path or URL.|絶対パスや URL ではなく、保管庫内の相対パスを入力してください。
+ao.diagnosis.disabled|当前知识库未开启原件自动上传。|Original auto-upload is off for this vault.|この保管庫では原本の自動アップロードが無効です。
+ao.diagnosis.settings|服务器或上传范围已变更。请重新核对自动上传设置。|The server or upload scope changed. Review the auto-upload settings.|サーバーまたは範囲が変更されました。自動アップロード設定を確認してください。
+ao.diagnosis.credentials|记录显示凭据缺失或需要重新验证。|Saved credentials are missing or need attention.|認証情報が未設定か、再確認が必要です。
+ao.diagnosis.offline|最近一次连接状态为不可达，本次未重新探测。|The server was last seen as unreachable; it was not probed again.|最後の接続状態では到達できませんでした。今回は再確認していません。
+ao.diagnosis.previous_target|这是之前上传设置留下的记录，不会自动改传到新的服务器。|This record belongs to earlier upload settings; it is not automatically sent to the new server.|過去の設定の記録です。新しいサーバーには自動送信されません。
+ao.diagnosis.mapped|已有关联的服务器记录，不会重复入队。本次未核验服务器原件。|A server mapping already exists; this is not queued again. The server original was not checked.|サーバーとの関連付けがあるため再登録しません。サーバー原本は未確認です。
+ao.diagnosis.missing|没有在这个路径找到本地文件，也没有当前上传记录。|No local file or current upload record was found for this path.|このパスのローカルファイルと現在の送信記録が見つかりません。
+ao.diagnosis.not_regular|不是可上传的普通原件。链接、空文件和共享硬链接不会入队。|This is not an eligible regular original. Links, zero-byte files and shared hard links are not queued.|対象の通常ファイルではありません。リンク、空ファイル、共有ハードリンクは送信対象外です。
+ao.diagnosis.outside_scope|路径不在已批准的上传范围内，或者在排除目录中。|The path is outside the approved upload scope or inside an excluded folder.|承認された範囲外、または除外フォルダーにあります。
+ao.diagnosis.protected|文件属于受保护的项目依赖，不会作为附件原件自动上传。|This is a protected project dependency and will not be uploaded automatically.|保護されたプロジェクトの依存ファイルのため自動送信されません。
+ao.diagnosis.skipped|扫描没有选中这个路径。请确认大小写、隐藏目录或代码项目边界。|Discovery did not select this path. Check its spelling, hidden folders and source project boundaries.|スキャン対象に含まれませんでした。パス、隠しフォルダー、ソースプロジェクトの範囲を確認してください。
+ao.diagnosis.file_type|此目录中的这种文件类型不允许自动上传，请检查附件类型设置。|This file type is not eligible for auto-upload in this folder. Check the attachment type settings.|このフォルダーではこの種類を自動送信できません。添付ファイルの種類設定を確認してください。
+ao.diagnosis.not_linked|在指定媒体目录内，但未发现 Markdown 笔记用明确路径引用它。只写文件名不算。|This file is in an approved media folder, but no explicit Markdown link was found. A bare filename is not enough.|承認されたメディアフォルダー内ですが、Markdown の明示リンクは見つかりません。ファイル名だけでは対象になりません。
+ao.diagnosis.eligible|符合当前发现规则，尚未入队。等下一轮扫描，或用「立即检查」。|Eligible under the current discovery rules, but not queued yet. Wait for the next scan or use Check now.|現在の検出条件を満たしていますが、まだ未登録です。次回スキャンを待つか今すぐ確認してください。

@@ -13,7 +13,7 @@ import time
 import uuid
 from pathlib import PurePosixPath
 
-from vault_rag.local_state import ConflictError, under
+from vault_rag.local_state import ConflictError, relative, under
 from vault_rag.attachment_media_posters import FORMATS, PDF_LIMIT, MediaPosters, verify_ranges
 from vault_rag.managed_attachment_scope import ReviewProblem, discover, folders, identity, safe_file
 from vault_rag.platform_support import is_link, move_exclusive
@@ -204,6 +204,66 @@ class ManagedOriginals:
                 except (ValueError, FileNotFoundError):
                     result['issue'] = 'settings'
             return result
+
+    def diagnose(self, root, path):
+        """Explain one vault-relative path without contacting the server or waking uploads."""
+        _require(root)
+        try:
+            if (not isinstance(path, str) or not path or len(path) > 4096 or not path.isprintable()
+                    or ':' in path or relative(path) != path):
+                raise ValueError()
+        except ValueError:
+            raise ReviewProblem('diagnosticPath') from None
+        r = self.remote
+        r._root(root)
+        result = {'changed': False, 'path': path}
+        if not r._state('manifest.sqlite').is_file():
+            return dict(result, state='disabled')
+        with r.lock, r._db(root) as db:
+            policy = _policy(db)
+            if not policy['enabled']:
+                return dict(result, state='disabled')
+            source = policy['source']
+            try:
+                same_binding = self._binding(root) == (source, policy['binding'])
+            except (ReviewProblem, ValueError, FileNotFoundError):
+                same_binding = False
+            credential = r.credentials.get(source)
+            if not same_binding or (credential and credential[2:] != (policy['credential'], 'local')):
+                return dict(result, state='settings')
+            connection = r.connections.get(source, {}).get('state')
+            issue = ('credentials' if not credential or connection == 'auth_required'
+                     else 'offline' if connection in {'unreachable', 'offline'} else '')
+            row = db.execute(
+                'SELECT state,reason,source,binding FROM managed_originals WHERE path=?', (path,)).fetchone()
+            if row:
+                if row['source'] != source or row['binding'] != policy['binding']:
+                    return dict(result, state='previous_target')
+                return dict(result, state=row['state'], reason=row['reason'] or '', issue=issue)
+            alias = db.execute("""
+                SELECT 1 FROM aliases l JOIN assets a ON a.id=l.asset_id
+                WHERE l.path=? AND (a.source_id!='local' OR a.state='redirected')
+            """, (path,)).fetchone()
+            if alias:
+                return dict(result, state='mapped')
+            revision = policy['revision']
+        config = r._files().config
+        if str(config.root) != root:
+            raise ReviewProblem('vault', 409)
+        try:
+            safe_file(config, path)
+        except FileNotFoundError:
+            return dict(result, state='missing')
+        except (ValueError, ConflictError):
+            return dict(result, state='not_regular')
+        if any(under(path, base) for base in config.data.get('exclude_roots', [])):
+            return dict(result, state='outside_scope')
+        details = {'path': path, 'state': 'skipped'}
+        discover(r, root, policy['folders'], explain=details)
+        with r.lock, r._db(root) as db:
+            if _policy(db)['revision'] != revision or self._binding(root) != (source, policy['binding']):
+                return dict(result, state='settings')
+        return dict(result, state=details['state'], issue=issue)
 
     def _candidates(self, root, extra, cleanup):
         r = self.remote
