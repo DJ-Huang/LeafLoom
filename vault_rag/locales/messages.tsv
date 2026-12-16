@@ -3461,3 +3461,18 @@ site.transfers_title|交付和下载，统一管理|Deliveries and downloads in 
 site.transfers_body|在同一页面查看 AI 素材交付、已经就绪和正在处理的下载。另有原件上传设置入口，不把下载或目录状态当作服务器原件凭证。|Find AI asset deliveries, ready files and active downloads in one workspace. Access original upload settings separately; a download or catalog entry is not proof of a server original.|AI 素材の納品、準備済みファイル、転送中のダウンロードを同じ画面で確認できます。原本の送信設定は別に開けます。ダウンロードや一覧の表示はサーバー原本の確認とは別です。
 site.transfers_alt|新版 LeafLoom 下载页中的虚构素材交付和下载示例|Fictional asset deliveries and downloads in the current LeafLoom workspace|現行の LeafLoom ダウンロード画面に表示された架空の納品ファイルとダウンロード
 site.screenshot_caption|截图来自 0.1.12 实际界面，使用虚构资料。上方英文视频来自较早版本。|Screenshots show the real 0.1.12 interface with fictional data. The English video above was recorded with an earlier version.|スクリーンショットは 0.1.12 の実際の画面です。架空のデータを使っています。上の英語動画は以前の版で撮影しました。
+av.recoveryInventory|备份范围与索引缺口|Backup scope and index gaps|バックアップ範囲と索引上の不足
+av.recoveryScope|本页 {count} 项，{remote} 项的代表性链接依赖服务器原件。不扫描其他链接或整个库，也不验证已有备份。|This page: {count} items; links that depend on server originals: {remote}. Other links, the rest of the vault and existing backups were not checked.|このページの {count} 件中、代表リンク {remote} 件がサーバー原本に依存しています。他のリンク、保管庫全体、既存のバックアップは未確認です。
+av.remotePaths|查看依赖服务器原件的链接|Show links that depend on server originals|サーバー原本に依存するリンクを表示
+av.indexWarnings|查看本页的索引警告|Show index warnings on this page|このページの索引警告を表示
+av.indexMissing|索引标记缺失，尚未重新读取服务器|Index reports missing; server not reread yet|索引では不明。サーバーは未再確認
+av.localUnknown|无法判断此链接的本地文件状态|Local file state could not be determined|このリンクのローカルファイル状態は不明
+av.runSummary|本批恢复体检结果|Recovery check for this batch|今回の復元チェック結果
+av.manifestMatches|与恢复前清单一致|Matches the saved manifest|保存した一覧と一致
+av.indexMatches|仅与索引一致|Matches the index only|索引とのみ一致
+av.noReference|可读，缺少比对值|Readable, no reference hash|読み取り可能、比較値なし
+av.needsAttention|有异常，需处理|Needs attention|要確認
+av.notChecked|未核验|Not checked|未確認
+av.runLimit|这里只核验本批指定的服务器原件，不代表整个知识库备份完整。恢复演练还要在空缓存设备上打开原笔记链接。|Only the selected server originals in this batch are checked. This is not proof of a complete vault backup. For a restore drill, also open the original note links on a device with an empty cache.|確認対象は今回指定したサーバー原本のみです。保管庫全体のバックアップを保証しません。復元テストでは、キャッシュのない端末で元のノートのリンクも開いてください。
+av.noServer|没有配置附件服务器，无法核验服务器原件。如果你正在恢复知识库，请先重新添加原服务器。|No attachment server is configured. If you are restoring a vault, reconnect its attachment server before checking originals.|添付サーバーが未設定です。復元中の場合は、原本を確認する前に元の添付サーバーを再接続してください。
+av.noEnabledServer|没有启用的附件服务器，本次未核验原件。|No attachment server is enabled. No server originals were checked.|有効な添付サーバーがないため、原本は未確認です。

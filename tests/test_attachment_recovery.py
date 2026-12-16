@@ -97,6 +97,33 @@ class RestoreTests(unittest.TestCase):
             }).json()['candidates'], [PATH])
         return target, item
 
+    def test_inventory_distinguishes_remote_dependency_from_local_file_and_cache(self):
+        target, item = self.restore('webdav')
+        root = str(target.root)
+        self.assertTrue(target.remote.scan(root, SOURCE)['ok'])
+        params = {'root': root, 'storage_id': SOURCE}
+
+        def local_observation():
+            target.dav.calls.clear()
+            response = target.request('GET', '/api/attachments/storage/inventory', params=params).json()
+            self.assertFalse(response['changed'])
+            self.assertEqual(target.dav.calls, [])
+            self.assertNotIn(SECRET, str(response))
+            entries = {entry['path']: entry for entry in response['items']}
+            self.assertIn(PATH, entries, response)
+            return entries[PATH]['local']
+
+        self.assertEqual(local_observation(), 'remote_needed')
+        local = target.put(PATH, b'not verified')
+        self.assertEqual(local_observation(), 'local_present')
+        with target.remote.lock, target.remote._db(root) as db:
+            db.execute('INSERT INTO cache(asset_id,file,size,sha256,etag,mtime,accessed,verified,identity)'
+                       ' VALUES(?,?,?,?,?,?,?,?,?)',
+                       (item['asset_id'], 'vault:' + PATH, len(ORIGINAL), DIGEST, '', '', 0, 0, ''))
+        self.assertEqual(local_observation(), 'remote_needed')
+        self.assertEqual(local.read_bytes(), b'not verified')
+        self.assertEqual((target.root / NOTE).read_text(), TEXT)
+
     def assert_cold(self, peer):
         with peer.remote._db(str(peer.root)) as db:
             self.assertEqual(db.execute('SELECT COUNT(*) FROM cache').fetchone()[0], 0)

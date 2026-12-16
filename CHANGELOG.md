@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md) · [中文](docs/zh-CN/CHANGELOG.md) · [日本語](docs/ja/CHANGELOG.md)
 
+## Unreleased
+
+- Add a scoped attachment recovery report that separates server-dependent links, saved-manifest matches, index-only matches and uncleared items.
+
 ## 0.1.12 - 2026-12-15
 
 - Open outside projects as standalone sessions instead of vault registrations. Preserve explicit in-place edits and keep stale external entries out of attachment scope reviews, uploads, release and trash.

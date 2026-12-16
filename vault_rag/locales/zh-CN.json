@@ -3418,5 +3418,20 @@
   "site.transfers_title": "交付和下载，统一管理",
   "site.transfers_body": "在同一页面查看 AI 素材交付、已经就绪和正在处理的下载。另有原件上传设置入口，不把下载或目录状态当作服务器原件凭证。",
   "site.transfers_alt": "新版 LeafLoom 下载页中的虚构素材交付和下载示例",
-  "site.screenshot_caption": "截图来自 0.1.12 实际界面，使用虚构资料。上方英文视频来自较早版本。"
+  "site.screenshot_caption": "截图来自 0.1.12 实际界面，使用虚构资料。上方英文视频来自较早版本。",
+  "av.recoveryInventory": "备份范围与索引缺口",
+  "av.recoveryScope": "本页 {count} 项，{remote} 项的代表性链接依赖服务器原件。不扫描其他链接或整个库，也不验证已有备份。",
+  "av.remotePaths": "查看依赖服务器原件的链接",
+  "av.indexWarnings": "查看本页的索引警告",
+  "av.indexMissing": "索引标记缺失，尚未重新读取服务器",
+  "av.localUnknown": "无法判断此链接的本地文件状态",
+  "av.runSummary": "本批恢复体检结果",
+  "av.manifestMatches": "与恢复前清单一致",
+  "av.indexMatches": "仅与索引一致",
+  "av.noReference": "可读，缺少比对值",
+  "av.needsAttention": "有异常，需处理",
+  "av.notChecked": "未核验",
+  "av.runLimit": "这里只核验本批指定的服务器原件，不代表整个知识库备份完整。恢复演练还要在空缓存设备上打开原笔记链接。",
+  "av.noServer": "没有配置附件服务器，无法核验服务器原件。如果你正在恢复知识库，请先重新添加原服务器。",
+  "av.noEnabledServer": "没有启用的附件服务器，本次未核验原件。"
 }
