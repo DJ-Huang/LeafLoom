@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import stat
 
 from vault_rag.local_state import ConflictError
 from vault_rag.remote_webdav import RemoteStorageError, remote_path
@@ -82,17 +83,39 @@ def inventory(remote, root, source_id, after=''):
         remote._source(source_id, root)
         counts = dict(db.execute(
             'SELECT state,COUNT(*) FROM assets WHERE source_id=? GROUP BY state', (source_id,)))
+        config = remote._files().config
+        if str(config.root) != root:
+            raise ConflictError('Connected attachment folder changed')
+        generated_prefix = f"{config.data.get('attachment_folder', '_attachments')}/_remote/{source_id}/"
         rows = db.execute(
             "SELECT a.id, a.path, a.size, a.state, "
-            "(SELECT MIN(path) FROM aliases WHERE asset_id=a.id) AS alias "
+            "(SELECT COALESCE(MIN(CASE WHEN path<>?||a.path THEN path END), MIN(path)) "
+            " FROM aliases WHERE asset_id=a.id) AS alias, "
+            "(SELECT file FROM cache WHERE asset_id=a.id) AS cache_file "
             "FROM assets a WHERE a.source_id=? AND a.state IN ('ready','missing') AND a.id>? "
-            "ORDER BY a.id LIMIT 101", (source_id, after)).fetchall()
+            "ORDER BY a.id LIMIT 101", (generated_prefix, source_id, after)).fetchall()
+    items = []
+    for row in rows[:100]:
+        alias = row['alias']
+        # This is a disk observation, not proof that the backup contains an
+        # original. A materialized cache at the note path is not a local copy.
+        local = 'no_alias'
+        if alias:
+            try:
+                info = config.path_for(alias).lstat()
+                local = ('remote_needed' if row['cache_file'] == 'vault:' + alias
+                         else 'local_present') if stat.S_ISREG(info.st_mode) else 'unknown'
+            except FileNotFoundError:
+                local = 'remote_needed'
+            except (OSError, ValueError):
+                local = 'unknown'
+        items.append({'asset_id': row['id'], 'path': alias or row['path'],
+                      'size': row['size'], 'state': row['state'], 'local': local})
+    remote._root(root)
     return {
         'changed': False, 'storage_id': source_id,
         'ready': counts.get('ready', 0), 'missing': counts.get('missing', 0),
         'pending': counts.get('pending', 0) + counts.get('migration_pending', 0),
         'next': rows[99]['id'] if len(rows) > 100 else '',
-        'items': [{'asset_id': row['id'], 'path': row['alias'] or row['path'],
-                   'size': row['size'], 'state': row['state']}
-                  for row in rows[:100]],
+        'items': items,
     }

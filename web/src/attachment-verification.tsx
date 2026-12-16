@@ -5,7 +5,11 @@ import {SettingGroup, StatusNotice} from './settings-ui';
 
 type Server = {storage_id: string; name: string; enabled: boolean; upload_directory: string; metadata_directory?: string};
 type Entry = {path: string; sha256?: string};
-type Inventory = {ready: number; missing: number; pending: number; items: Entry[]; next: string};
+type InventoryEntry = Entry & {
+  asset_id: string; state: 'ready' | 'missing';
+  local: 'remote_needed' | 'local_present' | 'no_alias' | 'unknown';
+};
+type Inventory = {ready: number; missing: number; pending: number; items: InventoryEntry[]; next: string};
 type Receipt = Entry & {asset_id?: string; status: string; reference?: 'manifest' | 'catalog' | 'none'};
 
 const manifest = (entries: Entry[]) => entries.map(({path, sha256}) =>
@@ -24,8 +28,8 @@ export function AttachmentVerification({root, servers, disabled}: {
   useLocale();
   const [selected, select] = useState('');
   const server = servers.find(item => item.enabled && item.storage_id === selected) || servers.find(item => item.enabled);
-  if (!servers.length) return null;
   return <SettingGroup id="attachment-verification" title={t('av.title')} description={t('av.backup')}>
+    {!server && <StatusNotice kind="info">{t(servers.length ? 'av.noEnabledServer' : 'av.noServer')}</StatusNotice>}
     {servers.filter(item => !item.enabled).map(item => <p className="setting-detail" key={item.storage_id}>
       {item.name || t('as.unnamed')} · {t('as.disabled')} · {t('av.locations', {
         originals: item.upload_directory || '/', metadata: item.metadata_directory || 'Incoming/LeafLoomCatalog/v1',
@@ -51,6 +55,12 @@ function VerificationForm({root, server, servers, onSelect, disabled}: {
   const invalid = entries.length > 100 || entries.some(item => item.path.length > 4096);
   const busy = action !== '';
   const readable = receipts.filter(item => item.sha256);
+  const manifestMatches = receipts.filter(item => item.status === 'matched' && item.reference === 'manifest').length;
+  const indexMatches = receipts.filter(item => item.status === 'matched' && item.reference === 'catalog').length;
+  const noReference = receipts.filter(item => item.status === 'unverified').length;
+  const needsAttention = receipts.length - manifestMatches - indexMatches - noReference;
+  const remoteNeeded = inventory?.items.filter(item => item.local === 'remote_needed') || [];
+  const indexWarnings = inventory?.items.filter(item => item.state === 'missing' || item.local === 'unknown') || [];
 
   async function run(task: 'load' | 'verify', after = '') {
     if (active.current || disabled) return;
@@ -62,6 +72,7 @@ function VerificationForm({root, server, servers, onSelect, disabled}: {
     setReceipts([]);
     try {
       if (task === 'load') {
+        setInventory(undefined);
         const page = await api<Inventory>('attachments/storage/inventory?' +
           new URLSearchParams({root, storage_id, after}), undefined, 'GET', {signal, force: true});
         if (!signal.aborted) {
@@ -110,9 +121,19 @@ function VerificationForm({root, server, servers, onSelect, disabled}: {
     <p className="setting-detail">{t('av.locations', {
       originals: server.upload_directory || '/', metadata: server.metadata_directory || 'Incoming/LeafLoomCatalog/v1',
     })}</p>
-    {inventory && <p role="status">{t('av.counts', {
-      ready: inventory.ready, missing: inventory.missing, pending: inventory.pending,
-    })}</p>}
+    {inventory && <section className="av-health" aria-label={t('av.recoveryInventory')}>
+      <strong>{t('av.recoveryInventory')}</strong>
+      <p>{t('av.counts', {ready: inventory.ready, missing: inventory.missing, pending: inventory.pending})}</p>
+      <p>{t('av.recoveryScope', {count: inventory.items.length, remote: remoteNeeded.length})}</p>
+      {!!remoteNeeded.length && <details><summary>{t('av.remotePaths')}</summary>
+        <ul className="av-receipts">{remoteNeeded.map(item => <li key={item.asset_id}>{item.path}</li>)}</ul>
+      </details>}
+      {!!indexWarnings.length && <details><summary>{t('av.indexWarnings')}</summary>
+        <ul className="av-receipts">{indexWarnings.map(item => <li key={item.asset_id}>
+          {item.path} · {t(item.state === 'missing' ? 'av.indexMissing' : 'av.localUnknown')}
+        </li>)}</ul>
+      </details>}
+    </section>}
     <label htmlFor="attachment-verification-input">{t('av.input')}</label>
     <textarea id="attachment-verification-input" rows={4} value={input} spellCheck={false} disabled={disabled || busy}
       placeholder="_attachments/example.png"
@@ -130,6 +151,16 @@ function VerificationForm({root, server, servers, onSelect, disabled}: {
         <span role="status">{t('av.progress', {count: receipts.length, total: entries.length})}</span>}
     </div>
     {notice && <StatusNotice kind={notice === 'av.loadFailed' ? 'error' : 'info'}>{t(notice)}</StatusNotice>}
+    {!!receipts.length && <section className="av-health" aria-label={t('av.runSummary')}>
+      <strong>{t('av.runSummary')}</strong>
+      <dl>
+        {[['av.manifestMatches', manifestMatches], ['av.indexMatches', indexMatches],
+          ['av.noReference', noReference], ['av.needsAttention', needsAttention],
+          ['av.notChecked', Math.max(0, entries.length - receipts.length)]].map(([label, count]) =>
+          <div key={label}><dt>{t(String(label))}</dt><dd>{count}</dd></div>)}
+      </dl>
+      <p className="setting-detail">{t('av.runLimit')}</p>
+    </section>}
     {!!receipts.length && <ul className="av-receipts">
       {receipts.map((item, index) => <li key={index} data-result={item.status}>
         <strong>{t('av.status.' + item.status)}</strong>
