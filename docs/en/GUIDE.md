@@ -227,7 +227,7 @@ Dev and the installed app use the same MCP address and access settings (normally
 
 **Before moving files to a server:** keep the vault, any pending uploads and a separate copy of the server originals **and** metadata. A copied vault can still show working links and previews while the original is missing. In builds with **Settings → Attachment servers → Check server originals**, save the SHA-256 list from the migration preview’s **Details** before executing. On a fresh device, sync the restored server and check the original paths against that saved list. See [cold restore and failure cases](help/attachments.md).
 
-**Attachment recovery check:** In that same panel, load a page from the index to see the representative links that depend on server originals and the index warnings for that page. The batch result separates matches to your saved manifest, index-only matches, readable files without a reference hash, problems and unchecked items. It does not prove backup completeness or replace opening the note links on a fresh device.
+**Attachment recovery check:** In that same panel, load a page from the index to see the representative links that depend on server originals and the index warnings for that page. The batch result separates matches to your saved manifest, index-only matches, readable files without a reference hash, problems and unchecked items. It does not prove backup completeness or replace opening the note links on a fresh device. Browsing or paging through the index keeps your manually entered paths and saved hashes. Clear the entry box before filling it from the index again.
 
 ### Which files uploaded by scripts, paste or copy reach the server?
 

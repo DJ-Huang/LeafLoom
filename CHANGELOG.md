@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Keep a pasted attachment recovery manifest when browsing or paging through the server index.
 - Add a scoped attachment recovery report that separates server-dependent links, saved-manifest matches, index-only matches and uncleared items.
 
 ## 0.1.12 - 2026-12-15

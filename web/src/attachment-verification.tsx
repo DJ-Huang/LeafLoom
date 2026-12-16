@@ -44,6 +44,7 @@ function VerificationForm({root, server, servers, onSelect, disabled}: {
   root: string; server: Server; servers: Server[]; onSelect: (id: string) => void; disabled: boolean;
 }) {
   const [input, setInput] = useState('');
+  const [edited, setEdited] = useState(false);
   const [inventory, setInventory] = useState<Inventory>();
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [action, setAction] = useState<'load' | 'verify' | ''>('');
@@ -54,6 +55,7 @@ function VerificationForm({root, server, servers, onSelect, disabled}: {
   const entries = parseEntries(input);
   const invalid = entries.length > 100 || entries.some(item => item.path.length > 4096);
   const busy = action !== '';
+  const preserveInput = edited && !!input.trim();
   const readable = receipts.filter(item => item.sha256);
   const manifestMatches = receipts.filter(item => item.status === 'matched' && item.reference === 'manifest').length;
   const indexMatches = receipts.filter(item => item.status === 'matched' && item.reference === 'catalog').length;
@@ -69,16 +71,20 @@ function VerificationForm({root, server, servers, onSelect, disabled}: {
     active.current = controller;
     setAction(task);
     setNotice('');
-    setReceipts([]);
+    if (task === 'verify') setReceipts([]);
     try {
       if (task === 'load') {
-        setInventory(undefined);
         const page = await api<Inventory>('attachments/storage/inventory?' +
           new URLSearchParams({root, storage_id, after}), undefined, 'GET', {signal, force: true});
         if (!signal.aborted) {
           setInventory(page);
-          // Index data must not masquerade as an independent user manifest.
-          setInput(page.items.map(item => item.path).join('\n'));
+          // A manually supplied manifest is independent evidence. Browsing and
+          // pagination must not silently replace it with weaker index paths.
+          if (!preserveInput) {
+            setInput(page.items.map(item => item.path).join('\n'));
+            setEdited(false);
+            setReceipts([]);
+          }
         }
         return;
       }
@@ -114,9 +120,9 @@ function VerificationForm({root, server, servers, onSelect, disabled}: {
           {item.name || t('as.unnamed')}
         </option>)}
       </select>
-      <button type="button" disabled={disabled || busy} onClick={() => void run('load')}>{t('av.load')}</button>
+      <button type="button" disabled={disabled || busy} onClick={() => void run('load')}>{t(preserveInput ? 'av.browse' : 'av.load')}</button>
       {inventory?.next && <button type="button" disabled={disabled || busy}
-        onClick={() => void run('load', inventory.next)}>{t('av.next')}</button>}
+        onClick={() => void run('load', inventory.next)}>{t(preserveInput ? 'av.browseNext' : 'av.next')}</button>}
     </div>
     <p className="setting-detail">{t('av.locations', {
       originals: server.upload_directory || '/', metadata: server.metadata_directory || 'Incoming/LeafLoomCatalog/v1',
@@ -137,7 +143,8 @@ function VerificationForm({root, server, servers, onSelect, disabled}: {
     <label htmlFor="attachment-verification-input">{t('av.input')}</label>
     <textarea id="attachment-verification-input" rows={4} value={input} spellCheck={false} disabled={disabled || busy}
       placeholder="_attachments/example.png"
-      onChange={event => {setInput(event.target.value); setReceipts([]); setNotice('');}}/>
+      onChange={event => {setInput(event.target.value); setEdited(true); setReceipts([]); setNotice('');}}/>
+    {preserveInput && <p className="setting-detail">{t('av.inputPreserved')}</p>}
     <p className="setting-detail">{t('av.read')}</p>
     {invalid && <StatusNotice kind="error">{t('av.limit')}</StatusNotice>}
     <div className="attachment-storage-actions">

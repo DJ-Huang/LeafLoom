@@ -3476,3 +3476,6 @@ av.notChecked|未核验|Not checked|未確認
 av.runLimit|这里只核验本批指定的服务器原件，不代表整个知识库备份完整。恢复演练还要在空缓存设备上打开原笔记链接。|Only the selected server originals in this batch are checked. This is not proof of a complete vault backup. For a restore drill, also open the original note links on a device with an empty cache.|確認対象は今回指定したサーバー原本のみです。保管庫全体のバックアップを保証しません。復元テストでは、キャッシュのない端末で元のノートのリンクも開いてください。
 av.noServer|没有配置附件服务器，无法核验服务器原件。如果你正在恢复知识库，请先重新添加原服务器。|No attachment server is configured. If you are restoring a vault, reconnect its attachment server before checking originals.|添付サーバーが未設定です。復元中の場合は、原本を確認する前に元の添付サーバーを再接続してください。
 av.noEnabledServer|没有启用的附件服务器，本次未核验原件。|No attachment server is enabled. No server originals were checked.|有効な添付サーバーがないため、原本は未確認です。
+av.browse|浏览索引（前 100 条）|Browse index (first 100)|索引を表示（先頭 100 件）
+av.browseNext|浏览下一页|Browse next page|次のページを表示
+av.inputPreserved|浏览索引不会覆盖你输入的清单。要改用索引路径，请先清空输入框。|Browsing the index keeps your entries. Clear this box first to fill it from the index.|索引を表示しても入力した一覧は保持されます。索引から入力するには、この欄を先に空にしてください。
