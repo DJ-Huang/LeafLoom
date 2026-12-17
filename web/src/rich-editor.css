@@ -8,6 +8,52 @@
 .rich-prose h1,.rich-prose h2,.rich-prose h3 { letter-spacing: -.025em; font-weight: 650; }
 .rich-prose h4 { font-size: 18px; }
 .rich-prose h5,.rich-prose h6 { font-size: 16px; }
+.rich-prose > .rich-section-hidden { display: none !important; }
+.rich-prose > .rich-section-heading { padding-inline-start: 32px; }
+.rich-section-toggle {
+ --section-toggle-target: 28px;
+ position: absolute; inset-inline-start: 0;
+ inset-block-start: calc((1lh - var(--section-toggle-target)) / 2);
+ inline-size: var(--section-toggle-target); block-size: var(--section-toggle-target);
+ font: inherit; display: inline-grid; place-items: center;
+ padding: 0; border: 0; border-radius: 6px; background: transparent;
+ color: color-mix(in srgb, var(--muted) 65%, var(--ink)); cursor: pointer; user-select: none;
+}
+/* Keep the gutter reserved, but reveal only the active heading on desktop.
+   Keyboard focus and devices without a precise hover retain discoverability. */
+@media (hover: hover) and (pointer: fine) {
+ .rich-section-heading:not(:hover) > .rich-section-toggle:not(:focus-visible) {
+  opacity: 0; pointer-events: none;
+ }
+}
+.rich-section-toggle::before,.rich-section-toggle::after {
+ content: ''; grid-area: 1 / 1; pointer-events: none;
+}
+.rich-section-toggle::before {
+ inline-size: 20px; block-size: 20px; border-radius: 5px;
+ background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.rich-section-toggle::after {
+ inline-size: 11px; block-size: 11px; background: currentColor;
+ clip-path: polygon(8% 22%, 92% 22%, 50% 83%);
+ transform: translateY(.5px);
+}
+.rich-section-toggle[aria-expanded=false] { color: var(--ink); }
+.rich-section-toggle[aria-expanded=false]::before { background: color-mix(in srgb, currentColor 11%, transparent); }
+.rich-section-toggle[aria-expanded=false]::after { transform: translateX(.5px) rotate(-90deg); }
+.rich-section-toggle[aria-expanded=false]:dir(rtl)::after { transform: translateX(-.5px) rotate(90deg); }
+.rich-section-toggle:hover { color: var(--ink); }
+.rich-section-toggle:hover::before { background: color-mix(in srgb, currentColor 15%, transparent); }
+.rich-section-toggle:active::before { background: color-mix(in srgb, currentColor 20%, transparent); }
+.rich-section-toggle:focus-visible { outline: none; }
+.rich-section-toggle:focus-visible::before { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (forced-colors: active) {
+ .rich-section-toggle,.rich-section-toggle:hover,.rich-section-toggle[aria-expanded=false] {
+  forced-color-adjust: none; color: ButtonText;
+ }
+ .rich-section-toggle::before { box-sizing: border-box; border: 1px solid ButtonText; }
+ .rich-section-toggle:focus-visible::before { outline-color: Highlight; }
+}
 .rich-prose p.rich-empty::before { content: attr(data-placeholder); position: absolute; color: var(--muted); opacity: .65; pointer-events: none; user-select: none; }
 .rich-prose li > p { margin: 0; }
 .rich-prose li > ul,.rich-prose li > ol { margin: 3px 0; }

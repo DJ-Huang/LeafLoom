@@ -15,7 +15,11 @@ on:
       - 'web/src/rich-editor.tsx'
       - 'web/src/rich-editor.css'
       - 'web/src/rich-extensions.tsx'
+      - 'web/src/rich-section-folds.ts'
       - 'web/src/rich-markdown*.ts'
+      - 'tests/editor_ui_server.py'
+      - 'tests/render_fixture.cjs'
+      - 'tests/frontend_section_folds.cjs'
       - 'tests/frontend_document_open.cjs'
       - 'tests/test_annotation*.py'
       - 'tests/frontend_annotation*.cjs'
@@ -35,7 +39,11 @@ on:
       - 'web/src/rich-editor.tsx'
       - 'web/src/rich-editor.css'
       - 'web/src/rich-extensions.tsx'
+      - 'web/src/rich-section-folds.ts'
       - 'web/src/rich-markdown*.ts'
+      - 'tests/editor_ui_server.py'
+      - 'tests/render_fixture.cjs'
+      - 'tests/frontend_section_folds.cjs'
       - 'tests/frontend_document_open.cjs'
       - 'tests/test_annotation*.py'
       - 'tests/frontend_annotation*.cjs'
@@ -99,3 +107,7 @@ jobs:
           fi
           node tests/frontend_annotations.cjs
           node tests/frontend_document_open.cjs
+      - name: Browser Markdown body section folding
+        env:
+          LEAFLOOM_BROWSER_CHANNEL: chrome
+        run: node tests/frontend_section_folds.cjs
