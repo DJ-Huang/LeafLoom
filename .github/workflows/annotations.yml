@@ -13,6 +13,10 @@ on:
       - 'web/src/document-state.ts'
       - 'web/src/edit-history.ts'
       - 'web/src/rich-editor.tsx'
+      - 'web/src/rich-editor.css'
+      - 'web/src/rich-extensions.tsx'
+      - 'web/src/rich-markdown*.ts'
+      - 'tests/frontend_document_open.cjs'
       - 'tests/test_annotation*.py'
       - 'tests/frontend_annotation*.cjs'
       - '.github/workflows/annotations.yml'
@@ -29,6 +33,10 @@ on:
       - 'web/src/document-state.ts'
       - 'web/src/edit-history.ts'
       - 'web/src/rich-editor.tsx'
+      - 'web/src/rich-editor.css'
+      - 'web/src/rich-extensions.tsx'
+      - 'web/src/rich-markdown*.ts'
+      - 'tests/frontend_document_open.cjs'
       - 'tests/test_annotation*.py'
       - 'tests/frontend_annotation*.cjs'
       - '.github/workflows/annotations.yml'
@@ -90,3 +98,4 @@ jobs:
             exit 1
           fi
           node tests/frontend_annotations.cjs
+          node tests/frontend_document_open.cjs

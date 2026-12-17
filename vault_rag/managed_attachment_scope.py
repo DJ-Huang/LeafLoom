@@ -131,7 +131,7 @@ def _notes(files, paths, release_path=''):
     return hits, complete
 
 
-def discover(remote, root, additional, *, need_links=False, release_path=''):
+def discover(remote, root, additional, *, need_links=False, release_path='', explain=None):
     """A bounded snapshot, not a perpetual grant. Recheck it before each batch."""
     remote._root(root)
     files = remote._files()
@@ -211,16 +211,39 @@ def discover(remote, root, additional, *, need_links=False, release_path=''):
     protected = boundary['protected']
     links, complete = _notes(files, paths - protected, release_path) if roots or need_links else (Counter(), False)
     candidates = {}
+    # An interactive diagnosis uses the same snapshot, not a second version
+    # of the upload rules. The inspection result is not a scheduling input.
+    focus = explain['path'] if explain is not None else ''
+    if focus:
+        if focus in protected:
+            explain['state'] = 'protected'
+        elif focus not in paths:
+            explain['state'] = 'skipped'
+
+    def mark(name, state):
+        if name == focus:
+            explain['state'] = state
+
     for name in sorted(paths - protected):
         ext = PurePosixPath(name).suffix.lower()
         if ext not in MIGRATION_EXTENSIONS or not allows(name, allowed):
+            mark(name, 'file_type')
             continue
         central = under(name, managed)
-        if not central and not (ext in LINKED_MEDIA and links[name] and any(under(name, folder) for folder in roots)):
+        if not central and not any(under(name, folder) for folder in roots):
+            mark(name, 'outside_scope')
+            continue
+        if not central and ext not in LINKED_MEDIA:
+            mark(name, 'file_type')
+            continue
+        if not central and not links[name]:
+            mark(name, 'not_linked')
             continue
         info = stats[config.root / name]
         if not info.st_size or info.st_nlink != 1 or not stat.S_ISREG(info.st_mode):
+            mark(name, 'not_regular')
             continue
+        mark(name, 'eligible')
         candidates[name] = {'identity': identity(info), 'central': central, 'references': links[name], 'complete': complete}
     remote._root(root)
     return candidates

@@ -37,6 +37,28 @@ function sourceIds(){return Extension.create({
   return tr.docChanged?tr.setMeta('addToHistory',false):null;
  }})];}
 });}
+// ProseMirror builds its node views before attaching the document to the scroll area.
+const mediaObservers=new WeakMap<Element,{observer:IntersectionObserver,callbacks:Map<Element,()=>void>}>();
+function nearEditorViewport(element:HTMLElement,load:()=>void){
+ let dispose=()=>{},cancelled=false;
+ queueMicrotask(()=>{
+  if(cancelled||!element.isConnected)return;
+  const root=element.closest('.writing-area');
+  if(!root||typeof IntersectionObserver==='undefined'){load();return;}
+  let group=mediaObservers.get(root);
+  if(!group){
+   const callbacks=new Map<Element,()=>void>();
+   const observer=new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting)callbacks.get(entry.target)?.();
+   },{root,rootMargin:'400px'});
+   group={observer,callbacks};mediaObservers.set(root,group);
+  }
+  const {observer,callbacks}=group;
+  dispose=()=>{observer.unobserve(element);callbacks.delete(element);};
+  callbacks.set(element,()=>{dispose();load();});observer.observe(element);
+ });
+ return()=>{cancelled=true;dispose();};
+}
 const tableCellAttributes=function(this:any){return {...this.parent?.(),align:{default:null,parseHTML:(element:HTMLElement)=>element.style.textAlign||null,renderHTML:(attrs:Record<string,any>)=>attrs.align?{style:'text-align: '+attrs.align}:{}}};};
 const Cell=TableCell.extend({content:'paragraph',addAttributes:tableCellAttributes});
 const Header=TableHeader.extend({content:'paragraph',addAttributes:tableCellAttributes});
@@ -79,13 +101,28 @@ export function richExtensions(actions:SpecialActions){
   renderHTML({HTMLAttributes}){return ['img',mergeAttributes(HTMLAttributes,{'data-vault-src':HTMLAttributes.src})];},
   addInputRules(){return [nodeInputRule({find:/!\[([^\]\n]*)\]\(([^\s)]+)\)$/,type:this.type,getAttributes:match=>({alt:match[1],src:match[2]})})];},
   addNodeView(){return ({node})=>{
-   const dom=document.createElement('img');dom.loading='lazy';dom.decoding='async';let controller:AbortController;
+   const dom=document.createElement('img');dom.loading='lazy';dom.decoding='async';
+   let cancel=()=>{},controller:AbortController|undefined;
+   const clearPlaceholder=()=>{delete dom.dataset.awaitingMedia;};
+   dom.onload=clearPlaceholder;dom.onerror=clearPlaceholder;
+   const load=(source:string)=>{
+    controller=new AbortController();const {signal}=controller;
+    void api('resolve?target='+encodeURIComponent(source)+'&source='+encodeURIComponent(actions.path),undefined,undefined,{signal}).then(result=>{
+     if(signal.aborted)return;
+     if(result.candidates.length===1)dom.src=media(result.candidates[0]);else clearPlaceholder();
+    }).catch(()=>{if(!signal.aborted)clearPlaceholder();});
+   };
    const render=(value:PMNode)=>{
-    controller?.abort();controller=new AbortController();const signal=controller.signal;dom.alt=value.attrs.alt;dom.title=value.attrs.title;dom.dataset.vaultSrc=value.attrs.src;
-    if(/^https?:/i.test(value.attrs.src)){dom.src=value.attrs.src;return;}
-    dom.removeAttribute('src');void api('resolve?target='+encodeURIComponent(value.attrs.src)+'&source='+encodeURIComponent(actions.path),undefined,undefined,{signal}).then(result=>{if(!signal.aborted&&result.candidates.length===1)dom.src=media(result.candidates[0]);}).catch(()=>{});
+    dom.alt=value.attrs.alt;dom.title=value.attrs.title;
+    const source=value.attrs.src as string;
+    if(dom.dataset.vaultSrc===source)return;
+    cancel();controller?.abort();dom.dataset.vaultSrc=source;
+    if(/^https?:/i.test(source)){clearPlaceholder();dom.src=source;return;}
+    dom.removeAttribute('src');
+    if(!source){clearPlaceholder();return;}
+    dom.dataset.awaitingMedia='true';cancel=nearEditorViewport(dom,()=>load(source));
    };render(node);
-   return {dom,update(next){if(next.type.name!=='vaultImage')return false;if(next.attrs.src!==node.attrs.src||next.attrs.alt!==node.attrs.alt||next.attrs.title!==node.attrs.title)render(next);node=next;return true;},destroy(){controller.abort();}};
+   return {dom,update(next){if(next.type.name!=='vaultImage')return false;render(next);return true;},ignoreMutation(record){return record.type==='attributes';},destroy(){cancel();controller?.abort();}};
   };}
  });
  return [StarterKit.configure({undoRedo:false,underline:false,trailingNode:false,code:false,bulletList:false,orderedList:false,link:{openOnClick:false,autolink:false,linkOnPaste:false},dropcursor:{color:'var(--link)',width:3}}),

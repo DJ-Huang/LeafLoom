@@ -79,7 +79,32 @@ async function run(browser, scenario) {
     const inventoryReport = scope.getByRole('region', {name: 'Backup scope and index gaps'});
     await inventoryReport.getByText('links that depend on server originals: 1', {exact: false}).waitFor();
     assert.equal(await scope.locator('#attachment-verification-input').inputValue(), start.name);
-    await scope.locator('#attachment-verification-input').fill(start.sha256+'  '+start.name);
+    const previousManifest = start.sha256+'  '+start.name;
+    const entryBox = scope.locator('#attachment-verification-input');
+    await entryBox.fill(previousManifest);
+    if (scenario === 'automatic') {
+      const endpoint = /\/api\/attachments\/storage\/inventory\?/;
+      // Force a second page without creating 101 unrelated WebDAV files.
+      // The verification and its separate original bytes still use the real fixture.
+      await page.route(endpoint, async route => {
+        const response = await route.fetch();
+        const body = await response.json();
+        if (!new URL(route.request().url()).searchParams.get('after')) body.next = 'f'.repeat(32);
+        await route.fulfill({response, json: body});
+      });
+      const refresh = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/attachments/storage/inventory');
+      await scope.getByRole('button',{name:/^(Browse|Fill from) index \(first 100\)$/}).click();
+      await refresh;
+      const next = scope.getByRole('button',{name:/^(Browse|Fill) next page$/});
+      await next.waitFor();
+      assert.equal(await entryBox.inputValue(), previousManifest, 'Browsing the index must preserve the SHA-256 manifest');
+      const pageTwo = page.waitForResponse(r=>new URL(r.url()).searchParams.get('after')==='f'.repeat(32));
+      await next.click();
+      await pageTwo;
+      await scope.getByText('This page: 0 items', {exact:false}).waitFor();
+      assert.equal(await entryBox.inputValue(), previousManifest, 'Pagination must preserve the SHA-256 manifest');
+      await page.unroute(endpoint);
+    }
     const checked=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/attachments/storage/verify');
     await scope.getByRole('button',{name:'Read and check originals',exact:true}).click();
     const receipt=await (await checked).json();

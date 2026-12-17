@@ -108,3 +108,10 @@
 }
 
 .ao-review h4:focus-visible, .ao-error:focus-visible {outline:2px solid var(--accent); outline-offset:4px; border-radius:5px}
+
+.ao-diagnosis{overflow-wrap:anywhere}
+.ao-diagnosis summary{cursor:pointer}
+.ao-diagnosis input{width:100%;min-width:0;box-sizing:border-box}
+.ao-diagnosis form{margin:8px 0;align-items:start}
+.ao-diagnosis-result{margin-top:8px}
+.ao-diagnosis-result p{margin:4px 0}

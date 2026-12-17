@@ -16,6 +16,61 @@ const endpoint = 'attachments/storage/automation';
 const phases = ['pending', 'uploading', 'retry', 'conflict', 'retained', 'releasing', 'released', 'excluded'];
 const listFolders = (value: string) => [...new Set(value.split(/\r?\n/).map(line => line.trim()).filter(Boolean))];
 
+type Diagnosis = {path: string; state: string; issue?: string; reason?: string};
+const reviewKinds = new Set(['diagnosticPath','policy','folder','managed','types','excluded','project',
+  'registry','scan','limit','access','vault','changed','timeout','busy','settings','review']);
+
+function AttachmentUploadDiagnosis({root, disabled}: {root: string; disabled: boolean}) {
+  const [path, setPath] = useState('');
+  const [result, setResult] = useState<Diagnosis>();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
+  async function diagnose() {
+    if (active.current || disabled || !path.trim()) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 60000);
+    setBusy(true);
+    setResult(undefined);
+    setError('');
+    try {
+      const value = await api<Diagnosis>(endpoint, {root, action:'diagnose', path:path.trim()}, 'POST',
+        {signal:controller.signal});
+      if (!controller.signal.aborted) setResult(value);
+    } catch (e) {
+      if (active.current !== controller) return;
+      const kind = (e as {review?: {kind?:string}}).review?.kind || '';
+      setError(controller.signal.aborted ? 'ao.error.timeout' :
+        reviewKinds.has(kind) ? 'ao.error.' + kind : 'ao.diagnosisFailed');
+    } finally {
+      window.clearTimeout(timeout);
+      if (active.current === controller) {active.current = null; setBusy(false);}
+    }
+  }
+  return <details className="ao-queue ao-diagnosis">
+    <summary>{t('ao.diagnosisTitle')}</summary>
+    <p className="setting-detail">{t('ao.diagnosisHelp')}</p>
+    <form className="ao-stack" onSubmit={event => {event.preventDefault(); void diagnose();}}>
+      <label className="ao-stack">{t('ao.diagnosisPath')}
+        <input type="text" dir="auto" value={path} maxLength={4096} spellCheck={false} autoComplete="off"
+          placeholder="_attachments/example.png" disabled={busy || disabled}
+          onChange={event => {setPath(event.target.value); setResult(undefined); setError('');}}/>
+      </label>
+      <button type="submit" disabled={busy || disabled || !path.trim()}>{t('ao.diagnosisCheck')}</button>
+    </form>
+    {busy && <StatusNotice kind="busy">{t('ao.reviewing')}</StatusNotice>}
+    {error && <StatusNotice kind="error">{t(error)}</StatusNotice>}
+    {result && <div role="status" className="ao-diagnosis-result" data-upload-diagnosis={result.state}>
+      <strong>{t((phases.includes(result.state) ? 'ao.state.' : 'ao.diagnosis.') + result.state)}</strong>
+      {phases.includes(result.state) && <p className="setting-detail">{t('ao.diagnosisRecorded')}</p>}
+      {result.reason && <p>{t('ao.reason.' + result.reason)}</p>}
+      {result.issue && <p>{t('ao.diagnosis.' + result.issue)}</p>}
+    </div>}
+  </details>;
+}
+
 export function AttachmentAutomation({root, server, disabled}: {
   root: string; server?: Server; disabled: boolean;
 }) {
@@ -285,6 +340,7 @@ export function AttachmentAutomation({root, server, disabled}: {
           </div>}
         </>}
         {busy && <StatusNotice kind="busy">{t(busy === 'preview' ? 'ao.reviewing' : busy === 'test' ? 'as.connecting' : 'ao.saving')}</StatusNotice>}
+        <AttachmentUploadDiagnosis key={root+':'+status.revision} root={root} disabled={locked}/>
         {Object.keys(status.counts).length > 0 && <div className="ao-queue">
           <strong>{t('ao.queue')}</strong>
           <dl>{phases.filter(name => status.counts[name]).map(name => <div key={name}>

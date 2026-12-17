@@ -109,6 +109,15 @@ async function run(browser, locale, width, count) {
     assert.deepEqual(actions,['preview','preview','preview','enable']);
     await panel.evaluate(el=>el.scrollIntoView({block:'start'}));
     await shot('enabled');
+    const diagnosis=panel.locator('.ao-diagnosis');
+    await diagnosis.locator('summary').click();
+    await diagnosis.getByRole('textbox',{name:labels['ao.diagnosisPath'],exact:true}).fill('_attachments/nonexistent.png');
+    await diagnosis.getByRole('button',{name:labels['ao.diagnosisCheck'],exact:true}).click();
+    await diagnosis.getByText(labels['ao.diagnosis.missing'],{exact:true}).waitFor();
+    assert.equal((await status()).enabled,true);
+    assert.equal(actions.at(-1),'diagnose');
+    await diagnosis.scrollIntoViewIfNeeded();
+    await shot('diagnosis');
     await action('ao.stop').click();
     await action('ao.preview').waitFor();
     await page.goto('/?view=downloads');

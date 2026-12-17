@@ -123,7 +123,22 @@ export const DocumentPane=memo(function DocumentPane({path,vaultRoot,onOpen,noti
   if(!anchor)throw new Error(t('选区无效'));
   await annotationWrite('annotations/'+item.id,{revision:item.revision,anchor,etag},'PATCH');
  };
- const outline=useMemo(()=>ext==='md'?documentHeadings(text):[],[text,ext]);
+ const largeOutline=ext==='md'&&text.length>128*1024;
+ const [workerOutline,setWorkerOutline]=useState<{text:string,headings:DocumentHeading[]}>();
+ const outline=useMemo(()=>ext!=='md'?[]:largeOutline?(workerOutline?.text===text?workerOutline.headings:[]):documentHeadings(text),[text,ext,largeOutline,workerOutline]);
+ useEffect(()=>{
+  if(!active||!largeOutline)return;
+  // Do not parse a large note a second time on the UI thread just for its index.
+  let worker:Worker|undefined;
+  const timer=setTimeout(()=>{
+   worker=new Worker(new URL('./rich-markdown.worker.ts',import.meta.url),{type:'module'});
+   const stop=()=>{worker?.terminate();worker=undefined;};
+   worker.onmessage=({data})=>{stop();if(data.headings)setWorkerOutline({text,headings:data.headings});};
+   worker.onerror=()=>stop();
+   worker.postMessage({text,headingsOnly:true});
+  },120);
+  return()=>{clearTimeout(timer);worker?.terminate();};
+ },[active,largeOutline,text]);
  useEffect(()=>{
   const element=area.current;if(!element||!active||ext!=='md')return;
   let frame=0;
@@ -176,7 +191,7 @@ export const DocumentPane=memo(function DocumentPane({path,vaultRoot,onOpen,noti
   const render=()=>{if(!visible.current||!element.getClientRects().length)return;const saved=Number(sessionStorage.getItem(viewKey+':scroll')||0);if(!restored.current&&session.note&&element.querySelector('.markdown-section,.rich-prose,.plain-reading,.cm-content,iframe')){clearTimeout(settle);if(element.scrollHeight-element.clientHeight>=saved){element.scrollTop=saved;restored.current=true;}else settle=setTimeout(()=>{if(visible.current&&!element.querySelector('.markdown .subtle')){element.scrollTop=saved;restored.current=true;}},160);}const anchor=sessionStorage.getItem('jump:'+path);if(anchor){const heading=anchor.startsWith('^')?Array.from(element.querySelectorAll('p,li')).find(node=>node.textContent?.trim().endsWith(anchor)):Array.from(element.querySelectorAll('h1,h2,h3,h4,h5,h6')).find(node=>node.textContent===anchor);if(heading){sessionStorage.removeItem('jump:'+path);pendingAnchor.current='';heading.scrollIntoView({block:'start'});}else if(pendingAnchor.current!==anchor&&element.querySelector('.markdown-section,.rich-prose')){const heading=outline.find(item=>item.label===anchor||item.label.replace(/[*_`]/g,'')===anchor),pos=heading?.pos??(anchor.startsWith('^')?text.indexOf(anchor):-1);if(pos>=0){pendingAnchor.current=anchor;if(editor.current){editor.current.dispatch({selection:{anchor:pos},scrollIntoView:true});sessionStorage.removeItem('jump:'+path);}else element.dispatchEvent(new CustomEvent('vault-reading-jump',{detail:{pos,label:anchor}}));}}}};
   const navigate=(event:Event)=>{if((event as CustomEvent).detail===path){pendingAnchor.current='';render();}};window.addEventListener('vault-navigation-anchor',navigate);element.addEventListener('scroll',scroll,{passive:true});element.addEventListener('vault-document-rendered',render);const observer=new MutationObserver(()=>{if(!restored.current||pendingAnchor.current)render();});observer.observe(element,{childList:true,subtree:true});window.addEventListener('pagehide',scroll);render();
   return()=>{scroll();clearTimeout(settle);observer.disconnect();window.removeEventListener('pagehide',scroll);window.removeEventListener('vault-navigation-anchor',navigate);element.removeEventListener('scroll',scroll);element.removeEventListener('vault-document-rendered',render);};
- },[viewKey,path,note,mode,active]);
+ },[viewKey,path,note,mode,active,outline]);
  useEffect(()=>{if(!active)area.current?.querySelectorAll<HTMLMediaElement>('video,audio').forEach(media=>media.pause());},[active]);
  const toggleTask=useCallback((index:number)=>{const tasks=[...session.text.matchAll(/^[ \t]*[-*+] \[([ xX])\]/gm)];if(tasks[index]){const pos=tasks[index].index!+tasks[index][0].indexOf('[')+1;changeDocument(session,session.text.slice(0,pos)+(session.text[pos]===' '?'x':' ')+session.text.slice(pos+1));}},[session]);
  const jump=(pos:number,label?:string)=>{

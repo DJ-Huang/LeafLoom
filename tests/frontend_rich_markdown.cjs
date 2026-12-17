@@ -46,4 +46,17 @@ check('UTF-16 patches and CRLF offsets preserve untouched source',()=>{
  const raw='a\r\nb\nc\r\nd';for(let logical=0;logical<=e.editorText(raw).length;logical++)assert.equal(e.editorOffset(raw,e.sourceOffset(raw,logical)),logical);
  const start=e.sourceOffset(raw,2),end=e.sourceOffset(raw,3);assert.equal(raw.slice(0,start)+'B'+raw.slice(end),'a\r\nB\nc\r\nd');
 });
+check('large note source binding uses linear lookups and preserves every source span',()=>{
+ const n=4096,source='---\r\ntitle: Large\r\n---\r\n\r\n'+Array.from({length:n},(_,i)=>'Paragraph **'+i+'**').join('\r\n\r\n')+'\r\n';
+ const parsed=e.parseRichMarkdown(source),bridge=new e.MarkdownBridge(parsed),blocks=bridge.blocks;
+ let reads=0;
+ bridge.blocks=new Proxy(blocks,{get(target,key,receiver){if(typeof key==='string'&&/^\d+$/.test(key))reads++;return Reflect.get(target,key,receiver);}});
+ const nodes=parsed.doc.content.map(node=>({attrs:node.attrs,toJSON:()=>node}));
+ const doc={forEach:fn=>nodes.forEach(fn)};
+ bridge.bind(doc);
+ assert.equal(blocks.length,n);
+ assert(reads<=n*3,'source record reads should be linear, got '+reads);
+ assert(blocks.every((b,i)=>b.snapshot===nodes[i]));
+ assert.equal(bridge.update(doc),source);
+});
 console.log(JSON.stringify({checks:count}));

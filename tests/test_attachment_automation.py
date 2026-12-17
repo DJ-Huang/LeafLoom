@@ -76,6 +76,45 @@ class ManagedOriginalTests(unittest.TestCase):
         os.utime(path, (age, age))
         return path
 
+    def test_inspect_external_attachment_without_uploading_or_mutating_policy(self):
+        peer = self.client_for()
+        root = str(peer.root)
+        linked = 'Media/External.png'
+        peer.put(linked, image())
+        self.old(peer)
+        self.assertEqual(self.post(peer, 'diagnose', path=linked)['state'], 'disabled')
+        self.enable(peer, folders=['Media'], existing=False)
+
+        def inspect(path, expected):
+            before = self.status(peer)
+            peer.dav.calls.clear()
+            result = self.post(peer, 'diagnose', path=path)
+            self.assertEqual(result['state'], expected, result)
+            self.assertEqual(result['path'], path)
+            self.assertFalse(result['changed'])
+            self.assertEqual(peer.dav.calls, [])
+            self.assertNotIn(SECRET, str(result))
+            self.assertEqual(self.status(peer), before)
+            return result
+
+        inspect(PATH, 'excluded')
+        inspect(linked, 'not_linked')
+        inspect('Media/missing.png', 'missing')
+        inspect(peer.put('Outside/Other.png', image()).relative_to(peer.root).as_posix(), 'outside_scope')
+        peer.put(NOTE, '![new diagram](../Media/External.png)\n')
+        inspect(linked, 'eligible')
+        peer.remote.managed.tick()
+        peer.remote.managed.tick()
+        inspect(linked, 'retained')
+        self.assertEqual(originals(peer).popitem()[1], image())
+        for invalid in ('../secret.png', '/tmp/picture.png', 'https://fixture.invalid/a.png'):
+            result = self.post(peer, 'diagnose', path=invalid, expected=400)
+            self.assertEqual(result['review']['kind'], 'diagnosticPath')
+            self.assertNotIn(invalid, str(result))
+        peer.request('POST', URL, expected=403, headers={
+            'Authorization': 'Bearer ' + (peer.config.directory / 'auth-token').read_text().strip(),
+        }, json={'root': root, 'action': 'diagnose', 'path': linked})
+
     def test_policy_never_inferred_from_default_server_or_preview_or_bearer(self):
         peer = self.client_for()
         root = str(peer.root)

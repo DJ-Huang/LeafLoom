@@ -224,7 +224,13 @@ type BoundBlock=RichBlock&{snapshot?:PMNode,fingerprint?:string};
 export class MarkdownBridge{
  text:string;prefix:string;suffix:string;eol:string;blocks:BoundBlock[];
  constructor(parsed:ParsedRichDocument){this.text=parsed.text;this.prefix=parsed.prefix;this.suffix=parsed.suffix;this.eol=parsed.eol;this.blocks=parsed.blocks;}
- bind(doc:PMNode){doc.forEach(node=>{const record=this.blocks.find(block=>block.id===node.attrs.sourceId);if(record){record.snapshot=node;record.fingerprint=fingerprint(node.toJSON());}});}
+ bind(doc:PMNode){
+  // The first rich render binds every top-level node back to its source.
+  // Index once: scanning the full source list for each node is quadratic.
+  const byId=new Map<string,BoundBlock>();
+  for(const block of this.blocks)if(!byId.has(block.id))byId.set(block.id,block);
+  doc.forEach(node=>{const record=byId.get(node.attrs.sourceId);if(record){record.snapshot=node;record.fingerprint=fingerprint(node.toJSON());}});
+ }
  update(doc:PMNode){
   const old=this.blocks,records=new Map(old.map((block,index)=>[block.id,{block,index}])),next:BoundBlock[]=[];let output=this.prefix,previous=-1;
   doc.forEach(node=>{
