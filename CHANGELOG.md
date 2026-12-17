@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Avoid repeated source-block scans when opening Markdown notes with thousands of blocks.
 - Open long Markdown notes with less UI-thread work and resolve inline images when they approach the visible area.
 - Add a read-only check for the auto-upload status of a vault-relative attachment path.
 - Keep a pasted attachment recovery manifest when browsing or paging through the server index.
