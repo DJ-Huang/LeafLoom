@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Open long Markdown notes with less UI-thread work and resolve inline images when they approach the visible area.
 - Add a read-only check for the auto-upload status of a vault-relative attachment path.
 - Keep a pasted attachment recovery manifest when browsing or paging through the server index.
 - Add a scoped attachment recovery report that separates server-dependent links, saved-manifest matches, index-only matches and uncleared items.
