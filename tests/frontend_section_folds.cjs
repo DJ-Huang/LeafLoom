@@ -46,6 +46,8 @@ async function suite(){
   const heading=(level,label,ordinal=0)=>prose.locator('h'+level).filter({hasText:label}).nth(ordinal);
   const first=heading(2,'Repeated'),second=heading(2,'Repeated',1),deep=heading(4,'Deep detail');
   const toggle=target=>target.locator('button.rich-section-toggle');
+  const opacity=target=>toggle(target).evaluate(button=>getComputedStyle(button).opacity);
+  const clickToggle=async target=>{await target.hover();await toggle(target).click();};
   const expanded=async(target,expected)=>{
    await target.waitFor();
    assert.equal(await toggle(target).getAttribute('aria-expanded'),String(expected));
@@ -76,11 +78,32 @@ async function suite(){
   await go();
   const before=await disk();assert.equal(before.text,note);
   const initialWrites=writes.length;
+  assert.equal(await page.evaluate(()=>matchMedia('(hover: hover) and (pointer: fine)').matches),true);
+  await words('Overview paragraph.').hover();
+  assert.equal(await opacity(first),'0');
+  const initialBox=await first.boundingBox();
+  await first.hover();
+  assert.equal(await opacity(first),'1');
+  assert.equal(await opacity(second),'0');
+  assert.deepEqual(await first.boundingBox(),initialBox,'Revealing the button must not shift the heading');
+  await toggle(first).hover();
+  assert.equal(await opacity(first),'1','The pointer can move from the title onto its toggle');
+  await words('Overview paragraph.').hover();
+  assert.equal(await opacity(first),'0');
+  tests.push('Desktop toggle is hidden at rest and follows the hovered heading without moving the title');
+
 
   // Lower headings, lists and code are contained until the next same/higher
   // heading. The view widget is not text, keeps focus, and doesn't add history.
+  await clickToggle(first);await expanded(first,false);
+  await words('Overview paragraph.').hover();
+  assert.equal(await opacity(first),'0','Collapsed headings also hide their button when the mouse leaves');
+  await clickToggle(first);await expanded(first,true);
   await select('First section content.');
+  await page.keyboard.press('Tab');
   await toggle(first).focus();
+  await words('Overview paragraph.').hover();
+  assert.equal(await opacity(first),'1','Keyboard focus reveals the toggle without hover');
   await page.keyboard.press('Space');
   await expanded(first,false);await expanded(second,true);
   assert.equal(await toggle(first).getAttribute('aria-label'),'Expand section: Repeated');
@@ -93,12 +116,12 @@ async function suite(){
   assert.equal(await prose.evaluate(dom=>dom.editor.state.selection.$from.parent.textContent),'Repeated');
   await page.screenshot({path:path.join(output,'body-folded-desktop.png'),animations:'disabled'});
   await page.keyboard.press('Enter');await expanded(first,true);await show('First section content.');
-  await toggle(deep).click();
-  await toggle(first).click();
-  await toggle(first).click();
+  await clickToggle(deep);
+  await clickToggle(first);
+  await clickToggle(first);
   await expanded(first,true);await expanded(deep,false);
   await hidden('Find the distinctive blue lantern.');
-  await toggle(first).click();
+  await clickToggle(first);
   await go();await expanded(first,false);await expanded(second,true);
   await pane.locator('.source-toggle').click();
   const source=pane.locator('.cm-content');await source.waitFor();
@@ -114,14 +137,14 @@ async function suite(){
   await api('config',{...config,root:isolated.other});
   await put(file,note);
   await go();await expanded(first,true);await expanded(second,true);
-  await toggle(second).click();
+  await clickToggle(second);
   await api('config',config);
   await go();await expanded(first,false);await expanded(second,true);
   tests.push('Note and vault preference boundaries; duplicate occurrence is not guessed');
 
   // Outline, find, note link and comment destination must be visible, without
   // disturbing a separate section.
-  await toggle(second).click();
+  await clickToggle(second);
   const outline=pane.locator('.document-outline');
   if(!await outline.locator('.document-outline-list').isVisible())await outline.locator('.document-outline-toggle').click();
   await outline.locator('.document-outline-entry').filter({hasText:'Deep detail'}).click();
@@ -133,7 +156,7 @@ async function suite(){
   await find.press('Enter');
   await show('Find the distinctive blue lantern.');await expanded(deep,true);await expanded(second,false);
   await find.press('Escape');
-  await toggle(first).click();
+  await clickToggle(first);
   await go(link);
   await prose.getByText('Open the detail',{exact:true}).click({modifiers:['Control']});
   await deep.waitFor();await expanded(first,true);await expanded(second,false);
@@ -145,7 +168,7 @@ async function suite(){
    anchor:{from,to,exact:snippet,prefix:original.text.slice(Math.max(0,from-64),from),suffix:original.text.slice(to,to+64),etag:original.etag}});
   assert.ok(thread);
   await go();await expanded(first,true);
-  await toggle(deep).click();await toggle(first).click();
+  await clickToggle(deep);await clickToggle(first);
   await pane.locator('.document-toolbar button[title="Comments"]').click();
   await pane.locator('.leafloom-comment-card button.leafloom-quoted').filter({hasText:snippet}).click();
   await show('Find the distinctive blue lantern.');await expanded(second,false);
@@ -157,13 +180,13 @@ async function suite(){
 
   // Boundary keys reveal the body before editing through it. Real edits and
   // their shared undo still change only Markdown, never the fold preference.
-  await toggle(first).click();
+  await clickToggle(first);
   await select('Repeated',true);await page.keyboard.press('Delete');await expanded(first,true);
   await unchanged(before);
   await expanded(second,false);
   await select('Next chapter');await page.keyboard.press('Backspace');await expanded(second,true);
   await unchanged(before);
-  await toggle(first).click();
+  await clickToggle(first);
   // An extending selection must expose intersecting sections before it can
   // be cut, copied, pasted over, or otherwise consumed by an editor command.
   await prose.evaluate(dom=>{
@@ -181,7 +204,7 @@ async function suite(){
   await page.keyboard.insertText(' Edited.');
   await page.keyboard.press('Control+s');
   await page.waitForFunction(async name=>((await(await fetch('/api/file?path='+encodeURIComponent(name))).json()).text||'').includes('After the higher heading. Edited.'),file);
-  await toggle(first).click();
+  await clickToggle(first);
   await pane.getByRole('button',{name:'Undo',exact:true}).click();
   await page.keyboard.press('Control+s');
   await page.waitForFunction(async name=>!((await(await fetch('/api/file?path='+encodeURIComponent(name))).json()).text||'').includes('Edited.'),file);
@@ -191,7 +214,7 @@ async function suite(){
   // Even the same heading text and offsets cannot reapply a stale fold to an
   // external edit. Import or source reload must prefer visible content.
   await go();await expanded(first,true);
-  await toggle(first).click();
+  await clickToggle(first);
   const changed=note.replace('First section content.','External edit content.')
    .replace('# Project plan','# Project plan spanning multiple lines in a narrow note workspace');
   await put(file,changed);
@@ -200,7 +223,7 @@ async function suite(){
   assert.equal((await disk()).text,changed);
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(()=>window.scrollTo(0,0));
-  await toggle(first).click();await expanded(first,false);
+  await clickToggle(first);await expanded(first,false);
   const geometry=await prose.evaluate(dom=>{
    const metrics=level=>{
     const target=dom.querySelector(level+' > .rich-section-toggle'),title=target.parentNode;
@@ -219,6 +242,18 @@ async function suite(){
   }
   await page.screenshot({path:path.join(output,'body-folded-narrow.png'),animations:'disabled'});
   await expanded(heading(1,'Project plan'),true);
+  const touchContext=await browser.newContext({baseURL:backend.ui,viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  try {
+   const touch=await touchContext.newPage();
+   await touch.goto('/?note='+encodeURIComponent(file));
+   assert.equal(await touch.evaluate(()=>matchMedia('(hover: hover) and (pointer: fine)').matches),false);
+   const button=touch.locator('.rich-prose h2 .rich-section-toggle').first();
+   await button.waitFor();
+   assert.equal(await button.evaluate(value=>getComputedStyle(value).opacity),'1');
+   await button.tap();
+   assert.equal(await button.getAttribute('aria-expanded'),'false');
+  } finally {await touchContext.close();}
+  tests.push('Touch-only editors keep the toggle visible and tappable');
   assert.deepEqual(errors,[]);
   tests.push('External edits expand stale sections; narrow multi-line alignment, tap target and zero browser errors');
  } finally{await browser?.close();await backend.close();}

@@ -19,6 +19,13 @@
  padding: 0; border: 0; border-radius: 6px; background: transparent;
  color: color-mix(in srgb, var(--muted) 65%, var(--ink)); cursor: pointer; user-select: none;
 }
+/* Keep the gutter reserved, but reveal only the active heading on desktop.
+   Keyboard focus and devices without a precise hover retain discoverability. */
+@media (hover: hover) and (pointer: fine) {
+ .rich-section-heading:not(:hover) > .rich-section-toggle:not(:focus-visible) {
+  opacity: 0; pointer-events: none;
+ }
+}
 .rich-section-toggle::before,.rich-section-toggle::after {
  content: ''; grid-area: 1 / 1; pointer-events: none;
 }
