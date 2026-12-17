@@ -192,7 +192,8 @@ async function suite(){
   // external edit. Import or source reload must prefer visible content.
   await go();await expanded(first,true);
   await toggle(first).click();
-  const changed=note.replace('First section content.','External edit content.');
+  const changed=note.replace('First section content.','External edit content.')
+   .replace('# Project plan','# Project plan spanning multiple lines in a narrow note workspace');
   await put(file,changed);
   await show('External edit content.');await expanded(first,true);
   await go();await expanded(first,true);await expanded(second,true);
@@ -201,14 +202,25 @@ async function suite(){
   await page.evaluate(()=>window.scrollTo(0,0));
   await toggle(first).click();await expanded(first,false);
   const geometry=await prose.evaluate(dom=>{
-   const target=dom.querySelector('h2 > .rich-section-toggle');
-   return {width:target.getBoundingClientRect().width,overflow:document.documentElement.scrollWidth-innerWidth};
+   const metrics=level=>{
+    const target=dom.querySelector(level+' > .rich-section-toggle'),title=target.parentNode;
+    const text=Array.from(title.childNodes).find(node=>node.nodeType===Node.TEXT_NODE);
+    const range=document.createRange();range.selectNodeContents(text);
+    const [first,...rest]=range.getClientRects(),box=target.getBoundingClientRect();
+    return {width:box.width,height:box.height,lines:rest.length+1,centerError:box.top+box.height/2-first.top-first.height/2,
+     shape:getComputedStyle(target,'::after').clipPath};
+   };
+   return {h1:metrics('h1'),h2:metrics('h2'),overflow:document.documentElement.scrollWidth-innerWidth};
   });
-  assert.ok(geometry.width>=24&&geometry.overflow<=1);
+  assert.ok(geometry.h1.lines>1&&geometry.overflow<=1);
+  for(const {width,height,centerError,shape} of [geometry.h1,geometry.h2]){
+   assert.ok(width>=28&&height>=28&&Math.abs(centerError)<=5,JSON.stringify(geometry));
+   assert.match(shape,/^polygon\(/);
+  }
   await page.screenshot({path:path.join(output,'body-folded-narrow.png'),animations:'disabled'});
   await expanded(heading(1,'Project plan'),true);
   assert.deepEqual(errors,[]);
-  tests.push('External edits expand stale sections; narrow tap target and zero browser errors');
+  tests.push('External edits expand stale sections; narrow multi-line alignment, tap target and zero browser errors');
  } finally{await browser?.close();await backend.close();}
 }
 suite().then(()=>{
