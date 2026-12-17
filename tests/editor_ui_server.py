@@ -1,4 +1,6 @@
 """Isolated editor browser fixture; never opens the configured user vault."""
+import base64
+import json
 import os
 from pathlib import Path
 import sys
@@ -20,6 +22,14 @@ root = home / 'vault'
 (root / 'Notes/Editor.md').write_text('Editor fixture\n\n', encoding='utf-8')
 other = home / 'other'
 other.mkdir()
+if os.environ.get('LEAFLOOM_BODY_FOLDS_TEST') == '1':
+    for rel in ('Notes/Other.md', 'Notes/Jump.md'):
+        (root / rel).write_text('Fictional note.', encoding='utf-8')
+    (other / 'Notes').mkdir()
+    (other / 'Notes/Editor.md').write_text('A separate vault.', encoding='utf-8')
+    (root / '_attachments').mkdir()
+    (root / '_attachments/Fold.png').write_bytes(base64.b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6HgAAAAAASUVORK5CYII='))
 port = int(os.environ.get('LEAFLOOM_EDITOR_TEST_PORT', '18087'))
 if port == 18080:
     raise ValueError('Do not use the production service port')
@@ -41,4 +51,5 @@ app = create_app(config, runtime, start_background=False, static_dir=Path(sys.ar
 async def fixture():
     return {'fixture': True, 'root': str(root), 'other': str(other)}
 
+print(json.dumps({'fixture': True, 'ui': f'http://127.0.0.1:{port}'}), flush=True)
 uvicorn.run(app, host='127.0.0.1', port=port, log_level='warning')

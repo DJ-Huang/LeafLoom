@@ -8,6 +8,21 @@
 .rich-prose h1,.rich-prose h2,.rich-prose h3 { letter-spacing: -.025em; font-weight: 650; }
 .rich-prose h4 { font-size: 18px; }
 .rich-prose h5,.rich-prose h6 { font-size: 16px; }
+.rich-prose > .rich-section-hidden { display: none !important; }
+.rich-prose > .rich-section-heading { padding-inline-start: 32px; }
+.rich-section-toggle {
+ position: absolute; inset-inline-start: 0; top: .16em; width: 28px; height: 28px;
+ display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 5px;
+ background: transparent; color: var(--muted); cursor: pointer; user-select: none;
+}
+.rich-section-toggle::before {
+ content: ''; width: 7px; height: 7px; box-sizing: content-box; border-right: 1.6px solid;
+ border-bottom: 1.6px solid; transform: translateY(-2px) rotate(45deg);
+}
+.rich-section-toggle[aria-expanded=false] { color: var(--accent); background: var(--hover); }
+.rich-section-toggle[aria-expanded=false]::before { transform: translateX(-2px) rotate(-45deg); }
+.rich-section-toggle:hover { background: var(--hover); color: var(--accent); }
+.rich-section-toggle:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 .rich-prose p.rich-empty::before { content: attr(data-placeholder); position: absolute; color: var(--muted); opacity: .65; pointer-events: none; user-select: none; }
 .rich-prose li > p { margin: 0; }
 .rich-prose li > ul,.rich-prose li > ol { margin: 3px 0; }

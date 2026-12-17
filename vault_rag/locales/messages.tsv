@@ -3083,6 +3083,9 @@ document.hideOutline|收起目录|Collapse outline|目次を閉じる
 document.emptyOutline|暂无标题，添加标题后会显示在这里。|No headings yet. Add headings to see them here.|見出しはまだありません。追加するとここに表示されます。
 document.expandSection|展开“{title}”的子目录|Expand subsections of “{title}”|「{title}」の下位見出しを開く
 document.collapseSection|折叠“{title}”的子目录|Collapse subsections of “{title}”|「{title}」の下位見出しを閉じる
+document.collapseBodySection|折叠正文章节：{heading}|Collapse section: {heading}|本文を折りたたむ：{heading}
+document.expandBodySection|展开正文章节：{heading}|Expand section: {heading}|本文を展開する：{heading}
+document.untitledSection|无标题章节|Untitled section|見出しのないセクション
 design.imageSourceTitle|图片来源|Image source|画像の元ファイル
 design.copySourceImage|复制图片|Copy image|画像をコピー
 design.imageCopying|正在复制…|Copying…|コピー中…

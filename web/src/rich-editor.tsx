@@ -14,6 +14,7 @@ import {insertCommands,InsertId,safeLink} from './editor-catalog';
 import {MarkdownBridge,ParsedRichDocument,parseRichMarkdown} from './rich-markdown';
 import {richExtensions} from './rich-extensions';
 import {richAnnotationExtension} from './annotation-decorations';
+import {revealRichSectionTarget,richSectionFoldExtension,richSectionFoldKey,saveRichSectionFolds,visibleRichSectionSelection} from './rich-section-folds';
 import {Annotation,AnnotationAction,AnnotationColor,AnnotationSelection,selectedHighlights} from './annotations';
 import {releaseRichRange,RichRange,richAnchorKey,trackRichRange,trackedRichRange} from './rich-anchors';
 import {blockAction,BlockTarget,CommandContext,convertRichBlock,insertRichAssets,insertRichCommand,matchingRichCommands,richBlock,richContext,setRichLink} from './rich-commands';
@@ -23,7 +24,7 @@ import {AnchorRect,BlockMenu,CommandMenu,CommandRow,FormatBar,LinkPopover,TableB
 import './rich-editor.css';
 
 const DatabaseInsert=lazy(()=>import('./database-insert').then(m=>({default:m.DatabaseInsert})));
-type EditorFacade={state:{selection:{main:{from:number,to:number,head:number,empty:boolean}},doc:{length:number,sliceString:(from:number,to?:number)=>string}},dom:HTMLElement,sourceAtHeight:(top:number)=>number|null,sourceTop:(position:number)=>number|null,dispatch:(spec:{selection?:{anchor:number,head?:number},scrollIntoView?:boolean})=>void,focus:()=>void};
+type EditorFacade={state:{selection:{main:{from:number,to:number,head:number,empty:boolean}},doc:{length:number,sliceString:(from:number,to?:number)=>string}},dom:HTMLElement,sourceAtHeight:(top:number)=>number|null,sourceTop:(position:number)=>number|null,revealTarget:(target:Element)=>void,dispatch:(spec:{selection?:{anchor:number,head?:number},scrollIntoView?:boolean,restoreCursor?:boolean})=>void,focus:()=>void};
 type Props={initial:string,path:string,root:string,session:DocumentState,active:boolean,onChange:(text:string,meta?:EditMeta)=>void,onOpen:OpenNote,onReady?:(view:EditorFacade)=>void,onRelease?:(view:EditorFacade)=>void,onSource:(position:number)=>void,annotations?:Annotation[],onAnnotation?:(kind:AnnotationAction,color:AnnotationColor|undefined,range:AnnotationSelection)=>void,onOpenAnnotation?:(id:string)=>void};
 type ManualMenu={kind:'insert'|'block',anchor:AnchorRect,target:BlockTarget,query:string};
 type LinkState={id:string,label:string,target:string,wiki:boolean,anchor:AnchorRect};
@@ -71,6 +72,11 @@ export function RichEditor(props:Props){
  const pending=useRef(new Map<string,{controller:AbortController,input?:HTMLInputElement}>()),hover=useRef<BlockTarget|null>(null),handlers=useRef<any>({});
  const imageCopy=useRef(new ImageCopyRequest());
  const refresh=()=>setVersion(value=>value+1);
+ const rememberFolds=(current:Editor)=>{
+  const bridge=bridgeRef.current,note=callbacks.current.session.note;
+  // Only the exact saved source can authorize restoring these offsets later.
+  if(bridge&&note?.text===bridge.text)saveRichSectionFolds(current.state,callbacks.current.root,callbacks.current.path,bridge,note.etag);
+ };
  const runImageCopy=(source:NoteImageSource)=>{
   setStatus({message:t('design.imageCopying')});
   void imageCopy.current.run(signal=>copyNoteImage(source,signal)).then(copied=>{
@@ -146,6 +152,8 @@ export function RichEditor(props:Props){
    let text:string,parsed:ParsedRichDocument;
    do{text=callbacks.current.initial;parsed=await loadParsed(text,controller.signal);if(controller.signal.aborted)return;}while(callbacks.current.initial!==text);
    const bridge=new MarkdownBridge(parsed);bridgeRef.current=bridge;
+   const openingNote=callbacks.current.session.note;
+   let lastFolds:ReadonlySet<number>|undefined;
    const openManual=(kind:'insert'|'block')=>{
     const target=hover.current;if(!target||!instance||instance.isDestroyed||target.node.attrs.kind==='definitions')return;
     const rect=handle!.getBoundingClientRect();setManual({kind,target,anchor:{left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom},query:''});setSelected(0);instance.commands.lockDragHandle();
@@ -157,7 +165,7 @@ export function RichEditor(props:Props){
     onElementDragStart:()=>{setManual(undefined);setDismissed(handlers.current.contextKey);},
    });
    instance=new Editor({
-    element:host.current!,content:parsed.doc,editable:callbacks.current.active,extensions:[...richExtensions({path:props.path,onOpen:(target,anchor)=>callbacks.current.onOpen(target,anchor),onEdit:(pos,node)=>handlers.current.showSpecialDialog(pos,node),onSource:position=>{const source=bridgeRef.current?.toSource(instance!.state.doc,position)||0;callbacks.current.onSource(source);}}),richAnnotationExtension(()=>({source:callbacks.current.initial,annotations:callbacks.current.annotations||[]}),()=>bridgeRef.current,id=>callbacks.current.onOpenAnnotation?.(id)),drag],
+    element:host.current!,content:parsed.doc,editable:callbacks.current.active,extensions:[...richExtensions({path:props.path,onOpen:(target,anchor)=>callbacks.current.onOpen(target,anchor),onEdit:(pos,node)=>handlers.current.showSpecialDialog(pos,node),onSource:position=>{const source=bridgeRef.current?.toSource(instance!.state.doc,position)||0;callbacks.current.onSource(source);}}),richAnnotationExtension(()=>({source:callbacks.current.initial,annotations:callbacks.current.annotations||[]}),()=>bridgeRef.current,id=>callbacks.current.onOpenAnnotation?.(id)),richSectionFoldExtension(props.root,props.path,bridge,openingNote?.text===text?openingNote.etag:''),drag],
     injectCSS:false,enableInputRules:true,enablePasteRules:true,
     editorProps:{
      attributes:{class:'markdown rich-prose',role:'textbox','aria-label':t('笔记正文'),'aria-multiline':'true','data-placeholder':t('输入 / 插入内容'),spellcheck:'true'},
@@ -262,12 +270,14 @@ export function RichEditor(props:Props){
        callbacks.current.onChange(text,{kind:command?'command':'typing',...(composing.current?{group:'ime:'+compositionId.current}:{}),before,after});
       }catch(error){setError(t('无法保存此编辑，请保留页面并查看源码')+' · '+String(error));}
      }else sourceSelection.current=markdownSelection(current,bridgeRef.current);
+     const folds=richSectionFoldKey.getState(current.state)?.folded;
+     if(folds!==lastFolds){lastFolds=folds;rememberFolds(current);}
      for(const [id,value] of pending.current)if(!trackedRichRange(current,id)){value.controller.abort();value.input?.remove();pending.current.delete(id);}
      refresh();
     },
     onFocus:refresh,onBlur:refresh,
    });
-   bridge.bind(instance.state.doc);editorRef.current=instance;setEditor(instance);setLoading(false);
+   bridge.bind(instance.state.doc);lastFolds=richSectionFoldKey.getState(instance.state)?.folded;editorRef.current=instance;setEditor(instance);setLoading(false);
    const current=instance;
    const imeCapture=(event:KeyboardEvent)=>{
     if((event.target as HTMLElement).closest('.database,dialog'))return;
@@ -279,7 +289,15 @@ export function RichEditor(props:Props){
     dom:current.view.dom,
     sourceAtHeight(top){const box=current.view.dom.getBoundingClientRect(),point=current.view.posAtCoords({left:box.left+4,top:Math.max(box.top+1,Math.min(top,box.bottom-1))});return point?bridgeRef.current!.toSource(current.state.doc,point.pos):null;},
     sourceTop(position){return current.view.coordsAtPos(bridgeRef.current!.toEditor(current.state.doc,position)).top;},
-    dispatch(spec){if(!spec.selection)return;const bridge=bridgeRef.current!,from=bridge.toEditor(current.state.doc,spec.selection.anchor),to=bridge.toEditor(current.state.doc,spec.selection.head??spec.selection.anchor),tr=current.state.tr;tr.setSelection(from===to?TextSelection.near(tr.doc.resolve(from)):TextSelection.between(tr.doc.resolve(from),tr.doc.resolve(to)));current.view.dispatch(spec.scrollIntoView?tr.scrollIntoView():tr);},
+    revealTarget(target){revealRichSectionTarget(current.view,target);},
+    dispatch(spec){
+     if(!spec.selection)return;
+     const bridge=bridgeRef.current!,from=bridge.toEditor(current.state.doc,spec.selection.anchor),
+      to=bridge.toEditor(current.state.doc,spec.selection.head??spec.selection.anchor),tr=current.state.tr;
+     const selection=from===to?TextSelection.near(tr.doc.resolve(from)):TextSelection.between(tr.doc.resolve(from),tr.doc.resolve(to));
+     tr.setSelection(spec.restoreCursor?visibleRichSectionSelection(current.state,selection):selection);
+     current.view.dispatch(spec.scrollIntoView?tr.scrollIntoView():tr);
+    },
     focus(){current.commands.focus();}
    };
    callbacks.current.onReady?.(facade);
@@ -303,10 +321,11 @@ export function RichEditor(props:Props){
    while(suffix<old.childCount-prefix&&suffix<doc.childCount-prefix&&old.child(old.childCount-1-suffix).eq(doc.child(doc.childCount-1-suffix)))suffix++;
    let from=0,oldTo=old.content.size,nextTo=doc.content.size;for(let i=0;i<prefix;i++)from+=old.child(i).nodeSize;
    for(let i=0;i<suffix;i++){oldTo-=old.child(old.childCount-1-i).nodeSize;nextTo-=doc.child(doc.childCount-1-i).nodeSize;}
-   const bookmark=documentHistory(callbacks.current.session).bookmark||sourceSelection.current,focused=refocus.current&&(document.activeElement===document.body||document.activeElement===current.view.dom),tr=current.state.tr.replaceWith(from,oldTo,doc.content.cut(from,nextTo));
+   const bookmark=documentHistory(callbacks.current.session).bookmark||sourceSelection.current,focused=refocus.current&&(document.activeElement===document.body||document.activeElement===current.view.dom),tr=current.state.tr.replaceWith(from,oldTo,doc.content.cut(from,nextTo))
+     .setMeta(richSectionFoldKey,{kind:'reset'}).setMeta('addToHistory',false);
    const at=next.toEditor(tr.doc,bookmark.from),end=next.toEditor(tr.doc,bookmark.to);tr.setSelection(at===end?TextSelection.near(tr.doc.resolve(at)):TextSelection.between(tr.doc.resolve(at),tr.doc.resolve(end)));
    syncing.current=true;bridgeRef.current=next;try{current.view.dispatch(focused?tr.scrollIntoView():tr);next.bind(current.state.doc);}finally{syncing.current=false;}
-   sourceSelection.current=bookmark;resume();setError('');refresh();
+   sourceSelection.current=bookmark;rememberFolds(current);resume();setError('');refresh();
   };
   if(text.length*2<=256*1024){try{apply(parseRichMarkdown(text));}catch(error){setError(String(error));}}
   else void loadParsed(text,controller.signal).then(apply).catch(error=>{if(error.name!=='AbortError')setError(String(error));});
@@ -317,6 +336,7 @@ export function RichEditor(props:Props){
   if(!props.active){cancelPending();imageCopy.current.cancel();setManual(undefined);setLink(undefined);setDialog(undefined);}
   current.setEditable(props.active&&!resyncing.current,false);refresh();
  },[props.active,editor]);
+ useEffect(()=>{if(editor&&!editor.isDestroyed)rememberFolds(editor);},[editor,props.session.note?.etag]);
  useEffect(()=>{if(editor&&!editor.isDestroyed)editor.view.dispatch(editor.state.tr.setMeta('leafloomAnnotationRefresh',true));},[editor,props.annotations,props.initial]);
  useEffect(()=>{
   if(!editor)return;editor.view.dom.setAttribute('aria-label',t('笔记正文'));editor.view.dom.setAttribute('data-placeholder',t('输入 / 插入内容'));
