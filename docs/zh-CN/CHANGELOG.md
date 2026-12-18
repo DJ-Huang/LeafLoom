@@ -2,7 +2,7 @@
 
 [English](../../CHANGELOG.md) · [中文](CHANGELOG.md) · [日本語](../ja/CHANGELOG.md)
 
-## Unreleased
+## 0.1.13 - 2026-12-18
 
 - 可在 Markdown 标题旁折叠或展开正文章节，不修改原文或撤销记录，定位时会展开挡住目标的章节。
 - 打开包含数千个内容块的 Markdown 笔记时，不再逐段重复扫描原文。

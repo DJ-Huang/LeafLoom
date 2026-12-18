@@ -10,7 +10,7 @@
 
 **[Help center](https://dj-huang.github.io/LeafLoom/docs/en/)** · Searchable guides for notes, attachments, Design Studio, AI connections and recovery.
 
-**[New in 0.1.12 — verified originals and a clearer workspace](docs/en/RELEASE_NOTES_0.1.12.md)**
+**[0.1.13 · Markdown section folding and attachment checks](docs/en/RELEASE_NOTES_0.1.13.md)**
 
 Turn scattered notes, project docs and saved webpages into a connected knowledge base. **LeafLoom is an open-source, local-first knowledge management workspace and personal wiki** for Markdown and HTML, with source-linked search, a knowledge graph, MCP, Skills, AI Chat and ChatGPT integration.
 
