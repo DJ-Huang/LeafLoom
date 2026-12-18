@@ -47,9 +47,18 @@ async function main() {
     checks.push('private-runtime-no-model');
     await page.screenshot({path: path.join(out, 'desktop-home.png')});
     await page.locator('.tree-label').filter({hasText: 'Welcome.md'}).click();
-    await page.locator('.document-pane,.document-workspace,.reader').first().waitFor({timeout: 15000}).catch(async () => {await page.getByRole('heading', {name: 'Welcome', exact: true}).first().waitFor();});
-    const editor=page.locator('.rich-prose').first(); await editor.waitFor();
-    await editor.locator('p').first().click();await page.keyboard.press('Home');
+    // A heading can contain an accessibly named section toggle. Check the
+    // actual note body, not the heading's computed accessibility name.
+    const editor=page.locator('.document:visible .rich-prose');
+    const noteBody=editor.getByText('A local knowledge note.', {exact: false});
+    try {
+      await noteBody.waitFor({timeout: 15000});
+    } catch (error) {
+      await page.screenshot({path: path.join(out, 'desktop-note-open-failed.png')}).catch(() => {});
+      console.error('Renderer errors while opening the note:', errors);
+      throw error;
+    }
+    await noteBody.click();await page.keyboard.press('Home');
     await page.keyboard.insertText('Saved from the desktop editor. ');
     const savedUntil=Date.now()+15000;
     while(!fs.readFileSync(path.join(vault,'Welcome.md'),'utf8').includes('Saved from the desktop editor.')) {
