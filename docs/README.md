@@ -15,7 +15,7 @@ The public help center has 39 task guides and five full guide/release references
 | AI Chat, MCP and Skills | [AI connections](en/AI.md) | [AI 接入](zh-CN/AI.md) | [AI 連携](ja/AI.md) |
 | Attachment workspace, remote storage, previews, organization and recovery | [Attachments](en/GUIDE.md#attachment-manager) | [附件管理](zh-CN/GUIDE.md#附件管理) | [添付ファイル](ja/GUIDE.md#添付ファイルの管理) |
 | Change history | [Changelog](../CHANGELOG.md) | [更新记录](zh-CN/CHANGELOG.md) | [変更履歴](ja/CHANGELOG.md) |
-| LeafLoom 0.1.13 release notes | [Release notes](en/RELEASE_NOTES_0.1.13.md) | [版本说明](zh-CN/RELEASE_NOTES_0.1.13.md) | [リリースノート](ja/RELEASE_NOTES_0.1.13.md) |
+| LeafLoom 0.1.14 release notes | [Release notes](en/RELEASE_NOTES_0.1.14.md) | [版本说明](zh-CN/RELEASE_NOTES_0.1.14.md) | [リリースノート](ja/RELEASE_NOTES_0.1.14.md) |
 | LeafLoom 0.1.12 release notes | [Release notes](en/RELEASE_NOTES_0.1.12.md) | [版本说明](zh-CN/RELEASE_NOTES_0.1.12.md) | [リリースノート](ja/RELEASE_NOTES_0.1.12.md) |
 | LeafLoom 0.1.11 release notes | [Release notes](en/RELEASE_NOTES_0.1.11.md) | [版本说明](zh-CN/RELEASE_NOTES_0.1.11.md) | [リリースノート](ja/RELEASE_NOTES_0.1.11.md) |
 | LeafLoom 0.1.10 release notes | [Release notes](en/RELEASE_NOTES_0.1.10.md) | [版本说明](zh-CN/RELEASE_NOTES_0.1.10.md) | [リリースノート](ja/RELEASE_NOTES_0.1.10.md) |

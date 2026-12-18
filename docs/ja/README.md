@@ -10,7 +10,7 @@
 
 **[ヘルプセンター](https://dj-huang.github.io/LeafLoom/docs/ja/)** · メモ・添付・デザイン・AI 連携・復元のガイドを検索できます。
 
-**[0.1.13 · Markdown の折りたたみと添付ファイルの確認](RELEASE_NOTES_0.1.13.md)**
+**[0.1.14 · Markdown の折りたたみと添付ファイルの確認](RELEASE_NOTES_0.1.14.md)**
 
 散らばったメモ、プロジェクト資料、保存したウェブページを、つながる知識ベースへ。**LeafLoom は、オープンソースでローカルファーストのナレッジ管理ツール・個人 Wiki** です。Markdown と HTML、出典をたどれる検索、知識グラフ、MCP、Skill、AI Chat、ChatGPT 連携を一つのワークスペースで使えます。
 
