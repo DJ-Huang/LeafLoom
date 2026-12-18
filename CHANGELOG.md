@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.md) · [中文](docs/zh-CN/CHANGELOG.md) · [日本語](docs/ja/CHANGELOG.md)
 
-## Unreleased
+## 0.1.13 - 2026-12-18
 
 - Fold or expand a Markdown body section at its heading without changing the note or undo history. Jumps reveal hidden targets.
 - Avoid repeated source-block scans when opening Markdown notes with thousands of blocks.
